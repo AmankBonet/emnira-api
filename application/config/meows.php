@@ -209,56 +209,81 @@ $config['meows'] = [
         ]
     ],
 
-    // Kategori menurut total skor. Red trigger juga berlaku tanpa menunggu skor >= 5 bila ada
-    // 1 parameter merah (skor 3) ATAU salah satu tanda bahaya klinis di bawah.
+    // Kategori menurut total skor; teks judul, keterangan, dan instruksi disalin apa adanya dari
+    // tabel "Algoritma Instruksi & Frekuensi Monitoring" pada formulir agar hasil aplikasi sama
+    // dengan formulir kertas. 'label' dan 'ringkas' dipakai di tampilan singkat (penanda, PDF).
     'kategori' => [
         'normal' => [
             'min' => 0,
             'max' => 0,
             'zona' => 'normal',
+            'judul' => 'NORMAL',
+            'rentang' => 'Total Skor 0',
+            'keterangan' => 'Risiko Rendah',
             'label' => 'Normal (risiko rendah)',
+            'ringkas' => 'Lanjutkan asuhan dan observasi standar.',
             'instruksi' => [
-                'Lanjutkan asuhan dan observasi standar KIA/persalinan/nifas (umumnya tiap 2–4 jam pada pemantauan aktif).',
-                'Berikan edukasi tanda bahaya maternal kepada ibu dan keluarga.',
-                'Dokumentasikan di rekam medis / buku KIA / partograf.'
+                'Lanjutkan asuhan dan observasi fisiologis standar sesuai standar pelayanan KIA/persalinan/nifas di Puskesmas (umumnya tiap 2–4 jam pada masa pemantauan aktif/rawat inap, atau sesuai jadwal kunjungan/observasi klinis)',
+                'Pastikan edukasi tanda bahaya maternal kepada ibu dan keluarga diberikan secara jelas.',
+                'Dokumentasikan seluruh hasil pada rekam medis / buku KIA / partograf.'
             ]
         ],
         'kuning_rendah' => [
             'min' => 1,
             'max' => 2,
             'zona' => 'kuning',
+            'judul' => 'LOW-YELLOW TRIGGER',
+            'rentang' => 'Total Skor 1 – 2',
+            'keterangan' => 'Kewaspadaan Dini / Risiko Ringan-Sedang',
             'label' => 'Low-yellow trigger (kewaspadaan dini)',
+            'ringkas' => 'Segera lapor bidan/perawat penanggung jawab & dokter Puskesmas; observasi tiap 15–30 menit.',
             'instruksi' => [
-                'Segera lapor bidan/perawat penanggung jawab shift & dokter Puskesmas (evaluasi maksimal 15–30 menit; bila dokter tidak di tempat, konsultasi jarak jauh).',
-                'Observasi tiap 15–30 menit, termasuk parameter yang menyumbang skor kuning.',
-                'Koreksi faktor reversibel sederhana sesuai kompetensi FKTP.',
-                'Evaluasi ulang 30–60 menit: bila skor naik, menetap dengan keluhan, atau tidak membaik, eskalasi ke red trigger / siapkan rujukan dini.'
+                'Segera lapor Bidan/Perawat Penanggung Jawab Shift & Dokter Puskesmas (evaluasi/konsultasi medis maksimal 15–30 menit; bila dokter tidak di tempat, lakukan konsultasi jarak jauh/telemedisin segera sesuai alur Puskesmas dan siapkan rencana rujukan).',
+                'Tingkatkan frekuensi observasi menjadi tiap 15–30 menit (termasuk parameter yang menyumbang skor kuning).',
+                'Lakukan koreksi faktor reversibel sederhana sesuai kompetensi FKTP (misalnya: posisi nyaman/miring kiri, rehidrasi oral/IV sesuai indikasi, manajemen nyeri dasar, evaluasi kandung kemih).',
+                'Evaluasi ulang setelah 30–60 menit: jika skor naik, menetap disertai keluhan/gejala klinis, atau tidak membaik, segera eskalasi ke Red Trigger / siapkan rujukan dini ke RS PONEK sebelum terjadi perburukan.'
             ]
         ],
         'kuning_tinggi' => [
             'min' => 3,
             'max' => 4,
             'zona' => 'kuning',
+            'judul' => 'HIGH-YELLOW TRIGGER',
+            'rentang' => 'Total Skor 3 – 4',
+            'keterangan' => 'Risiko Tinggi — Ambang Pra-Rujukan',
             'label' => 'High-yellow trigger (ambang pra-rujukan)',
+            'ringkas' => 'Segera lapor dokter Puskesmas (≤ 10–15 menit); observasi tiap 10–15 menit; siapkan rujukan aktif.',
             'instruksi' => [
-                'Segera lapor dokter Puskesmas (evaluasi maksimal 10–15 menit) dan siapkan tim jaga.',
-                'Observasi tiap 10–15 menit (tanda vital, kesadaran, perdarahan/lochia, urin).',
-                'Mulai tata laksana awal & stabilisasi pra-rujukan sesuai kompetensi FKTP dan SPO Puskesmas.',
-                'Persiapan rujukan aktif sejak awal (keluarga, ambulans, hubungi RS PONEK).'
+                'Segera lapor Dokter Puskesmas (respon/evaluasi medis segera, maksimal 10–15 menit) dan siapkan tim jaga Puskesmas.',
+                'Tingkatkan frekuensi observasi menjadi tiap 10–15 menit (pantau tanda vital, kesadaran, perdarahan/lochia, dan urin output).',
+                'Mulai tata laksana awal & stabilisasi pra-rujukan sesuai kompetensi FKTP dan standar PONEK dasar (akses IV line lancar, oksigen bila perlu, cairan kristaloid sesuai indikasi, dosis awal MgSO4 bila memenuhi kriteria PEB/eklampsia sesuai SPO Puskesmas, uterotonika awal bila perdarahan).',
+                // Formulir tertulis "menjadi ≥atau"; ambang yang dimaksud adalah red trigger (≥ 5).
+                'Lakukan persiapan rujukan aktif sejak awal (komunikasi dengan keluarga, siapkan ambulans/transportasi, hubungi RS PONEK / jejaring rujukan) agar waktu tempuh tidak terbuang bila skor meningkat menjadi ≥ 5 atau kondisi tidak membaik dalam 30 menit.'
             ]
         ],
         'merah' => [
             'min' => 5,
             'max' => null,
             'zona' => 'merah',
+            'judul' => 'RED TRIGGER',
+            'rentang' => 'Total Skor ≥ 5',
+            'keterangan' => 'Kritis / Emergency — Wajib Rujuk Cito',
             'label' => 'Red trigger (kritis — wajib rujuk cito)',
+            'ringkas' => 'Aktifkan kegawatdaruratan maternal (< 5 menit), stabilisasi dan rujuk cito ke RS PONEK.',
             'instruksi' => [
-                'Aktifkan kegawatdaruratan maternal & tim jaga (< 5 menit); lapor dokter Puskesmas dan hubungi RS PONEK tujuan.',
-                'Observasi ketat tiap 5–10 menit sampai pasien diberangkatkan/diserahterimakan.',
-                'Resusitasi & stabilisasi darurat pra-rujukan sesuai batas kewenangan FKTP.',
-                'Rujuk cito ke RS PONEK dengan pendampingan tenaga kesehatan kompeten.'
+                'Aktifkan kegawatdaruratan maternal & tim jaga Puskesmas segera (< 5 menit); lapor Dokter Puskesmas dan hubungi RS PONEK tujuan',
+                'Observasi ketat berkelanjutan / tiap 5–10 menit sampai pasien diberangkatkan/diserahterimakan.',
+                'Lakukan resusitasi & stabilisasi darurat pra-rujukan sesuai batas kewenangan FKTP: jaga jalan napas & oksigenasi, pasang/pastikan akses IV line memadai, tata laksana awal syok/perdarahan (uterotonika, kompresi bimanual/eksternal sementara sesuai kompetensi), atau MgSO4/ antihipertensi darurat sesuai protokol PEB/eklampsia FKTP.',
+                'Rujuk SEGERA (Cito) ke RS PONEK melalui sistem rujukan terintegrasi (EMNIRA/ SISRUTE / SPGDT) dengan pendampingan tenaga kesehatan kompeten (bidan/perawat/dokter sesuai kondisi dan regulasi setempat) beserta kelengkapan rekam medis/rujukan.'
             ]
         ]
+    ],
+
+    // Kotak peringatan di bawah tabel algoritma pada formulir.
+    'peringatan_pemicu_tunggal' => [
+        'judul' => 'JANGAN TUNGGU TOTAL SKOR ≥ 5!',
+        'pembuka' => 'Apabila ditemukan 1 (SATU) SAJA parameter Zona Merah (Skor 3) ATAU salah satu tanda bahaya kritis berikut:',
+        'penutup' => 'SEGERA PERLAKUKAN SEBAGAI RED TRIGGER: LAKUKAN STABILISASI PRA-RUJUKAN & RUJUK CITO KE RS PONEK!'
     ],
 
     // Tanda bahaya klinis: satu saja langsung red trigger walau total skor rendah.
@@ -268,7 +293,7 @@ $config['meows'] = [
         'perdarahan_aktif' => 'Perdarahan pervaginam aktif / deras',
         'sesak_berat' => 'Sesak napas berat',
         'syok' => 'Tanda syok (akral dingin, pucat, nadi cepat/lemah)',
-        'impending_eklampsia' => 'Impending eklampsia (nyeri kepala hebat, pandangan kabur, atau nyeri ulu hati pada hipertensi)'
+        'impending_eklampsia' => 'Gejala impending eclampsia (nyeri kepala hebat, pandangan kabur, atau nyeri ulu hati pada hipertensi)'
     ],
 
     // Catatan khusus formulir: syarat pemberian/lanjut MgSO4.

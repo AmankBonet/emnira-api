@@ -161,6 +161,27 @@ body { background: #f4f7fa; color: #243746; }
 }
 
 /* Kartu observasi terakhir pada tab tanda vital */
+/* Hasil akhir MEOWS: tabel algoritma formulir FKTP (warna mengikuti formulir). */
+.meows-algo { border: 1px solid #c9d3da; border-radius: .5rem; overflow: hidden; font-size: .82rem; }
+.meows-algo-head { display: grid; grid-template-columns: 210px minmax(0, 1fr); background: #0f4c5c; color: #fff; font-weight: 700; text-transform: uppercase; font-size: .72rem; letter-spacing: .02em; }
+.meows-algo-head span { padding: .4rem .75rem; text-align: center; }
+.meows-algo-row { display: grid; grid-template-columns: 210px minmax(0, 1fr); border-top: 1px solid #c9d3da; }
+.meows-algo-row[hidden] { display: none; }
+.meows-algo-trigger { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; padding: .75rem; text-align: center; font-weight: 700; }
+.meows-algo-trigger strong { font-size: .9rem; }
+.meows-algo-instruksi { margin: 0; padding: .6rem .75rem .6rem 1.6rem; background: #fff; }
+.meows-algo-instruksi li { margin-bottom: .2rem; }
+.meows-algo-normal .meows-algo-trigger { background: #fff; color: #1f2d36; }
+.meows-algo-kuning_rendah .meows-algo-trigger { background: #ffff33; color: #1f2d36; }
+.meows-algo-kuning_tinggi .meows-algo-trigger { background: #ffc000; color: #1f2d36; }
+.meows-algo-merah .meows-algo-trigger { background: #e53935; color: #fff; }
+.meows-algo-peringatan { border: 2px solid #e53935; margin: .5rem; border-radius: .35rem; padding: .6rem .75rem; background: #fff; color: #1f2d36; }
+.meows-algo-peringatan ul { padding-left: 1.2rem; }
+.meows-algo-pemicu { margin: .35rem 0; padding: .35rem .5rem; background: #fdecee; color: #a61b1b; border-radius: .25rem; }
+@media (max-width: 575.98px) {
+    .meows-algo-head, .meows-algo-row { grid-template-columns: 1fr; }
+    .meows-algo-head span:first-child { display: none; }
+}
 .meows-last { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; padding: .75rem 1rem; border-radius: .75rem; border: 1px solid; }
 .meows-last-danger { background: #fdf3f4; border-color: #f1aeb5; color: #842029; }
 .meows-last-warning { background: #fffcf2; border-color: #f0cf73; color: #664d03; }

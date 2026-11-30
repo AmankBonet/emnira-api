@@ -416,26 +416,29 @@
                 ? `${merah} merah · ${kuning} kuning · ${tanda} tanda bahaya · ${terisi}/${total} parameter`
                 : '';
 
-            const instruksi = document.getElementById('meowsInstruksi');
-            instruksi.replaceChildren();
-            instruksi.classList.toggle('d-none', !dinilai);
-            if (dinilai) {
-                const judul = document.createElement('div');
-                judul.className = 'fw-semibold mb-1';
-                judul.textContent = merah > 0 || tanda > 0
-                    ? `${kategori.label} — dipicu ${merah > 0 ? 'parameter merah' : 'tanda bahaya klinis'}, jangan tunggu skor ≥ 5`
-                    : kategori.label;
+            // Tabel algoritma dirender server (partials/meows_algoritma.php); di sini hanya dipilih barisnya.
+            const algoritma = document.getElementById('meowsInstruksi');
+            algoritma.hidden = !dinilai;
+            algoritma.querySelectorAll('[data-kategori]').forEach((baris) => {
+                baris.hidden = baris.dataset.kategori !== kodeKategori;
+            });
 
-                const list = document.createElement('ul');
-                list.className = 'mb-0 ps-3';
-                kategori.instruksi.forEach((teks) => {
-                    const item = document.createElement('li');
-                    item.textContent = teks;
-                    list.append(item);
+            // Penyebab red trigger sebelum skor mencapai 5: parameter merah dan tanda bahaya klinis.
+            const pemicu = [];
+            if (skor < 5) {
+                Object.entries(rules.parameter).forEach(([field, parameter]) => {
+                    const hasil = evaluate(field, parameter);
+                    if (hasil && hasil.zona === 'merah') {
+                        pemicu.push(`${parameter.label} (skor ${hasil.skor})`);
+                    }
                 });
-
-                instruksi.append(judul, list);
+                form.querySelectorAll('[data-tanda-bahaya]:checked').forEach((input) => {
+                    pemicu.push(rules.tanda_bahaya[input.value]);
+                });
             }
+
+            algoritma.querySelector('[data-meows-pemicu]').hidden = pemicu.length === 0;
+            algoritma.querySelector('[data-meows-pemicu-teks]').textContent = pemicu.join('; ');
 
             updateDerived();
         };

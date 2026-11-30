@@ -141,6 +141,29 @@ class Meows
     }
 
     /**
+     * Penyebab red trigger tanpa menunggu skor >= 5: parameter merah dan tanda bahaya klinis.
+     *
+     * @return string[] contoh: ['Tekanan darah sistolik (TDS) (skor 3)', 'Kejang atau penurunan kesadaran']
+     */
+    public function pemicu_tunggal(array $data)
+    {
+        $hasil = $this->hitung($data);
+        $pemicu = [];
+
+        foreach ($hasil['parameter'] as $field => $nilai) {
+            if ($nilai !== null && $nilai['zona'] === 'merah') {
+                $pemicu[] = $this->rules['parameter'][$field]['label'] . ' (skor ' . $nilai['skor'] . ')';
+            }
+        }
+
+        foreach ($hasil['tanda_bahaya'] as $kode) {
+            $pemicu[] = $this->rules['tanda_bahaya'][$kode];
+        }
+
+        return $pemicu;
+    }
+
+    /**
      * Daftar tanda bahaya klinis yang valid dari isian (array) atau kolom SET (teks dipisah koma).
      */
     public function tanda_bahaya($value)
@@ -178,7 +201,7 @@ class Meows
 
         return [[
             'level' => $kategori['zona'] === 'merah' ? 'bahaya' : 'risiko',
-            'text' => $text . '. ' . $kategori['instruksi'][0]
+            'text' => $text . '. ' . $kategori['ringkas']
         ]];
     }
 

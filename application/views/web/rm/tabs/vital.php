@@ -90,12 +90,17 @@ $tampil_nilai = function ($field, $parameter, $row) {
                         }, $tanda_terakhir))) ?>
                     </div>
                 <?php endif; ?>
-                <ul class="small mb-0 mt-1 ps-3">
-                    <?php foreach ($kategori_terakhir['instruksi'] as $instruksi): ?>
-                        <li><?= html_escape($instruksi) ?></li>
-                    <?php endforeach; ?>
-                </ul>
             </div>
+        </div>
+        <div class="mt-3">
+            <?php $this->load->view('web/rm/partials/meows_algoritma', [
+                'aktif' => $kategori_terakhir['kode'],
+                // Penyebab hanya ditampilkan bila red trigger terjadi sebelum skor mencapai 5.
+                'pemicu' => $kategori_terakhir['kode'] === 'merah' && (int) $observasi_terakhir['meows_skor'] < 5
+                    ? $this->meows->pemicu_tunggal($observasi_terakhir)
+                    : [],
+                'algo_id' => ''
+            ]); ?>
         </div>
         <div class="meows-chips mt-3">
             <?php foreach ($meows_rules['parameter'] as $field => $parameter): ?>
@@ -132,7 +137,13 @@ $tampil_nilai = function ($field, $parameter, $row) {
                 <div class="small text-secondary" id="meowsRincian"></div>
             </div>
         </div>
-        <div class="alert alert-light border small d-none" id="meowsInstruksi" aria-live="polite"></div>
+        <div class="mb-4" aria-live="polite">
+            <?php $this->load->view('web/rm/partials/meows_algoritma', [
+                'aktif' => null,
+                'pemicu' => [],
+                'algo_id' => 'meowsInstruksi'
+            ]); ?>
+        </div>
 
         <div class="row g-3 mb-4">
             <div class="col-sm-6 col-lg-4">
