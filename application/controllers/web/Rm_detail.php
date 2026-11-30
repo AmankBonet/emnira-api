@@ -18,6 +18,7 @@ class Rm_detail extends Web_Controller
         'riwayat' => 'Riwayat kehamilan',
         'kondisi' => 'Kondisi medis ibu',
         'vital' => 'Tanda vital & MEOWS',
+        'pemeriksaan' => 'Pemeriksaan Leopold & VT',
         'stabilisasi' => 'Stabilisasi pra-rujukan'
     ];
 
@@ -51,7 +52,9 @@ class Rm_detail extends Web_Controller
         $this->config->load('obstetri');
         $this->config->load('stabilisasi');
         $this->config->load('rujukan_status');
+        $this->config->load('pemeriksaan_obstetri');
         $this->load->model('web/Kunjungan_model', 'kunjungan');
+        $this->load->model('web/Pemeriksaan_obstetri_model', 'pemeriksaan');
         $this->load->model('web/Obstetri_model', 'obstetri');
         $this->load->model('web/Observasi_model', 'observasi');
         $this->load->model('web/Stabilisasi_model', 'stabilisasi');
@@ -73,6 +76,7 @@ class Rm_detail extends Web_Controller
 
         $observasi = $this->observasi->listing($id);
         $observasi_terakhir = $observasi ? $observasi[0] : null;
+        $pemeriksaan = $this->pemeriksaan->listing($id);
 
         $diagnosis_kunjungan = $this->stabilisasi->diagnosis_kunjungan($id);
         $stabilisasi_items = $this->stabilisasi->items(array_keys($diagnosis_kunjungan));
@@ -104,10 +108,6 @@ class Rm_detail extends Web_Controller
         }
 
         $meows_rules = $this->meows->rules();
-        $ambang = [];
-        foreach (array_keys($meows_rules['parameter']) as $field) {
-            $ambang[$field] = $this->meows->ambang_teks($field);
-        }
 
         $peran = $this->akses->peran($patient);
 
@@ -134,8 +134,9 @@ class Rm_detail extends Web_Controller
             // Zona per parameter untuk kartu observasi terakhir; skor total tetap memakai nilai tersimpan.
             'observasi_terakhir_hasil' => $observasi_terakhir ? $this->meows->hitung($observasi_terakhir) : null,
             'meows_rules' => $meows_rules,
-            'meows_ambang' => $ambang,
             'observasi_pilihan' => $this->config->item('observasi_pilihan'),
+            'pemeriksaan' => $pemeriksaan,
+            'pemeriksaan_rules' => $this->config->item('pemeriksaan_obstetri'),
             'pilihan_map' => $pilihan_map,
             'pilihan_penyakit' => $this->obstetri->pilihan('penyakit_hamil'),
             'pilihan_komplikasi' => $this->obstetri->pilihan('komplikasi_persalinan_nifas'),
@@ -527,6 +528,167 @@ class Rm_detail extends Web_Controller
         }
 
         $this->redirect_tab($id, 'vital');
+    }
+
+    public function save_pemeriksaan($id = '')
+    {
+        $this->require_post();
+        // Sama dengan observasi: pemeriksaan dalam perjalanan rujukan tetap boleh dicatat.
+        $patient = $this->load_patient($id, 'observasi');
+        $id = (int) $patient['id_kunjungan'];
+
+        $rules = $this->config->item('pemeriksaan_obstetri');
+        $data = [];
+        $errors = [];
+
+        $waktu = $this->input->post('waktu_pemeriksaan');
+        $waktu = is_string($waktu) ? trim($waktu) : '';
+        $waktu_obj = DateTime::createFromFormat('!Y-m-d\TH:i', $waktu);
+        $data['waktu_pemeriksaan'] = $waktu;
+
+        if (!$waktu_obj || $waktu_obj->format('Y-m-d\TH:i') !== $waktu) {
+            $errors[] = 'Waktu pemeriksaan tidak valid.';
+        } elseif ($waktu_obj->getTimestamp() > time() + self::TOLERANSI_WAKTU_DETIK) {
+            $errors[] = 'Waktu pemeriksaan tidak boleh melebihi waktu sekarang.';
+        }
+
+        // Tahap 1: setiap isian divalidasi terhadap daftar pilihan atau batas angka di config.
+        $fields = [];
+        $field_bagian = [];
+
+        foreach ($rules as $bagian => $definisi) {
+            foreach ($definisi['kelompok'] as $kelompok) {
+                foreach ($kelompok as $field => $parameter) {
+                    $fields[$field] = $parameter;
+                    $field_bagian[$field] = $bagian;
+                }
+            }
+        }
+
+        foreach ($fields as $field => $parameter) {
+            $raw = $this->input->post($field);
+            $raw = is_string($raw) ? trim(str_replace(',', '.', $raw)) : '';
+            $data[$field] = $raw === '' ? null : $raw;
+
+            if ($raw === '') {
+                continue;
+            }
+
+            if ($parameter['tipe'] === 'pilihan') {
+                if (!isset($parameter['pilihan'][$raw])) {
+                    $errors[] = $parameter['label'] . ': pilihan tidak valid.';
+                }
+
+                continue;
+            }
+
+            $bulat = $parameter['step'] >= 1;
+
+            if (
+                !$this->is_valid_number($raw, $parameter['min'], $parameter['max'])
+                || ($bulat && !ctype_digit($raw))
+            ) {
+                $errors[] = $parameter['label'] . ' harus angka ' . ($bulat ? 'bulat ' : '')
+                    . $parameter['min'] . '–' . $parameter['max'] . '.';
+
+                continue;
+            }
+
+            $data[$field] = round((float) $raw, $bulat ? 0 : 1);
+        }
+
+        // Tahap 2: isian bersyarat, contoh warna ketuban hanya berlaku bila ketuban sudah pecah.
+        foreach ($fields as $field => $parameter) {
+            if (!isset($parameter['tampil_bila'])) {
+                continue;
+            }
+
+            $berlaku = true;
+            foreach ($parameter['tampil_bila'] as $acuan => $nilai_acuan) {
+                if (!in_array($data[$acuan], $nilai_acuan, true)) {
+                    $berlaku = false;
+                }
+            }
+
+            if (!$berlaku) {
+                $data[$field] = null;
+            } elseif (!empty($parameter['wajib_bila_tampil']) && $data[$field] === null) {
+                $errors[] = $parameter['label'] . ' wajib diisi.';
+            }
+        }
+
+        // Tahap 3: kelengkapan dan konsistensi temuan klinis.
+        $terisi = [
+            'leopold' => 0,
+            'vt' => 0
+        ];
+
+        foreach ($fields as $field => $parameter) {
+            if ($data[$field] !== null && $field !== 'vt_indikasi') {
+                $terisi[$field_bagian[$field]]++;
+            }
+        }
+
+        if ($terisi['leopold'] === 0 && $terisi['vt'] === 0) {
+            $errors[] = 'Isi minimal satu hasil pemeriksaan Leopold atau VT.';
+        }
+
+        // Indikasi wajib dicatat karena VT adalah tindakan invasif.
+        if ($terisi['vt'] > 0 && $data['vt_indikasi'] === null) {
+            $errors[] = 'Indikasi VT wajib diisi bila VT dilakukan.';
+        }
+
+        if ($data['leopold2_kanan'] === 'punggung' && $data['leopold2_kiri'] === 'punggung') {
+            $errors[] = 'Leopold II: punggung janin tidak mungkin teraba di sisi kanan dan kiri sekaligus.';
+        }
+
+        if (
+            $data['leopold1_fundus'] !== null
+            && $data['leopold1_fundus'] === $data['leopold3_terbawah']
+        ) {
+            $errors[] = 'Leopold I dan III: bagian di fundus dan bagian terbawah janin tidak boleh sama.';
+        }
+
+        if ($errors) {
+            $this->form_error($id, 'pemeriksaan', $data, array_values(array_unique($errors)));
+
+            return;
+        }
+
+        $data['waktu_pemeriksaan'] = $waktu_obj->format('Y-m-d H:i:00');
+        $data['id_kunjungan'] = $id;
+        $data['id_user_pemeriksa'] = (int) $this->web_user['id_user'];
+
+        if (!$this->pemeriksaan->insert($data)) {
+            $this->form_error($id, 'pemeriksaan', $data, ['Pemeriksaan gagal disimpan. Coba lagi.']);
+
+            return;
+        }
+
+        $this->session->set_flashdata('success', 'Pemeriksaan Leopold & VT berhasil disimpan.');
+        $this->redirect_tab($id, 'pemeriksaan');
+    }
+
+    public function delete_pemeriksaan($id = '', $id_pemeriksaan = '')
+    {
+        $this->require_post();
+        $patient = $this->load_patient($id, 'edit');
+        $id = (int) $patient['id_kunjungan'];
+
+        if (
+            !preg_match('/^[1-9][0-9]*$/D', (string) $id_pemeriksaan)
+            || !$this->pemeriksaan->find($id, (int) $id_pemeriksaan)
+        ) {
+            show_404();
+        }
+
+        if ($this->pemeriksaan->delete($id, (int) $id_pemeriksaan)) {
+            $this->session->set_flashdata('success', 'Pemeriksaan berhasil dihapus.');
+        } else {
+            $this->session->set_flashdata('error', 'Pemeriksaan gagal dihapus.');
+        }
+
+        $this->redirect_tab($id, 'pemeriksaan');
     }
 
     public function save_diagnosis($id = '')

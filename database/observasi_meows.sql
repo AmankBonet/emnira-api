@@ -15,6 +15,7 @@ CREATE TABLE `t_kunjungan_observasi` (
     -- Parameter MEOWS.
     `rr_per_menit` tinyint unsigned DEFAULT NULL COMMENT 'LOINC 9279-1',
     `spo2_persen` tinyint unsigned DEFAULT NULL COMMENT 'LOINC 2708-6',
+    `suplemen_o2` enum('tidak','ya') DEFAULT NULL COMMENT 'Terapi oksigen saat observasi; tidak = udara ruangan',
     `suhu_celsius` decimal(3,1) DEFAULT NULL COMMENT 'LOINC 8310-5',
     `td_sistolik_mmhg` smallint unsigned DEFAULT NULL COMMENT 'LOINC 8480-6',
     `td_diastolik_mmhg` smallint unsigned DEFAULT NULL COMMENT 'LOINC 8462-4',
@@ -38,7 +39,7 @@ CREATE TABLE `t_kunjungan_observasi` (
     `meows_jumlah_merah` tinyint unsigned DEFAULT NULL,
     `meows_jumlah_kuning` tinyint unsigned DEFAULT NULL,
     `meows_zona` enum('normal','kuning','merah') DEFAULT NULL,
-    `meows_parameter_terisi` tinyint unsigned DEFAULT NULL COMMENT 'Dari 11 parameter MEOWS',
+    `meows_parameter_terisi` tinyint unsigned DEFAULT NULL COMMENT 'Jumlah parameter MEOWS terisi (12 sejak meows-2026.11-rev2)',
     `meows_versi_aturan` varchar(30) DEFAULT NULL,
 
     -- Turunan rumus; dihitung database agar selalu konsisten dengan nilai input.

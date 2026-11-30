@@ -22,7 +22,10 @@ $menu_buka = function ($key, $url) use ($active_menu) {
 ?>
 <aside class="offcanvas-lg offcanvas-start app-sidebar" tabindex="-1" id="sidebar" aria-labelledby="sidebar-title">
     <div class="offcanvas-header p-4">
-        <a href="<?= html_escape(site_url($beranda)) ?>" class="brand text-decoration-none" id="sidebar-title">EMNIRA<span class="d-block small fw-normal mt-1"><?= html_escape($ruang) ?></span></a>
+        <a href="<?= html_escape(site_url($beranda)) ?>" class="brand d-flex align-items-center gap-2 text-decoration-none" id="sidebar-title">
+            <img src="<?= html_escape(asset_url('assets/image/emniralogo.png')) ?>" class="brand-logo" width="40" height="40" alt="">
+            <span>EMNIRA<span class="d-block small fw-normal mt-1"><?= html_escape($ruang) ?></span></span>
+        </a>
         <button type="button" class="btn-close btn-close-white d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="Tutup menu"></button>
     </div>
     <div class="offcanvas-body d-flex flex-column p-3">

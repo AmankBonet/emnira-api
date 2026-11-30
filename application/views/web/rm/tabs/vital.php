@@ -141,7 +141,6 @@ $tampil_nilai = function ($field, $parameter, $row) {
                             <?= html_escape($parameter['label']) ?>
                             <?php if ($parameter['wajib']): ?><span class="text-danger">*</span><?php endif; ?>
                         </label>
-                        <div class="small text-secondary"><?= html_escape($meows_ambang[$field]) ?></div>
                     </div>
                     <div class="input-group input-group-sm">
                         <?php if ($parameter['tipe'] === 'pilihan'): ?>
@@ -214,6 +213,7 @@ $tampil_nilai = function ($field, $parameter, $row) {
                         <th scope="col">Waktu</th>
                         <th scope="col">RR</th>
                         <th scope="col">SpO2</th>
+                        <th scope="col">O2</th>
                         <th scope="col">Suhu</th>
                         <th scope="col">TD</th>
                         <th scope="col">Nadi</th>
@@ -230,6 +230,7 @@ $tampil_nilai = function ($field, $parameter, $row) {
                             <td class="text-nowrap"><?= html_escape($format_waktu($row['waktu_observasi'])) ?></td>
                             <td><?= html_escape($row['rr_per_menit'] ?? '—') ?></td>
                             <td><?= html_escape($row['spo2_persen'] !== null ? $row['spo2_persen'] . '%' : '—') ?></td>
+                            <td><?= html_escape($row['suplemen_o2'] !== null ? ucfirst($row['suplemen_o2']) : '—') ?></td>
                             <td><?= html_escape($row['suhu_celsius'] ?? '—') ?></td>
                             <td class="text-nowrap"><?= html_escape(($row['td_sistolik_mmhg'] ?? '—') . '/' . ($row['td_diastolik_mmhg'] ?? '—')) ?></td>
                             <td><?= html_escape($row['nadi_per_menit'] ?? '—') ?></td>

@@ -27,7 +27,8 @@ ALTER TABLE `m_obstetri_pilihan`
         AFTER `kode_icd10`;
 
 -- -----------------------------------------------------------------------------
--- 2. Data: 15 kondisi medis ibu sesuai spesifikasi Bagian 2C.
+-- 2. Data: 15 kondisi medis ibu sesuai spesifikasi Bagian 2C,
+-- ditambah alergi makanan (4.3) atas permintaan pengguna.
 -- urutan = nomor pada spesifikasi (1.1 -> 101, 2.3 -> 203, dst.).
 -- -----------------------------------------------------------------------------
 INSERT INTO `m_obstetri_pilihan`
@@ -114,7 +115,12 @@ VALUES
         'Riwayat alergi obat (tuliskan nama obat di catatan)', 'risiko',
         'Risiko syok anafilaksis bila diberikan obat pemicu.',
         'Pasang gelang risiko alergi & catat jelas di rekam medis.',
-        'Z88', 1, 402, 1)
+        'Z88', 1, 402, 1),
+    ('ibu_alergi_makanan', 'kondisi_ibu', 'Kesehatan Mental & Alergi',
+        'Riwayat alergi makanan (tuliskan jenis makanan di catatan)', 'risiko',
+        'Risiko reaksi alergi/anafilaksis dan asupan gizi kurang karena pantangan makanan.',
+        'Catat jenis makanan pemicu, edukasi hindari pemicu & konseling gizi pengganti.',
+        'Z91.0', 1, 403, 1)
 ON DUPLICATE KEY UPDATE
     `kelompok` = VALUES(`kelompok`),
     `kategori_klinis` = VALUES(`kategori_klinis`),

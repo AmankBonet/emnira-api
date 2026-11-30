@@ -36,6 +36,7 @@ $tab_status = [
     'vital' => $observasi_terakhir && $observasi_terakhir['meows_zona'] !== null
         ? 'MEOWS ' . (int) $observasi_terakhir['meows_skor']
         : null,
+    'pemeriksaan' => $pemeriksaan ? count($pemeriksaan) . ' kali' : null,
     'stabilisasi' => $stabilisasi_ringkasan['persen'] !== null
         ? $stabilisasi_ringkasan['persen'] . '%'
         : null
@@ -249,8 +250,11 @@ $fakta = [
             <?php endif; ?>
 
             <?php
-            // Form dinonaktifkan untuk mode baca; tab vital tetap aktif selama observasi masih boleh ditambah.
-            $form_aktif = $tab === 'vital' ? $akses_rm['observasi'] : $akses_rm['edit'];
+            // Form dinonaktifkan untuk mode baca; tab vital dan pemeriksaan tetap aktif selama
+            // observasi masih boleh ditambah (termasuk saat pasien dalam perjalanan rujukan).
+            $form_aktif = in_array($tab, ['vital', 'pemeriksaan'], true)
+                ? $akses_rm['observasi']
+                : $akses_rm['edit'];
             ?>
             <fieldset class="rm-fieldset <?= $form_aktif ? '' : 'is-readonly' ?>" <?= $form_aktif ? '' : 'disabled' ?>>
                 <?php $this->load->view('web/rm/tabs/' . $tab, [

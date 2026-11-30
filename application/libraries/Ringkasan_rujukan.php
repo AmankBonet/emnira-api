@@ -17,9 +17,11 @@ class Ringkasan_rujukan
         $this->ci->config->load('obstetri');
         $this->ci->config->load('stabilisasi');
         $this->ci->config->load('rujukan_status');
+        $this->ci->config->load('pemeriksaan_obstetri');
         $this->ci->load->model('web/Obstetri_model', 'obstetri');
         $this->ci->load->model('web/Observasi_model', 'observasi');
         $this->ci->load->model('web/Stabilisasi_model', 'stabilisasi');
+        $this->ci->load->model('web/Pemeriksaan_obstetri_model', 'pemeriksaan');
         $this->ci->load->library('meows');
     }
 
@@ -34,6 +36,7 @@ class Ringkasan_rujukan
         $pilihan_map = $ci->obstetri->pilihan_map();
         $observasi = $ci->observasi->listing($id);
         $observasi_terakhir = $observasi ? $observasi[0] : null;
+        $pemeriksaan = $ci->pemeriksaan->listing($id);
 
         $diagnosis = $ci->stabilisasi->diagnosis_kunjungan($id);
         $items = $ci->stabilisasi->items(array_keys($diagnosis));
@@ -62,6 +65,9 @@ class Ringkasan_rujukan
             'observasi_terakhir' => $observasi_terakhir,
             'observasi_terakhir_hasil' => $observasi_terakhir ? $ci->meows->hitung($observasi_terakhir) : null,
             'meows_rules' => $ci->meows->rules(),
+            'pemeriksaan' => $pemeriksaan,
+            'pemeriksaan_field' => $this->pemeriksaan_field(),
+            'pemeriksaan_terakhir' => $this->pemeriksaan_terakhir($pemeriksaan),
             'diagnosis' => $diagnosis,
             'stabilisasi_items' => $items,
             'pelaksanaan' => $pelaksanaan,
@@ -84,6 +90,7 @@ class Ringkasan_rujukan
         $belum = [];
         $kriteria = [];
         $alternatif_tertangani = [];
+        $komponen = $this->ci->config->item('stabilisasi_komponen');
 
         // Kelompok alternatif dianggap tertangani bila salah satu anggotanya dilakukan atau sedang berjalan.
         foreach ($items as $id_item => $item) {
@@ -106,8 +113,11 @@ class Ringkasan_rujukan
             }
 
             if (in_array($status, ['dilakukan', 'dalam_proses'], true)) {
+                // Detail isian petugas (contoh "3 lpm") baru bermakna bila disertai komponennya;
+                // teks protokol hanya dipakai bila petugas tidak menulis detail.
                 $dilakukan[] = [
                     'waktu' => $row['waktu_pelaksanaan'],
+                    'komponen' => isset($komponen[$item['komponen']]) ? $komponen[$item['komponen']] : $item['komponen'],
                     'teks' => $row['detail_tindakan'] ?: $item['teks_standar'],
                     'proses' => $status === 'dalam_proses'
                 ];
@@ -136,6 +146,73 @@ class Ringkasan_rujukan
             'belum' => $belum,
             'kriteria' => $kriteria
         ];
+    }
+
+    /**
+     * Temuan Leopold & VT terakhir per kelompok (Leopold I, VT selaput ketuban, dst.).
+     * Satu kelompok selalu diambil utuh dari satu pemeriksaan agar temuan yang saling terkait
+     * (contoh status dan warna ketuban) tidak tercampur dari waktu yang berbeda.
+     *
+     * @param array $pemeriksaan urut terbaru lebih dulu
+     * @return array [judul bagian => [judul kelompok => ['waktu' => ..., 'isi' => [label => nilai]]]]
+     */
+    private function pemeriksaan_terakhir(array $pemeriksaan)
+    {
+        $rules = $this->ci->config->item('pemeriksaan_obstetri');
+        $hasil = [];
+
+        foreach ($rules as $definisi) {
+            foreach ($definisi['kelompok'] as $judul_kelompok => $kelompok) {
+                foreach ($pemeriksaan as $row) {
+                    $isi = [];
+
+                    foreach ($kelompok as $field => $parameter) {
+                        if ($row[$field] !== null) {
+                            $isi[$parameter['label']] = $this->nilai_pemeriksaan($parameter, $row[$field]);
+                        }
+                    }
+
+                    if ($isi) {
+                        $hasil[$definisi['judul']][$judul_kelompok] = [
+                            'waktu' => $row['waktu_pemeriksaan'],
+                            'isi' => $isi
+                        ];
+
+                        break;
+                    }
+                }
+            }
+        }
+
+        return $hasil;
+    }
+
+    /**
+     * Definisi field Leopold & VT tanpa pengelompokan, untuk mengambil label pilihan per field.
+     */
+    private function pemeriksaan_field()
+    {
+        $fields = [];
+
+        foreach ($this->ci->config->item('pemeriksaan_obstetri') as $definisi) {
+            foreach ($definisi['kelompok'] as $kelompok) {
+                $fields += $kelompok;
+            }
+        }
+
+        return $fields;
+    }
+
+    private function nilai_pemeriksaan(array $parameter, $nilai)
+    {
+        if ($parameter['tipe'] === 'pilihan') {
+            return isset($parameter['pilihan'][$nilai]) ? $parameter['pilihan'][$nilai] : $nilai;
+        }
+
+        $angka = (float) $nilai;
+        $teks = $angka == floor($angka) ? (string) (int) $angka : str_replace('.', ',', (string) $angka);
+
+        return $teks . ' ' . $parameter['satuan'];
     }
 
     /**

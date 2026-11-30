@@ -236,7 +236,7 @@ $skor_maks = max(10, $tren ? max(array_map('intval', array_column($tren, 'meows_
 
         <section class="card shadow-sm mb-3 sbar-section">
             <div class="card-body p-4">
-                <h2 class="sbar-title"><span>R</span> Recommendation — stabilisasi pra-rujukan</h2>
+                <h2 class="sbar-title"><span>R</span> Tindakan stabilisasi di faskes perujuk</h2>
                 <?php if (!$stabilisasi_items): ?>
                     <p class="text-secondary mb-0">Checklist stabilisasi belum diisi (diagnosa kerja belum dipilih).</p>
                 <?php else: ?>
@@ -252,7 +252,11 @@ $skor_maks = max(10, $tren ? max(array_map('intval', array_column($tren, 'meows_
                             <?php foreach ($dilakukan as $row): ?>
                                 <li>
                                     <span class="sbar-time"><?= html_escape($jam($row['waktu'])) ?></span>
-                                    <span><?= html_escape($row['teks']) ?><?php if ($row['proses']): ?> <span class="badge text-bg-warning">dalam proses</span><?php endif; ?></span>
+                                    <span>
+                                        <span class="d-block small fw-semibold text-secondary"><?= html_escape($row['komponen']) ?></span>
+                                        <?= html_escape($row['teks']) ?>
+                                        <?php if ($row['proses']): ?><span class="badge text-bg-warning">dalam proses</span><?php endif; ?>
+                                    </span>
                                 </li>
                             <?php endforeach; ?>
                         </ul>

@@ -314,6 +314,66 @@ $flag_warna = [
         </table>
     <?php endif; ?>
 
+    <h3>Pemeriksaan Leopold &amp; VT terakhir</h3>
+    <?php if (!$pemeriksaan_terakhir): ?>
+        <p class="muted">Belum ada pemeriksaan Leopold atau VT.</p>
+    <?php endif; ?>
+    <?php foreach ($pemeriksaan_terakhir as $judul_bagian => $kelompok_list): ?>
+        <table class="info tidak-pecah" style="margin-bottom: 4px;">
+            <?php foreach ($kelompok_list as $judul_kelompok => $kelompok): ?>
+                <tr>
+                    <td class="label">
+                        <?= $e($judul_kelompok) ?>
+                        <div class="kecil muted"><?= $e($waktu($kelompok['waktu'])) ?></div>
+                    </td>
+                    <td>
+                        <?php foreach ($kelompok['isi'] as $label => $nilai): ?>
+                            <div><span class="muted"><?= $e($label) ?>:</span> <?= $e($nilai) ?></div>
+                        <?php endforeach; ?>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+        </table>
+    <?php endforeach; ?>
+
+    <?php
+    // Tren VT hanya bermakna bila ada lebih dari satu VT dengan data kemajuan persalinan.
+    $riwayat_vt = array_filter($pemeriksaan, function ($row) {
+        return $row['vt_pembukaan_cm'] !== null
+            || $row['vt_penipisan_persen'] !== null
+            || $row['vt_hodge'] !== null
+            || $row['vt_ketuban_status'] !== null;
+    });
+    ?>
+    <?php if (count($riwayat_vt) > 1): ?>
+        <h3>Tren VT (kemajuan persalinan)</h3>
+        <table class="data">
+            <tr>
+                <th>Waktu</th>
+                <th class="tengah">Pembukaan</th>
+                <th class="tengah">Penipisan</th>
+                <th class="tengah">Hodge</th>
+                <th class="tengah">Molase</th>
+                <th>Ketuban</th>
+            </tr>
+            <?php foreach (array_reverse(array_slice($riwayat_vt, 0, 12)) as $row): ?>
+                <tr>
+                    <td><?= $e($waktu($row['waktu_pemeriksaan'])) ?></td>
+                    <td class="tengah"><?= $e($row['vt_pembukaan_cm'] !== null ? (int) $row['vt_pembukaan_cm'] . ' cm' : null) ?></td>
+                    <td class="tengah"><?= $e($row['vt_penipisan_persen'] !== null ? (int) $row['vt_penipisan_persen'] . '%' : null) ?></td>
+                    <td class="tengah"><?= $e($row['vt_hodge'] !== null ? $pemeriksaan_field['vt_hodge']['pilihan'][(int) $row['vt_hodge']] : null) ?></td>
+                    <td class="tengah"><?= $e($row['vt_molase']) ?></td>
+                    <td>
+                        <?= $e($row['vt_ketuban_status'] !== null ? $pemeriksaan_field['vt_ketuban_status']['pilihan'][$row['vt_ketuban_status']] : null) ?>
+                        <?php if ($row['vt_ketuban_warna'] !== null): ?>
+                            · <?= $e($pemeriksaan_field['vt_ketuban_warna']['pilihan'][$row['vt_ketuban_warna']]) ?>
+                        <?php endif; ?>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+        </table>
+    <?php endif; ?>
+
     <?php if ($sbar['kriteria']): ?>
         <h3>Red flag terpenuhi</h3>
         <?php foreach ($sbar['kriteria'] as $teks): ?>
@@ -321,7 +381,7 @@ $flag_warna = [
         <?php endforeach; ?>
     <?php endif; ?>
 
-    <h2><span class="huruf">R</span>Recommendation — stabilisasi pra-rujukan</h2>
+    <h2><span class="huruf">R</span>Tindakan stabilisasi di faskes perujuk</h2>
     <?php if (!$stabilisasi_items): ?>
         <p class="muted">Checklist stabilisasi belum diisi (diagnosa kerja belum dipilih).</p>
     <?php else: ?>
@@ -336,11 +396,13 @@ $flag_warna = [
             <table class="data">
                 <tr>
                     <th style="width: 10%;">Jam</th>
+                    <th style="width: 30%;">Komponen</th>
                     <th>Tindakan</th>
                 </tr>
                 <?php foreach ($sbar['dilakukan'] as $row): ?>
                     <tr>
                         <td class="tebal"><?= $e($jam($row['waktu'])) ?></td>
+                        <td class="muted"><?= $e($row['komponen']) ?></td>
                         <td><?= $e($row['teks']) ?><?= $row['proses'] ? ' <span class="muted">(dalam proses)</span>' : '' ?></td>
                     </tr>
                 <?php endforeach; ?>

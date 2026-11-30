@@ -7,20 +7,20 @@ defined('BASEPATH') or exit('No direct script access allowed');
  * Satu-satunya sumber ambang batas: dipakai server saat menyimpan dan dikirim ke browser
  * untuk perhitungan realtime. Naikkan 'versi' setiap kali ambang batas diubah.
  *
- * PERLU VALIDASI KLINIS — spesifikasi terpotong pada beberapa ambang. Nilai bertanda
- * [ASUMSI] diisi dari praktik MEOWS umum dan wajib dikonfirmasi tim klinis:
+ * Ambang SpO2, suplemen oksigen, suhu, TDS, TDD, nadi, AVPU, urin, dan nyeri mengikuti
+ * tabel MEOWS revisi 2026-11 (skor kuning 1 atau 2, merah 3). Urin merah ditulis "<= 10"
+ * di tabel; dipakai < 11 agar nilai desimal 10,1–10,9 tidak jatuh di celah rentang.
+ *
+ * PERLU VALIDASI KLINIS — nilai bertanda [ASUMSI] tidak ada di tabel revisi dan masih
+ * memakai aturan lama:
  *   - RR merah atas >= 25
- *   - Suhu kuning 35.0–35.9 dan 37.5–37.9
- *   - TDS kuning 80–99 dan 140–159
- *   - TDD < 90 dianggap normal (spesifikasi menulis normal 90–99)
- *   - Nadi kuning 50–59, merah >= 130
- *   - Perdarahan "masif" = merah
+ *   - Perdarahan "masif" = merah, proteinuria
  *   - Pemicu zona: 1 parameter merah atau >= 2 parameter kuning
  *
  * Rentang min/max bersifat inklusif; null berarti tidak dibatasi.
  */
 $config['meows'] = [
-    'versi' => 'meows-2026.11-draft',
+    'versi' => 'meows-2026.11-rev2',
 
     'parameter' => [
         'rr_per_menit' => [
@@ -48,8 +48,19 @@ $config['meows'] = [
             'wajib' => true,
             'rentang' => [
                 ['min' => null, 'max' => 91, 'zona' => 'merah', 'skor' => 3],
-                ['min' => 92, 'max' => 96, 'zona' => 'kuning', 'skor' => 1],
-                ['min' => 97, 'max' => null, 'zona' => 'normal', 'skor' => 0]
+                ['min' => 92, 'max' => 95, 'zona' => 'kuning', 'skor' => 2],
+                ['min' => 96, 'max' => null, 'zona' => 'normal', 'skor' => 0]
+            ]
+        ],
+        // Ibu yang butuh terapi O2 dinilai kuning walau SpO2 tampak normal.
+        'suplemen_o2' => [
+            'label' => 'Suplemen oksigen',
+            'satuan' => 'Terapi O2',
+            'tipe' => 'pilihan',
+            'wajib' => true,
+            'pilihan' => [
+                'tidak' => ['label' => 'Tidak (udara ruangan)', 'zona' => 'normal', 'skor' => 0],
+                'ya' => ['label' => 'Ya (terapi O2)', 'zona' => 'kuning', 'skor' => 2]
             ]
         ],
         'suhu_celsius' => [
@@ -65,7 +76,8 @@ $config['meows'] = [
                 ['min' => 35.0, 'max' => 35.9, 'zona' => 'kuning', 'skor' => 1],
                 ['min' => 36.0, 'max' => 37.4, 'zona' => 'normal', 'skor' => 0],
                 ['min' => 37.5, 'max' => 37.9, 'zona' => 'kuning', 'skor' => 1],
-                ['min' => 38.0, 'max' => null, 'zona' => 'merah', 'skor' => 3]
+                ['min' => 38.0, 'max' => 38.9, 'zona' => 'kuning', 'skor' => 2],
+                ['min' => 39.0, 'max' => null, 'zona' => 'merah', 'skor' => 3]
             ]
         ],
         'td_sistolik_mmhg' => [
@@ -77,10 +89,12 @@ $config['meows'] = [
             'step' => 1,
             'wajib' => true,
             'rentang' => [
-                ['min' => null, 'max' => 79, 'zona' => 'merah', 'skor' => 3],
-                ['min' => 80, 'max' => 99, 'zona' => 'kuning', 'skor' => 1],
-                ['min' => 100, 'max' => 139, 'zona' => 'normal', 'skor' => 0],
-                ['min' => 140, 'max' => 159, 'zona' => 'kuning', 'skor' => 1],
+                ['min' => null, 'max' => 69, 'zona' => 'merah', 'skor' => 3],
+                ['min' => 70, 'max' => 79, 'zona' => 'kuning', 'skor' => 2],
+                ['min' => 80, 'max' => 89, 'zona' => 'kuning', 'skor' => 1],
+                ['min' => 90, 'max' => 139, 'zona' => 'normal', 'skor' => 0],
+                ['min' => 140, 'max' => 149, 'zona' => 'kuning', 'skor' => 1],
+                ['min' => 150, 'max' => 159, 'zona' => 'kuning', 'skor' => 2],
                 ['min' => 160, 'max' => null, 'zona' => 'merah', 'skor' => 3]
             ]
         ],
@@ -93,8 +107,10 @@ $config['meows'] = [
             'step' => 1,
             'wajib' => true,
             'rentang' => [
-                ['min' => null, 'max' => 99, 'zona' => 'normal', 'skor' => 0],
-                ['min' => 100, 'max' => 109, 'zona' => 'kuning', 'skor' => 1],
+                ['min' => null, 'max' => 49, 'zona' => 'merah', 'skor' => 3],
+                ['min' => 50, 'max' => 89, 'zona' => 'normal', 'skor' => 0],
+                ['min' => 90, 'max' => 99, 'zona' => 'kuning', 'skor' => 1],
+                ['min' => 100, 'max' => 109, 'zona' => 'kuning', 'skor' => 2],
                 ['min' => 110, 'max' => null, 'zona' => 'merah', 'skor' => 3]
             ]
         ],
@@ -107,10 +123,11 @@ $config['meows'] = [
             'step' => 1,
             'wajib' => true,
             'rentang' => [
-                ['min' => null, 'max' => 49, 'zona' => 'merah', 'skor' => 3],
-                ['min' => 50, 'max' => 59, 'zona' => 'kuning', 'skor' => 1],
-                ['min' => 60, 'max' => 99, 'zona' => 'normal', 'skor' => 0],
-                ['min' => 100, 'max' => 129, 'zona' => 'kuning', 'skor' => 1],
+                ['min' => null, 'max' => 39, 'zona' => 'merah', 'skor' => 3],
+                ['min' => 40, 'max' => 49, 'zona' => 'kuning', 'skor' => 2],
+                ['min' => 50, 'max' => 99, 'zona' => 'normal', 'skor' => 0],
+                ['min' => 100, 'max' => 109, 'zona' => 'kuning', 'skor' => 1],
+                ['min' => 110, 'max' => 129, 'zona' => 'kuning', 'skor' => 2],
                 ['min' => 130, 'max' => null, 'zona' => 'merah', 'skor' => 3]
             ]
         ],
@@ -121,7 +138,7 @@ $config['meows'] = [
             'wajib' => true,
             'pilihan' => [
                 'A' => ['label' => 'Alert (A)', 'zona' => 'normal', 'skor' => 0],
-                'V' => ['label' => 'Verbal (V)', 'zona' => 'merah', 'skor' => 3],
+                'V' => ['label' => 'Verbal (V)', 'zona' => 'kuning', 'skor' => 2],
                 'P' => ['label' => 'Pain (P)', 'zona' => 'merah', 'skor' => 3],
                 'U' => ['label' => 'Unresponsive (U)', 'zona' => 'merah', 'skor' => 3]
             ]
@@ -135,9 +152,9 @@ $config['meows'] = [
             'step' => 0.1,
             'wajib' => false,
             'rentang' => [
-                ['min' => null, 'max' => 29.9, 'zona' => 'merah', 'skor' => 3],
-                ['min' => 30, 'max' => 35, 'zona' => 'kuning', 'skor' => 1],
-                ['min' => 35.1, 'max' => null, 'zona' => 'normal', 'skor' => 0]
+                ['min' => null, 'max' => 10.9, 'zona' => 'merah', 'skor' => 3],
+                ['min' => 11, 'max' => 30, 'zona' => 'kuning', 'skor' => 2],
+                ['min' => 30.1, 'max' => null, 'zona' => 'normal', 'skor' => 0]
             ]
         ],
         'perdarahan' => [
@@ -177,8 +194,9 @@ $config['meows'] = [
             'wajib' => false,
             'rentang' => [
                 ['min' => 0, 'max' => 0, 'zona' => 'normal', 'skor' => 0],
-                ['min' => 1, 'max' => 7, 'zona' => 'kuning', 'skor' => 2],
-                ['min' => 8, 'max' => null, 'zona' => 'merah', 'skor' => 3]
+                ['min' => 1, 'max' => 3, 'zona' => 'kuning', 'skor' => 1],
+                ['min' => 4, 'max' => 6, 'zona' => 'kuning', 'skor' => 2],
+                ['min' => 7, 'max' => null, 'zona' => 'merah', 'skor' => 3]
             ]
         ]
     ],

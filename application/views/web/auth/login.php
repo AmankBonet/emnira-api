@@ -5,10 +5,7 @@
         <section class="login-brand" aria-label="Tentang EMNIRA">
             <div class="login-brand-inner">
                 <div class="login-logo">
-                    <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true" focusable="false">
-                        <rect width="48" height="48" rx="14" fill="#087f78"/>
-                        <path d="M9 26h7l3.5-8 5 15 4-11 2.5 4H39" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
+                    <img src="<?= html_escape(asset_url('assets/image/emniralogo.png')) ?>" class="login-logo-img" width="56" height="56" alt="">
                     <span>EMNIRA</span>
                 </div>
 

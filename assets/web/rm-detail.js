@@ -470,6 +470,34 @@
         });
     };
 
+    // Isian bersyarat Leopold & VT; aturan sama dengan tampil_bila di config/pemeriksaan_obstetri.php.
+    const initPemeriksaan = () => {
+        const form = document.getElementById('pemeriksaanForm');
+        if (!form) {
+            return;
+        }
+
+        const targets = form.querySelectorAll('[data-tampil-bila]');
+
+        const refresh = () => {
+            targets.forEach((wrapper) => {
+                const syarat = JSON.parse(wrapper.dataset.tampilBila);
+                const berlaku = Object.entries(syarat).every(
+                    ([acuan, nilai]) => nilai.includes(form.elements[acuan].value)
+                );
+
+                // Field yang tidak berlaku dinonaktifkan agar tidak ikut terkirim.
+                wrapper.hidden = !berlaku;
+                wrapper.querySelectorAll('input, select').forEach((input) => {
+                    input.disabled = !berlaku;
+                });
+            });
+        };
+
+        form.addEventListener('change', refresh);
+        refresh();
+    };
+
     // Di layar sempit navigasi langkah digulir menyamping; pastikan langkah aktif terlihat.
     const revealActiveStep = () => {
         const steps = document.querySelector('.rm-steps');
@@ -483,6 +511,7 @@
     guardDirtyForms();
     revealActiveStep();
     initVital();
+    initPemeriksaan();
     initStabilisasi();
     initGpa();
     initRiwayat();
