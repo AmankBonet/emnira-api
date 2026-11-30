@@ -164,13 +164,25 @@ $fakta = [
                         <?php if ($patient['waktu_diterima']): ?>
                             · diterima <?= html_escape($format_waktu($patient['waktu_diterima'])) ?> (<?= html_escape($patient['nama_penerima'] ?: '—') ?>)
                         <?php endif; ?>
+                        <?php if ($patient['dokter_arahan']): ?>
+                            · arahan: <?= html_escape($patient['dokter_arahan']) ?>
+                        <?php endif; ?>
+                        <?php if ($patient['waktu_berangkat']): ?>
+                            · berangkat <?= html_escape($format_waktu($patient['waktu_berangkat'])) ?>
+                        <?php endif; ?>
                         <?php if ($patient['waktu_tiba']): ?>
                             · tiba <?= html_escape($format_waktu($patient['waktu_tiba'])) ?>
                         <?php endif; ?>
                     <?php endif; ?>
                 </span>
             </div>
-            <div class="d-flex gap-2">
+            <div class="d-flex flex-wrap gap-2">
+                <?php if ($akses_berangkat): ?>
+                    <?= form_open('web/rm/' . $id . '/berangkat', ['class' => 'd-flex gap-2']) ?>
+                        <input class="form-control form-control-sm" type="datetime-local" name="waktu_berangkat" value="<?= date('Y-m-d\TH:i') ?>" max="<?= date('Y-m-d\TH:i', time() + 300) ?>" aria-label="Waktu pasien berangkat" required>
+                        <button type="submit" class="btn btn-sm btn-primary text-nowrap">Catat berangkat</button>
+                    <?= form_close() ?>
+                <?php endif; ?>
                 <?php if ($akses_rm['kirim']): ?>
                     <?= form_open('web/rm/' . $id . '/kirim', [
                         'data-confirm-title' => 'Kirim rujukan ke ' . html_escape($patient['nama_faskes_tujuan'] ?: 'faskes tujuan') . '?',
@@ -198,6 +210,44 @@ $fakta = [
                 <a class="btn btn-sm btn-outline-secondary" href="<?= html_escape(site_url('web/rm/' . $id . '/pdf')) ?>" target="_blank" rel="noopener" title="Buka ringkasan rujukan dalam PDF">PDF</a>
             </div>
         </section>
+
+        <?php if ($patient['waktu_diterima'] && $patient['siap_bed'] !== null): ?>
+            <section class="d-flex flex-wrap align-items-center gap-2 mb-3" aria-label="Kesiapan rumah sakit">
+                <span class="small fw-semibold">Kesiapan <?= html_escape($patient['nama_faskes_tujuan'] ?: 'RS') ?>:</span>
+                <?php foreach ($kesiapan_rs as $field => $label): ?>
+                    <span class="badge <?= (int) $patient[$field] === 1 ? 'text-bg-success' : 'text-bg-danger' ?>">
+                        <?= html_escape($label) ?>: <?= (int) $patient[$field] === 1 ? 'tersedia' : 'tidak tersedia' ?>
+                    </span>
+                <?php endforeach; ?>
+            </section>
+        <?php endif; ?>
+
+        <?php if ($penolakan && $patient['status_rujukan'] === 'draf'): ?>
+            <div class="alert alert-danger mb-3" role="alert">
+                <div class="fw-semibold">
+                    Rujukan <?= $penolakan['jenis'] === 'dialihkan' ? 'dialihkan' : 'ditolak' ?>
+                    oleh <?= html_escape($penolakan['nama_faskes'] ?: '—') ?>
+                    · <?= html_escape($format_waktu($penolakan['waktu'])) ?>
+                    <?php if ($penolakan['nama_user']): ?>(<?= html_escape($penolakan['nama_user']) ?>)<?php endif; ?>
+                </div>
+                <div>Alasan: <?= html_escape($penolakan['alasan']) ?></div>
+                <?php if ($penolakan['nama_faskes_saran']): ?>
+                    <div>Disarankan dirujuk ke: <strong><?= html_escape($penolakan['nama_faskes_saran']) ?></strong></div>
+                <?php endif; ?>
+                <div class="small mt-1">Ubah faskes tujuan di Identitas pasien bila perlu, lalu kirim ulang rujukan.</div>
+            </div>
+        <?php endif; ?>
+
+        <?php if ($patient['umpan_balik']): ?>
+            <div class="alert alert-info mb-3">
+                <div class="fw-semibold">
+                    Umpan balik dari <?= html_escape($patient['nama_faskes_tujuan'] ?: 'rumah sakit') ?>
+                    · <?= html_escape($format_waktu($patient['waktu_umpan_balik'])) ?>
+                    <?php if ($patient['nama_pengisi_umpan_balik']): ?>(<?= html_escape($patient['nama_pengisi_umpan_balik']) ?>)<?php endif; ?>
+                </div>
+                <div style="white-space: pre-line;"><?= html_escape($patient['umpan_balik']) ?></div>
+            </div>
+        <?php endif; ?>
 
         <?php if (!$akses_rm['edit']): ?>
             <div class="rm-readonly-note mb-3">
@@ -263,7 +313,8 @@ $fakta = [
                     'format_date' => $format_date,
                     'umur' => $umur,
                     'jumlah_riwayat' => $jumlah_riwayat,
-                    'boleh_edit' => $akses_rm['edit']
+                    'boleh_edit' => $akses_rm['edit'],
+                    'format_waktu' => $format_waktu
                 ]); ?>
             </fieldset>
         </div>

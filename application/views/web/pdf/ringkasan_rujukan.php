@@ -130,6 +130,24 @@ $flag_warna = [
             <td class="label">Diterima</td>
             <td><?= $e($waktu($patient['waktu_diterima'])) ?><?= $patient['nama_penerima'] ? ' · ' . $e($patient['nama_penerima']) : '' ?></td>
         </tr>
+        <?php if ($patient['siap_bed'] !== null): ?>
+            <tr>
+                <td class="label">Kesiapan RS</td>
+                <td colspan="3">
+                    <?php foreach ($kesiapan_rs as $field => $label): ?>
+                        <span style="margin-right: 8px; color: <?= (int) $patient[$field] === 1 ? '#198754' : '#c62828' ?>;">
+                            <?= $e($label) ?>: <strong><?= (int) $patient[$field] === 1 ? 'tersedia' : 'tidak tersedia' ?></strong>
+                        </span>
+                    <?php endforeach; ?>
+                </td>
+            </tr>
+        <?php endif; ?>
+        <tr>
+            <td class="label">Dokter arahan</td>
+            <td><?= $e($patient['dokter_arahan']) ?></td>
+            <td class="label">Berangkat</td>
+            <td><?= $e($waktu($patient['waktu_berangkat'])) ?></td>
+        </tr>
         <tr>
             <td class="label">Tiba</td>
             <td><?= $e($waktu($patient['waktu_tiba'])) ?></td>
@@ -140,6 +158,15 @@ $flag_warna = [
             <tr>
                 <td class="label">Catatan penerimaan</td>
                 <td colspan="3"><?= $e($patient['catatan_penerimaan']) ?></td>
+            </tr>
+        <?php endif; ?>
+        <?php if ($patient['umpan_balik']): ?>
+            <tr>
+                <td class="label">Umpan balik RS</td>
+                <td colspan="3">
+                    <?= nl2br($e($patient['umpan_balik'])) ?>
+                    <div class="kecil muted"><?= $e($waktu($patient['waktu_umpan_balik'])) ?> · <?= $e($patient['nama_pengisi_umpan_balik']) ?></div>
+                </td>
             </tr>
         <?php endif; ?>
     </table>
@@ -165,7 +192,7 @@ $flag_warna = [
         </tr>
         <tr>
             <td class="label">Usia kehamilan</td>
-            <td><?= $e($patient['usia_kehamilan']) ?> · HPHT <?= $e($tanggal($patient['hpht'])) ?> · HPL <?= $e($tanggal($patient['hpl'])) ?></td>
+            <td><?= $e($patient['usia_kehamilan']) ?><?= $patient['usia_kehamilan'] && $patient['dasar_usia_kehamilan'] === 'usg' ? ' (dasar USG ' . $e($tanggal($patient['tgl_usg'])) . ')' : '' ?> · HPHT <?= $e($tanggal($patient['hpht'])) ?> · HPL <?= $e($tanggal($patient['hpl'])) ?></td>
         </tr>
         <tr>
             <td class="label">Lokasi asal</td>
@@ -385,8 +412,11 @@ $flag_warna = [
     <?php if (!$stabilisasi_items): ?>
         <p class="muted">Checklist stabilisasi belum diisi (diagnosa kerja belum dipilih).</p>
     <?php else: ?>
+        <p class="muted kecil">
+            Tindakan dilakukan sesuai kewenangan, kemampuan fasilitas, dan keputusan klinisi faskes perujuk.
+        </p>
         <p>
-            Kepatuhan stabilisasi:
+            Kelengkapan tindakan stabilisasi:
             <strong><?= $stabilisasi_ringkasan['persen'] === null ? '—' : (int) $stabilisasi_ringkasan['persen'] . '%' ?></strong>
             (<?= (int) $stabilisasi_ringkasan['selesai'] ?> dari <?= (int) $stabilisasi_ringkasan['total'] ?> tindakan)
         </p>

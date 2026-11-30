@@ -18,11 +18,23 @@ class Kunjungan_model extends CI_Model
         'k.hpht',
         'k.hpl',
         'k.usia_kehamilan',
+        'k.dasar_usia_kehamilan',
+        'k.tgl_usg',
+        'k.usg_minggu',
+        'k.usg_hari',
         'k.status_rujukan',
         'k.waktu_dikirim',
         'k.waktu_diterima',
         'k.catatan_penerimaan',
-        'k.waktu_tiba'
+        'k.dokter_arahan',
+        'k.siap_bed',
+        'k.siap_ok',
+        'k.siap_darah',
+        'k.siap_spesialis',
+        'k.waktu_berangkat',
+        'k.waktu_tiba',
+        'k.umpan_balik',
+        'k.waktu_umpan_balik'
     ];
 
     public function faskes_options()
@@ -151,9 +163,13 @@ class Kunjungan_model extends CI_Model
             ->select('up.nama AS nama_pengirim')
             ->select('ut.nama AS nama_penerima')
             ->select('uk.nama AS nama_pencatat_tiba')
+            ->select('ub.nama AS nama_pencatat_berangkat')
+            ->select('uu.nama AS nama_pengisi_umpan_balik')
             ->join('m_user up', 'up.id_user = k.id_user_pengirim', 'left')
             ->join('m_user ut', 'ut.id_user = k.id_user_penerima', 'left')
             ->join('m_user uk', 'uk.id_user = k.id_user_kedatangan', 'left')
+            ->join('m_user ub', 'ub.id_user = k.id_user_berangkat', 'left')
+            ->join('m_user uu', 'uu.id_user = k.id_user_umpan_balik', 'left')
             ->where('k.id_kunjungan', $id)
             ->get()
             ->row_array();
@@ -170,6 +186,144 @@ class Kunjungan_model extends CI_Model
                 ->where('id_kunjungan', $id)
                 ->where('status_rujukan', $dari)
                 ->update('t_kunjungan', $data);
+
+            return $this->db->affected_rows() === 1;
+        });
+    }
+
+    /**
+     * Faskes tujuan menolak atau mengalihkan rujukan yang belum diterima.
+     * Rujukan kembali ke draf agar perujuk dapat memilih tujuan lain; alasannya disimpan
+     * di t_kunjungan_penolakan. Keduanya dalam satu transaksi supaya tidak setengah jadi.
+     */
+    public function tolak($id, array $penolakan)
+    {
+        return $this->write(function () use ($id, $penolakan) {
+            $this->db->trans_begin();
+
+            $this->db
+                ->where('id_kunjungan', $id)
+                ->where('status_rujukan', 'dikirim')
+                ->update('t_kunjungan', [
+                    'status_rujukan' => 'draf',
+                    'waktu_dikirim' => null,
+                    'id_user_pengirim' => null
+                ]);
+
+            if ($this->db->affected_rows() !== 1) {
+                $this->db->trans_rollback();
+
+                return false;
+            }
+
+            $penolakan['id_kunjungan'] = $id;
+            $this->db->insert('t_kunjungan_penolakan', $penolakan);
+
+            if ($this->db->trans_status() === false) {
+                $this->db->trans_rollback();
+
+                return false;
+            }
+
+            return $this->db->trans_commit();
+        });
+    }
+
+    /**
+     * Penolakan terakhir yang belum ditindaklanjuti (rujukan belum dikirim ulang).
+     */
+    public function penolakan_aktif($id)
+    {
+        $debug = $this->db->db_debug;
+        $this->db->db_debug = false;
+
+        try {
+            $query = $this->db
+                ->select('p.*, f.nama_faskes, fs.nama_faskes AS nama_faskes_saran, u.nama AS nama_user')
+                ->from('t_kunjungan_penolakan p')
+                ->join('m_faskes f', 'f.id_faskes = p.id_faskes', 'left')
+                ->join('m_faskes fs', 'fs.id_faskes = p.id_faskes_saran', 'left')
+                ->join('m_user u', 'u.id_user = p.id_user', 'left')
+                ->where('p.id_kunjungan', $id)
+                ->where('p.ditindaklanjuti', 0)
+                ->order_by('p.id_penolakan', 'DESC')
+                ->limit(1)
+                ->get();
+
+            return $query ? $query->row_array() : null;
+        } finally {
+            $this->db->db_debug = $debug;
+        }
+    }
+
+    /**
+     * ID kunjungan yang punya penolakan belum ditindaklanjuti, untuk penanda di daftar pasien.
+     */
+    public function ids_ditolak(array $ids)
+    {
+        if (!$ids) {
+            return [];
+        }
+
+        $debug = $this->db->db_debug;
+        $this->db->db_debug = false;
+
+        try {
+            $query = $this->db
+                ->select('id_kunjungan, jenis')
+                ->where_in('id_kunjungan', $ids)
+                ->where('ditindaklanjuti', 0)
+                ->get('t_kunjungan_penolakan');
+
+            return $query ? array_column($query->result_array(), 'jenis', 'id_kunjungan') : [];
+        } finally {
+            $this->db->db_debug = $debug;
+        }
+    }
+
+    public function tutup_penolakan($id)
+    {
+        return $this->write(function () use ($id) {
+            return $this->db
+                ->where('id_kunjungan', $id)
+                ->where('ditindaklanjuti', 0)
+                ->update('t_kunjungan_penolakan', ['ditindaklanjuti' => 1]);
+        });
+    }
+
+    /**
+     * Waktu berangkat hanya diisi sekali dan hanya selama pasien belum tiba.
+     */
+    public function catat_berangkat($id, $waktu, $id_user)
+    {
+        return $this->write(function () use ($id, $waktu, $id_user) {
+            $this->db
+                ->where('id_kunjungan', $id)
+                ->where('status_rujukan', 'diterima')
+                ->where('waktu_berangkat IS NULL', null, false)
+                ->update('t_kunjungan', [
+                    'waktu_berangkat' => $waktu,
+                    'id_user_berangkat' => $id_user
+                ]);
+
+            return $this->db->affected_rows() === 1;
+        });
+    }
+
+    /**
+     * Umpan balik rumah sakit; boleh diperbarui selama status tiba (contoh: kondisi pulang).
+     */
+    public function simpan_umpan_balik($id, $teks, $id_user)
+    {
+        return $this->write(function () use ($id, $teks, $id_user) {
+            $this->db
+                ->where('id_kunjungan', $id)
+                ->where('status_rujukan', 'tiba')
+                ->update('t_kunjungan', [
+                    'umpan_balik' => $teks,
+                    'waktu_umpan_balik' => date('Y-m-d H:i:s'),
+                    'id_user_umpan_balik' => $id_user
+                ]);
 
             return $this->db->affected_rows() === 1;
         });

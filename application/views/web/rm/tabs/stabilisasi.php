@@ -65,7 +65,7 @@ $persen_class = $persen === null ? 'secondary' : ($persen >= 100 ? 'success' : (
 ?>
 <div class="card-body p-4 border-bottom">
     <h2 class="h5 mb-1">Diagnosa kerja</h2>
-    <p class="text-secondary small mb-3">Checklist stabilisasi mengikuti diagnosa yang dipilih. Boleh lebih dari satu.</p>
+    <p class="text-secondary small mb-3">Panduan stabilisasi mengikuti diagnosa yang dipilih. Boleh lebih dari satu.</p>
     <?= form_open('web/rm/' . $id . '/save_diagnosis', ['class' => 'd-flex flex-wrap align-items-center gap-2']) ?>
         <?php foreach ($diagnosis_options as $option): ?>
             <?php $checked = isset($diagnosis_kunjungan[$option['id_diagnosis']]); ?>
@@ -95,9 +95,9 @@ $persen_class = $persen === null ? 'secondary' : ($persen >= 100 ? 'success' : (
         <div class="row g-3">
             <div class="col-md-6">
                 <div class="stab-stat">
-                    <span>Kepatuhan stabilisasi</span>
+                    <span>Kelengkapan tindakan stabilisasi</span>
                     <strong class="text-<?= $persen_class ?>"><?= $persen === null ? '—' : $persen . '%' ?></strong>
-                    <div class="progress" role="progressbar" aria-label="Kepatuhan" aria-valuenow="<?= (int) $persen ?>" aria-valuemin="0" aria-valuemax="100">
+                    <div class="progress" role="progressbar" aria-label="Kelengkapan tindakan" aria-valuenow="<?= (int) $persen ?>" aria-valuemin="0" aria-valuemax="100">
                         <div class="progress-bar bg-<?= $persen_class ?>" style="width: <?= (int) $persen ?>%"></div>
                     </div>
                     <small><?= (int) $stabilisasi_ringkasan['selesai'] ?> dari <?= (int) $stabilisasi_ringkasan['total'] ?> tindakan wajib/terpilih sudah dilakukan</small>
@@ -118,6 +118,9 @@ $persen_class = $persen === null ? 'secondary' : ($persen >= 100 ? 'success' : (
         'data-dirty-guard' => '1'
     ]) ?>
         <div class="card-body p-4">
+            <?php // Masukan Kesga: protokol tidak boleh terbaca sebagai instruksi yang berlaku untuk semua petugas. ?>
+            <div class="alert alert-warning small mb-3" role="note">Panduan klinis, bukan perintah otomatis. Tindakan dan obat diberikan sesuai kompetensi petugas, kewenangan klinis, kemampuan fasilitas (PONED/non-PONED), ketersediaan obat dan alat, serta SOP setempat, atas keputusan klinisi penanggung jawab. Bila tidak dapat dilakukan, pilih status yang sesuai dan tuliskan alasannya.</div>
+
             <?php foreach ($groups as $id_diagnosis => $komponen_list): ?>
                 <?php if (count($groups) > 1): ?>
                     <h2 class="h5 mt-2 mb-3"><?= html_escape($diagnosis_kunjungan[$id_diagnosis]['kode'] . ' · ' . $diagnosis_kunjungan[$id_diagnosis]['nama']) ?></h2>
@@ -189,7 +192,7 @@ $persen_class = $persen === null ? 'secondary' : ($persen >= 100 ? 'success' : (
         </div>
         <div class="card-footer bg-white d-flex flex-wrap justify-content-between align-items-center gap-3 p-4">
             <span class="small text-secondary">Status "Sudah dilakukan" mengisi waktu sekarang bila kosong.</span>
-            <button type="submit" class="btn btn-primary px-4">Simpan checklist</button>
+            <button type="submit" class="btn btn-primary px-4">Simpan tindakan</button>
         </div>
     <?= form_close() ?>
 

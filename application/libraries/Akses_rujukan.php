@@ -144,6 +144,32 @@ class Akses_rujukan
         return $this->is_penerima($kunjungan) && $kunjungan['status_rujukan'] === 'diterima';
     }
 
+    /**
+     * Penolakan/pengalihan hanya sebelum rujukan diterima, sama seperti tombol terima.
+     */
+    public function can_reject(array $kunjungan)
+    {
+        return $this->can_receive($kunjungan);
+    }
+
+    /**
+     * Perujuk mencatat pasien berangkat setelah tujuan menerima; hanya sekali.
+     */
+    public function can_record_departure(array $kunjungan)
+    {
+        return $this->is_pengisi($kunjungan)
+            && $kunjungan['status_rujukan'] === 'diterima'
+            && empty($kunjungan['waktu_berangkat']);
+    }
+
+    /**
+     * Umpan balik rumah sakit diisi setelah pasien tiba dan ditangani.
+     */
+    public function can_give_feedback(array $kunjungan)
+    {
+        return $this->is_penerima($kunjungan) && $kunjungan['status_rujukan'] === 'tiba';
+    }
+
     private function is_pengisi(array $kunjungan)
     {
         return in_array($this->peran($kunjungan), ['admin', 'perujuk'], true);

@@ -100,7 +100,7 @@ $skor_maks = max(10, $tren ? max(array_map('intval', array_column($tren, 'meows_
                     <dt>Diagnosa kerja</dt>
                     <dd><?= $diagnosis ? html_escape(implode(', ', array_map(function ($d) { return $d['kode'] . ' ' . $d['nama']; }, $diagnosis))) : '—' ?></dd>
                     <dt>Usia kehamilan</dt>
-                    <dd><?= html_escape($patient['usia_kehamilan'] ?: '—') ?> · HPHT <?= html_escape($format_tanggal($patient['hpht'])) ?> · HPL <?= html_escape($format_tanggal($patient['hpl'])) ?></dd>
+                    <dd><?= html_escape($patient['usia_kehamilan'] ?: '—') ?><?php if ($patient['usia_kehamilan'] && $patient['dasar_usia_kehamilan'] === 'usg'): ?> <span class="badge text-bg-light border">dasar USG <?= html_escape($format_tanggal($patient['tgl_usg'])) ?></span><?php endif; ?> · HPHT <?= html_escape($format_tanggal($patient['hpht'])) ?> · HPL <?= html_escape($format_tanggal($patient['hpl'])) ?></dd>
                     <dt>Lokasi asal</dt>
                     <dd><?= html_escape($patient['lokasi'] ?: '—') ?></dd>
                     <dt>Alamat</dt>
@@ -240,8 +240,11 @@ $skor_maks = max(10, $tren ? max(array_map('intval', array_column($tren, 'meows_
                 <?php if (!$stabilisasi_items): ?>
                     <p class="text-secondary mb-0">Checklist stabilisasi belum diisi (diagnosa kerja belum dipilih).</p>
                 <?php else: ?>
+                    <p class="small text-secondary mb-2">
+                        Tindakan dilakukan sesuai kewenangan, kemampuan fasilitas, dan keputusan klinisi faskes perujuk.
+                    </p>
                     <p class="small mb-2">
-                        Kepatuhan stabilisasi:
+                        Kelengkapan tindakan stabilisasi:
                         <strong><?= $stabilisasi_ringkasan['persen'] === null ? '—' : (int) $stabilisasi_ringkasan['persen'] . '%' ?></strong>
                         (<?= (int) $stabilisasi_ringkasan['selesai'] ?> dari <?= (int) $stabilisasi_ringkasan['total'] ?> tindakan)
                     </p>
@@ -301,11 +304,30 @@ $skor_maks = max(10, $tren ? max(array_map('intval', array_column($tren, 'meows_
                         <?php if ($patient['waktu_diterima']): ?>
                             <span><?= html_escape($format_waktu($patient['waktu_diterima'])) ?> · respon <?= html_escape($durasi($menit_respon)) ?></span>
                             <small><?= html_escape($patient['nama_penerima'] ?: '—') ?></small>
+                            <?php if ($patient['dokter_arahan']): ?>
+                                <small>Arahan: <?= html_escape($patient['dokter_arahan']) ?></small>
+                            <?php endif; ?>
+                            <?php if ($patient['siap_bed'] !== null): ?>
+                                <small>
+                                    <?php foreach ($kesiapan_rs as $field => $label): ?>
+                                        <span class="badge <?= (int) $patient[$field] === 1 ? 'text-bg-success' : 'text-bg-danger' ?>"><?= html_escape($label) ?> <?= (int) $patient[$field] === 1 ? '✓' : '✗' ?></span>
+                                    <?php endforeach; ?>
+                                </small>
+                            <?php endif; ?>
                         <?php else: ?>
                             <span>Menunggu</span>
                         <?php endif; ?>
                     </li>
-                    <li class="<?= $patient['waktu_tiba'] ? 'is-done' : ($patient['waktu_diterima'] ? 'is-current' : '') ?>">
+                    <li class="<?= $patient['waktu_berangkat'] || $patient['waktu_tiba'] ? 'is-done' : ($patient['waktu_diterima'] ? 'is-current' : '') ?>">
+                        <strong>Berangkat</strong>
+                        <?php if ($patient['waktu_berangkat']): ?>
+                            <span><?= html_escape($format_waktu($patient['waktu_berangkat'])) ?></span>
+                            <small><?= html_escape($patient['nama_pencatat_berangkat'] ?: '—') ?> · <?= html_escape($patient['nama_faskes_perujuk'] ?: '—') ?></small>
+                        <?php else: ?>
+                            <span>Belum dicatat perujuk</span>
+                        <?php endif; ?>
+                    </li>
+                    <li class="<?= $patient['waktu_tiba'] ? 'is-done' : ($patient['waktu_berangkat'] ? 'is-current' : '') ?>">
                         <strong>Tiba</strong>
                         <?php if ($patient['waktu_tiba']): ?>
                             <span><?= html_escape($format_waktu($patient['waktu_tiba'])) ?></span>
@@ -331,10 +353,57 @@ $skor_maks = max(10, $tren ? max(array_map('intval', array_column($tren, 'meows_
 
                 <?php if ($boleh_terima): ?>
                     <?= form_open('web/rujukan/' . $id . '/terima', ['class' => 'mt-3']) ?>
+                        <label class="form-label small" for="dokter_arahan">Dokter pemberi arahan <span class="text-danger">*</span></label>
+                        <input class="form-control form-control-sm mb-2" id="dokter_arahan" name="dokter_arahan" maxlength="150" placeholder="Contoh: dr. A, Sp.OG" required>
+                        <fieldset class="mb-2">
+                            <legend class="form-label small mb-1">Kesiapan RS <span class="text-danger">*</span></legend>
+                            <?php foreach ($kesiapan_rs as $field => $label): ?>
+                                <div class="d-flex justify-content-between align-items-center gap-2 small mb-1">
+                                    <span><?= html_escape($label) ?></span>
+                                    <span class="btn-group btn-group-sm" role="group" aria-label="<?= html_escape($label) ?>">
+                                        <input type="radio" class="btn-check" name="<?= $field ?>" id="<?= $field ?>_1" value="1" required>
+                                        <label class="btn btn-outline-success" for="<?= $field ?>_1">Tersedia</label>
+                                        <input type="radio" class="btn-check" name="<?= $field ?>" id="<?= $field ?>_0" value="0">
+                                        <label class="btn btn-outline-danger" for="<?= $field ?>_0">Tidak</label>
+                                    </span>
+                                </div>
+                            <?php endforeach; ?>
+                        </fieldset>
                         <label class="form-label small" for="catatan_penerimaan">Catatan untuk perujuk (opsional)</label>
-                        <textarea class="form-control form-control-sm mb-2" id="catatan_penerimaan" name="catatan_penerimaan" rows="2" maxlength="500" placeholder="Contoh: VK siap, Sp.OG on site"></textarea>
+                        <textarea class="form-control form-control-sm mb-2" id="catatan_penerimaan" name="catatan_penerimaan" rows="2" maxlength="500" placeholder="Contoh: VK siap, Sp.OG on site, darah tersedia"></textarea>
                         <button type="submit" class="btn btn-primary w-100">Terima rujukan</button>
                     <?= form_close() ?>
+                <?php endif; ?>
+
+                <?php if ($boleh_tolak): ?>
+                    <details class="mt-3">
+                        <summary class="small text-danger fw-semibold">Tidak dapat menerima? Tolak atau alihkan</summary>
+                        <?= form_open('web/rujukan/' . $id . '/tolak', [
+                            'class' => 'mt-2',
+                            'data-confirm-title' => 'Kembalikan rujukan ke perujuk?',
+                            'data-confirm' => 'Rujukan akan hilang dari daftar Rujukan masuk dan kembali ke faskes perujuk beserta alasannya.',
+                            'data-confirm-button' => 'Ya, kembalikan'
+                        ]) ?>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="jenis" id="jenis_ditolak" value="ditolak" checked>
+                                <label class="form-check-label small" for="jenis_ditolak">Tolak (tidak dapat dilayani)</label>
+                            </div>
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="radio" name="jenis" id="jenis_dialihkan" value="dialihkan">
+                                <label class="form-check-label small" for="jenis_dialihkan">Alihkan ke faskes lain</label>
+                            </div>
+                            <label class="form-label small" for="id_faskes_saran">Faskes tujuan pengalihan</label>
+                            <select class="form-select form-select-sm mb-2" id="id_faskes_saran" name="id_faskes_saran">
+                                <option value="">— Hanya untuk pengalihan —</option>
+                                <?php foreach ($faskes_saran as $faskes): ?>
+                                    <option value="<?= (int) $faskes['id_faskes'] ?>"><?= html_escape($faskes['nama_faskes']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <label class="form-label small" for="alasan">Alasan <span class="text-danger">*</span></label>
+                            <textarea class="form-control form-control-sm mb-2" id="alasan" name="alasan" rows="2" maxlength="500" placeholder="Contoh: ICU penuh, Sp.OG tidak di tempat, stok darah kosong" required></textarea>
+                            <button type="submit" class="btn btn-outline-danger btn-sm w-100">Kembalikan ke perujuk</button>
+                        <?= form_close() ?>
+                    </details>
                 <?php endif; ?>
 
                 <?php if ($boleh_tiba): ?>
@@ -342,6 +411,24 @@ $skor_maks = max(10, $tren ? max(array_map('intval', array_column($tren, 'meows_
                         <label class="form-label small" for="waktu_tiba">Waktu pasien tiba</label>
                         <input class="form-control form-control-sm mb-2" type="datetime-local" id="waktu_tiba" name="waktu_tiba" value="<?= date('Y-m-d\TH:i') ?>" max="<?= date('Y-m-d\TH:i', time() + 300) ?>" required>
                         <button type="submit" class="btn btn-primary w-100">Catat kedatangan</button>
+                    <?= form_close() ?>
+                <?php endif; ?>
+
+                <?php if ($patient['umpan_balik'] && !$boleh_umpan_balik): ?>
+                    <div class="small mt-3">
+                        <div class="text-secondary fw-semibold">Umpan balik ke perujuk</div>
+                        <div style="white-space: pre-line;"><?= html_escape($patient['umpan_balik']) ?></div>
+                    </div>
+                <?php endif; ?>
+
+                <?php if ($boleh_umpan_balik): ?>
+                    <?= form_open('web/rujukan/' . $id . '/umpan_balik', ['class' => 'mt-3']) ?>
+                        <label class="form-label small" for="umpan_balik">Umpan balik ke <?= html_escape($patient['nama_faskes_perujuk'] ?: 'perujuk') ?></label>
+                        <textarea class="form-control form-control-sm mb-1" id="umpan_balik" name="umpan_balik" rows="5" maxlength="<?= (int) $maks_umpan_balik ?>" placeholder="Diagnosis akhir, tindakan di RS, kondisi ibu/bayi, rencana kontrol & tindak lanjut di FKTP" required><?= html_escape((string) $patient['umpan_balik']) ?></textarea>
+                        <?php if ($patient['waktu_umpan_balik']): ?>
+                            <div class="small text-secondary mb-2">Terakhir diisi <?= html_escape($format_waktu($patient['waktu_umpan_balik'])) ?> · <?= html_escape($patient['nama_pengisi_umpan_balik'] ?: '—') ?></div>
+                        <?php endif; ?>
+                        <button type="submit" class="btn btn-outline-primary btn-sm w-100"><?= $patient['umpan_balik'] ? 'Perbarui umpan balik' : 'Kirim umpan balik' ?></button>
                     <?= form_close() ?>
                 <?php endif; ?>
             </div>

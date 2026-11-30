@@ -22,5 +22,13 @@ $config['status_rujukan'] = [
     ]
 ];
 
+// Kesiapan RS yang wajib dinyatakan saat menerima rujukan; kunci = kolom t_kunjungan.
+$config['kesiapan_rs'] = [
+    'siap_bed' => 'Tempat tidur',
+    'siap_ok' => 'Ruang operasi (OK)',
+    'siap_darah' => 'Darah',
+    'siap_spesialis' => 'Dokter spesialis'
+];
+
 // Target waktu rujukan tiba di FKRTL sejak dikirim (dokumen STABILISASI: < 2 jam).
 $config['target_tiba_menit'] = 120;

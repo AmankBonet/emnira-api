@@ -111,6 +111,8 @@ class Rm_detail extends Web_Controller
 
         $peran = $this->akses->peran($patient);
 
+        $this->audit('lihat_rm', $id, 'Tab ' . $this->tabs[$tab]);
+
         $this->render('web/rm/detail', [
             'page_title' => 'Rekam medis · ' . $patient['nama'],
             // Faskes tujuan membuka halaman ini dari menu Rujukan masuk.
@@ -124,6 +126,7 @@ class Rm_detail extends Web_Controller
                 'batal_kirim' => $this->akses->can_cancel_send($patient)
             ],
             'status_rujukan' => $this->config->item('status_rujukan'),
+            'kesiapan_rs' => $this->config->item('kesiapan_rs'),
             'tabs' => $this->tabs,
             'tab' => $tab,
             'gpa' => $gpa,
@@ -156,6 +159,10 @@ class Rm_detail extends Web_Controller
             'stabilisasi_status' => $this->config->item('stabilisasi_status'),
             'stabilisasi_status_beralasan' => $this->config->item('stabilisasi_status_beralasan'),
             'form_state' => $form_state,
+            // Riwayat akses hanya dimuat di tab identitas agar tab lain tidak menanggung query tambahan.
+            'riwayat_akses' => $tab === 'identitas' ? $this->audit_log->riwayat_kunjungan($id) : [],
+            'penolakan' => $this->kunjungan->penolakan_aktif($id),
+            'akses_berangkat' => $this->akses->can_record_departure($patient),
             'page_scripts' => [
                 'assets/web/rm-detail.js'
             ]
@@ -207,6 +214,7 @@ class Rm_detail extends Web_Controller
             return;
         }
 
+        $this->audit('ubah_gpa', $id);
         $this->session->set_flashdata('success', 'Status obstetri berhasil disimpan.');
         $this->redirect_tab($id, $data['gravida'] > 1 ? 'riwayat' : 'obstetri');
     }
@@ -316,6 +324,7 @@ class Rm_detail extends Web_Controller
             return;
         }
 
+        $this->audit('ubah_riwayat', $id);
         $this->session->set_flashdata('success', 'Riwayat kehamilan berhasil disimpan.');
         $this->redirect_tab($id, 'riwayat');
     }
@@ -374,6 +383,7 @@ class Rm_detail extends Web_Controller
             return;
         }
 
+        $this->audit('ubah_kondisi', $id);
         $this->session->set_flashdata('success', 'Kondisi medis ibu berhasil disimpan.');
         $this->redirect_tab($id, 'kondisi');
     }
@@ -501,6 +511,7 @@ class Rm_detail extends Web_Controller
             return;
         }
 
+        $this->audit('tambah_observasi', $id, 'MEOWS ' . $hasil['skor'] . ' zona ' . $hasil['zona']);
         $this->session->set_flashdata(
             'success',
             'Observasi tersimpan. MEOWS ' . $hasil['skor'] . ' (zona ' . $hasil['zona'] . ').'
@@ -522,6 +533,7 @@ class Rm_detail extends Web_Controller
         }
 
         if ($this->observasi->delete($id, (int) $id_observasi)) {
+            $this->audit('hapus_observasi', $id, 'ID observasi ' . (int) $id_observasi);
             $this->session->set_flashdata('success', 'Observasi berhasil dihapus.');
         } else {
             $this->session->set_flashdata('error', 'Observasi gagal dihapus.');
@@ -665,6 +677,7 @@ class Rm_detail extends Web_Controller
             return;
         }
 
+        $this->audit('tambah_pemeriksaan', $id);
         $this->session->set_flashdata('success', 'Pemeriksaan Leopold & VT berhasil disimpan.');
         $this->redirect_tab($id, 'pemeriksaan');
     }
@@ -683,6 +696,7 @@ class Rm_detail extends Web_Controller
         }
 
         if ($this->pemeriksaan->delete($id, (int) $id_pemeriksaan)) {
+            $this->audit('hapus_pemeriksaan', $id, 'ID pemeriksaan ' . (int) $id_pemeriksaan);
             $this->session->set_flashdata('success', 'Pemeriksaan berhasil dihapus.');
         } else {
             $this->session->set_flashdata('error', 'Pemeriksaan gagal dihapus.');
@@ -713,6 +727,7 @@ class Rm_detail extends Web_Controller
         if (!$this->stabilisasi->save_diagnosis($id, array_values($diagnosis_ids), (int) $this->web_user['id_user'])) {
             $this->session->set_flashdata('error', 'Diagnosa kerja gagal disimpan. Coba lagi.');
         } else {
+            $this->audit('ubah_diagnosis', $id);
             $this->session->set_flashdata('success', 'Diagnosa kerja berhasil disimpan.');
         }
 
@@ -850,7 +865,8 @@ class Rm_detail extends Web_Controller
             return;
         }
 
-        $this->session->set_flashdata('success', 'Checklist stabilisasi berhasil disimpan.');
+        $this->audit('ubah_stabilisasi', $id);
+        $this->session->set_flashdata('success', 'Tindakan stabilisasi berhasil disimpan.');
         $this->redirect_tab($id, 'stabilisasi');
     }
 
@@ -888,6 +904,12 @@ class Rm_detail extends Web_Controller
             'id_user_pengirim' => (int) $this->web_user['id_user']
         ]);
 
+        if ($berhasil) {
+            // Penolakan sebelumnya dianggap selesai ditindaklanjuti karena rujukan sudah dikirim ulang.
+            $this->kunjungan->tutup_penolakan($id);
+            $this->audit('kirim', $id, 'Ke ' . $patient['nama_faskes_tujuan']);
+        }
+
         $this->session->set_flashdata(
             $berhasil ? 'success' : 'error',
             $berhasil
@@ -910,6 +932,7 @@ class Rm_detail extends Web_Controller
         $data['dicetak_oleh'] = $this->web_user['nama'] ?: $this->web_user['username'];
 
         $html = $this->load->view('web/pdf/ringkasan_rujukan', $data, true);
+        $this->audit($this->input->get('unduh') === '1' ? 'unduh_pdf' : 'lihat_pdf', (int) $patient['id_kunjungan']);
 
         $cache = APPPATH . 'cache/dompdf';
         if (!is_dir($cache)) {
@@ -968,11 +991,69 @@ class Rm_detail extends Web_Controller
                 'id_user_pengirim' => null
             ]);
 
+        if ($berhasil) {
+            $this->audit('batal_kirim', $id);
+        }
+
         $this->session->set_flashdata(
             $berhasil ? 'success' : 'error',
             $berhasil
                 ? 'Pengiriman dibatalkan; data dapat diubah kembali.'
                 : 'Pengiriman tidak dapat dibatalkan karena rujukan sudah diterima faskes tujuan.'
+        );
+        $this->redirect_tab($id, 'identitas');
+    }
+
+    /**
+     * Perujuk mencatat waktu pasien berangkat setelah rujukan diterima faskes tujuan.
+     */
+    public function berangkat($id = '')
+    {
+        $this->require_post();
+        $patient = $this->load_patient($id);
+        $id = (int) $patient['id_kunjungan'];
+
+        if (!$this->akses->can_record_departure($patient)) {
+            $this->session->set_flashdata('error', 'Waktu berangkat hanya dapat dicatat setelah rujukan diterima dan sebelum pasien tiba.');
+            $this->redirect_tab($id, 'identitas');
+
+            return;
+        }
+
+        $waktu = $this->input->post('waktu_berangkat');
+        $waktu = is_string($waktu) ? trim($waktu) : '';
+        $waktu_obj = DateTime::createFromFormat('!Y-m-d\TH:i', $waktu);
+
+        $error = null;
+        if (!$waktu_obj || $waktu_obj->format('Y-m-d\TH:i') !== $waktu) {
+            $error = 'Waktu berangkat tidak valid.';
+        } elseif ($waktu_obj->getTimestamp() > time() + self::TOLERANSI_WAKTU_DETIK) {
+            $error = 'Waktu berangkat tidak boleh melebihi waktu sekarang.';
+        } elseif ($waktu_obj->getTimestamp() < strtotime(substr($patient['waktu_dikirim'], 0, 16))) {
+            // Input hanya sampai menit, jadi pembanding juga dibulatkan ke menit pengiriman.
+            $error = 'Waktu berangkat tidak boleh sebelum rujukan dikirim.';
+        }
+
+        if ($error) {
+            $this->session->set_flashdata('error', $error);
+            $this->redirect_tab($id, 'identitas');
+
+            return;
+        }
+
+        $berhasil = $this->kunjungan->catat_berangkat(
+            $id,
+            $waktu_obj->format('Y-m-d H:i:00'),
+            (int) $this->web_user['id_user']
+        );
+
+        if ($berhasil) {
+            $this->audit('berangkat', $id);
+        }
+
+        $this->session->set_flashdata(
+            $berhasil ? 'success' : 'error',
+            $berhasil ? 'Waktu pasien berangkat tercatat.' : 'Waktu berangkat gagal dicatat; muat ulang halaman.'
         );
         $this->redirect_tab($id, 'identitas');
     }

@@ -87,7 +87,7 @@ $zona_class = [
                     · <?= $row['status_rujukan'] === 'tiba' ? 'waktu tempuh' : 'sudah' ?>
                     <span class="<?= $lewat_target ? 'text-danger fw-semibold' : '' ?>"><?= html_escape($durasi($menit_perjalanan)) ?></span>
                     <?php if ($row['kepatuhan'] !== null): ?>
-                        · stabilisasi <?= (int) $row['kepatuhan'] ?>%
+                        · tindakan stabilisasi <?= (int) $row['kepatuhan'] ?>%
                     <?php endif; ?>
                 </div>
             </div>

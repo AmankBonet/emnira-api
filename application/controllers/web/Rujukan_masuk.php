@@ -6,12 +6,14 @@ require_once APPPATH . 'core/Web_Controller.php';
 
 /**
  * Rujukan masuk untuk faskes tujuan: daftar, ringkasan SBAR (baca saja),
- * menerima rujukan, dan mencatat kedatangan pasien.
+ * menerima / menolak / mengalihkan rujukan, mencatat kedatangan, dan mengisi umpan balik.
  */
 class Rujukan_masuk extends Web_Controller
 {
     // Toleransi jam perangkat yang sedikit berbeda dengan server.
     const TOLERANSI_WAKTU_DETIK = 300;
+
+    const MAKS_UMPAN_BALIK = 2000;
 
     // Urutan kegawatan untuk mengurutkan daftar: zona merah paling atas.
     private $urutan_zona = [
@@ -89,13 +91,28 @@ class Rujukan_masuk extends Web_Controller
         $this->load->library('ringkasan_rujukan');
         $data = $this->ringkasan_rujukan->build($patient);
 
+        $this->audit('lihat_rujukan', (int) $patient['id_kunjungan']);
+
+        // Pilihan faskes pengganti bila rujukan dialihkan: semua faskes selain perujuk dan diri sendiri.
+        $faskes_saran = array_values(array_filter(
+            $this->kunjungan->faskes_options(),
+            function ($faskes) use ($patient) {
+                return (int) $faskes['id_faskes'] !== (int) $patient['id_faskes_perujuk']
+                    && (int) $faskes['id_faskes'] !== (int) $patient['id_faskes_tujuan'];
+            }
+        ));
+
         $this->render('web/rujukan/detail', array_merge($data, [
             'page_title' => 'Rujukan · ' . $patient['nama'],
             'active_menu' => 'rujukan',
             'patient' => $patient,
             'peran' => $this->akses->peran($patient),
             'boleh_terima' => $this->akses->can_receive($patient),
-            'boleh_tiba' => $this->akses->can_record_arrival($patient)
+            'boleh_tolak' => $this->akses->can_reject($patient),
+            'boleh_tiba' => $this->akses->can_record_arrival($patient),
+            'boleh_umpan_balik' => $this->akses->can_give_feedback($patient),
+            'faskes_saran' => $faskes_saran,
+            'maks_umpan_balik' => self::MAKS_UMPAN_BALIK
         ]));
     }
 
@@ -110,20 +127,45 @@ class Rujukan_masuk extends Web_Controller
             redirect('web/rujukan/' . $id);
         }
 
-        $catatan = $this->input->post('catatan_penerimaan');
-        $catatan = is_string($catatan) ? trim($catatan) : '';
+        $catatan = $this->teks_post('catatan_penerimaan');
+        $dokter = $this->teks_post('dokter_arahan');
 
         if (mb_strlen($catatan) > 500) {
             $this->session->set_flashdata('error', 'Catatan penerimaan maksimal 500 karakter.');
             redirect('web/rujukan/' . $id);
         }
 
-        $berhasil = $this->kunjungan->ubah_status($id, 'dikirim', [
+        // Dokter yang memberi arahan wajib dicatat agar perujuk tahu siapa penanggung jawab klinisnya.
+        if ($dokter === '' || mb_strlen($dokter) > 150) {
+            $this->session->set_flashdata('error', 'Nama dokter pemberi arahan wajib diisi (maksimal 150 karakter).');
+            redirect('web/rujukan/' . $id);
+        }
+
+        // Kesiapan RS wajib dinyatakan agar perujuk tahu apa yang menunggu pasien
+        // (contoh: darah belum tersedia berarti perlu membawa donor/sampel).
+        $kesiapan = [];
+        foreach ($this->config->item('kesiapan_rs') as $field => $label) {
+            $nilai = $this->teks_post($field);
+
+            if (!in_array($nilai, ['1', '0'], true)) {
+                $this->session->set_flashdata('error', 'Nyatakan ketersediaan ' . mb_strtolower($label) . '.');
+                redirect('web/rujukan/' . $id);
+            }
+
+            $kesiapan[$field] = (int) $nilai;
+        }
+
+        $berhasil = $this->kunjungan->ubah_status($id, 'dikirim', array_merge([
             'status_rujukan' => 'diterima',
             'waktu_diterima' => date('Y-m-d H:i:s'),
             'id_user_penerima' => (int) $this->web_user['id_user'],
-            'catatan_penerimaan' => $catatan === '' ? null : $catatan
-        ]);
+            'catatan_penerimaan' => $catatan === '' ? null : $catatan,
+            'dokter_arahan' => $dokter
+        ], $kesiapan));
+
+        if ($berhasil) {
+            $this->audit('terima', $id, 'Arahan: ' . $dokter);
+        }
 
         $this->session->set_flashdata(
             $berhasil ? 'success' : 'error',
@@ -170,11 +212,122 @@ class Rujukan_masuk extends Web_Controller
             'id_user_kedatangan' => (int) $this->web_user['id_user']
         ]);
 
+        if ($berhasil) {
+            $this->audit('tiba', $id);
+        }
+
         $this->session->set_flashdata(
             $berhasil ? 'success' : 'error',
             $berhasil ? 'Kedatangan ' . $patient['nama'] . ' tercatat.' : 'Kedatangan gagal dicatat; muat ulang halaman.'
         );
         redirect('web/rujukan/' . $id);
+    }
+
+    /**
+     * Menolak rujukan (tidak dapat dilayani) atau mengalihkan ke faskes lain.
+     * Rujukan kembali ke faskes perujuk sebagai draf beserta alasannya.
+     */
+    public function tolak($id = '')
+    {
+        $this->require_post();
+        $patient = $this->load_kunjungan($id);
+        $id = (int) $patient['id_kunjungan'];
+
+        if (!$this->akses->can_reject($patient)) {
+            $this->session->set_flashdata('error', 'Rujukan ini tidak dapat ditolak (mungkin sudah diterima atau dibatalkan).');
+            redirect('web/rujukan/' . $id);
+        }
+
+        $jenis = $this->teks_post('jenis');
+        $alasan = $this->teks_post('alasan');
+        $saran = $this->teks_post('id_faskes_saran');
+
+        $error = null;
+        if (!in_array($jenis, ['ditolak', 'dialihkan'], true)) {
+            $error = 'Pilih tolak atau alihkan.';
+        } elseif ($alasan === '' || mb_strlen($alasan) > 500) {
+            $error = 'Alasan wajib diisi (maksimal 500 karakter).';
+        } elseif ($jenis === 'dialihkan' && !ctype_digit($saran)) {
+            $error = 'Pilih faskes tujuan pengalihan.';
+        } elseif (
+            $jenis === 'dialihkan'
+            && (
+                !$this->kunjungan->faskes_exists((int) $saran)
+                || (int) $saran === (int) $patient['id_faskes_perujuk']
+                || (int) $saran === (int) $patient['id_faskes_tujuan']
+            )
+        ) {
+            $error = 'Faskes pengalihan tidak valid.';
+        }
+
+        if ($error) {
+            $this->session->set_flashdata('error', $error);
+            redirect('web/rujukan/' . $id);
+        }
+
+        $berhasil = $this->kunjungan->tolak($id, [
+            'id_faskes' => (int) $patient['id_faskes_tujuan'],
+            'jenis' => $jenis,
+            'alasan' => $alasan,
+            'id_faskes_saran' => $jenis === 'dialihkan' ? (int) $saran : null,
+            'waktu' => date('Y-m-d H:i:s'),
+            'id_user' => (int) $this->web_user['id_user']
+        ]);
+
+        if (!$berhasil) {
+            $this->session->set_flashdata('error', 'Rujukan gagal ditolak; status sudah berubah. Muat ulang halaman.');
+            redirect('web/rujukan/' . $id);
+        }
+
+        $this->audit($jenis === 'dialihkan' ? 'alihkan' : 'tolak', $id, $alasan);
+
+        // Setelah ditolak, rujukan kembali menjadi draf perujuk sehingga tidak lagi dapat dibuka di sini.
+        $this->session->set_flashdata(
+            'success',
+            'Rujukan ' . $patient['nama'] . ($jenis === 'dialihkan' ? ' dialihkan' : ' ditolak')
+                . ' dan dikembalikan ke ' . $patient['nama_faskes_perujuk'] . '.'
+        );
+        redirect('web/rujukan');
+    }
+
+    public function umpan_balik($id = '')
+    {
+        $this->require_post();
+        $patient = $this->load_kunjungan($id);
+        $id = (int) $patient['id_kunjungan'];
+
+        if (!$this->akses->can_give_feedback($patient)) {
+            $this->session->set_flashdata('error', 'Umpan balik hanya dapat diisi setelah pasien tiba.');
+            redirect('web/rujukan/' . $id);
+        }
+
+        $teks = $this->teks_post('umpan_balik');
+
+        if ($teks === '' || mb_strlen($teks) > self::MAKS_UMPAN_BALIK) {
+            $this->session->set_flashdata('error', 'Umpan balik wajib diisi (maksimal ' . self::MAKS_UMPAN_BALIK . ' karakter).');
+            redirect('web/rujukan/' . $id);
+        }
+
+        $berhasil = $this->kunjungan->simpan_umpan_balik($id, $teks, (int) $this->web_user['id_user']);
+
+        if ($berhasil) {
+            $this->audit('umpan_balik', $id);
+        }
+
+        $this->session->set_flashdata(
+            $berhasil ? 'success' : 'error',
+            $berhasil
+                ? 'Umpan balik tersimpan dan dapat dibaca ' . $patient['nama_faskes_perujuk'] . '.'
+                : 'Umpan balik gagal disimpan; muat ulang halaman.'
+        );
+        redirect('web/rujukan/' . $id);
+    }
+
+    private function teks_post($field)
+    {
+        $value = $this->input->post($field);
+
+        return is_string($value) ? trim($value) : '';
     }
 
     private function kepatuhan($id_kunjungan)

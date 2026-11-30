@@ -76,6 +76,7 @@ class Ringkasan_rujukan
             'sbar' => $this->pisah_stabilisasi($items, $pelaksanaan),
             'flags' => $flags,
             'status_rujukan' => $ci->config->item('status_rujukan'),
+            'kesiapan_rs' => $ci->config->item('kesiapan_rs'),
             'target_tiba_menit' => (int) $ci->config->item('target_tiba_menit')
         ];
     }

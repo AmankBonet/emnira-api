@@ -10,6 +10,7 @@ class Login extends CI_Controller
 
         $this->load->helper('form');
         $this->load->model('web/Web_auth_model', 'web_auth');
+        $this->load->model('web/Audit_model', 'audit_log');
         $this->output->set_header('Cache-Control: no-store');
     }
 
@@ -43,9 +44,13 @@ class Login extends CI_Controller
                 // Ganti ID session saat login untuk mencegah session fixation.
                 $this->session->sess_regenerate(true);
                 $this->session->set_userdata('web_user_id', (int) $user['id_user']);
+                $this->audit_log->catat($user, 'login');
                 redirect($this->beranda($user));
                 return;
             }
+
+            // Percobaan gagal dicatat dengan username yang dicoba untuk mendeteksi tebak kata sandi.
+            $this->audit_log->catat(null, 'login_gagal', null, 'Username: ' . mb_substr($username, 0, 100));
 
             $error = 'Username/password tidak sesuai atau akun tidak aktif.';
             $this->output->set_status_header(401);
@@ -73,6 +78,12 @@ class Login extends CI_Controller
         if ($this->input->method() !== 'post') {
             $this->output->set_header('Allow: POST');
             show_error('Gunakan metode POST.', 405);
+        }
+
+        $id = $this->session->userdata('web_user_id');
+        $user = $id ? $this->web_auth->active_user($id) : null;
+        if ($user) {
+            $this->audit_log->catat($user, 'logout');
         }
 
         $this->session->sess_destroy();

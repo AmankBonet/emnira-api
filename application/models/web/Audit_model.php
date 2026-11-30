@@ -1,0 +1,103 @@
+<?php
+
+defined('BASEPATH') or exit('No direct script access allowed');
+
+/**
+ * Jejak audit: siapa membuka, mengubah, mengirim, atau mengunduh data pasien.
+ */
+class Audit_model extends CI_Model
+{
+    // Label aksi untuk tampilan riwayat akses.
+    const LABEL_AKSI = [
+        'login' => 'Masuk aplikasi',
+        'login_gagal' => 'Gagal masuk',
+        'logout' => 'Keluar aplikasi',
+        'tambah_pasien' => 'Menambah pasien',
+        'ubah_pasien' => 'Mengubah identitas',
+        'hapus_pasien' => 'Menghapus pasien',
+        'lihat_rm' => 'Membuka rekam medis',
+        'lihat_rujukan' => 'Membuka ringkasan rujukan',
+        'lihat_pdf' => 'Membuka PDF',
+        'unduh_pdf' => 'Mengunduh PDF',
+        'ubah_gpa' => 'Mengubah status obstetri',
+        'ubah_riwayat' => 'Mengubah riwayat kehamilan',
+        'ubah_kondisi' => 'Mengubah kondisi medis ibu',
+        'tambah_observasi' => 'Menambah observasi',
+        'hapus_observasi' => 'Menghapus observasi',
+        'tambah_pemeriksaan' => 'Menambah pemeriksaan Leopold/VT',
+        'hapus_pemeriksaan' => 'Menghapus pemeriksaan Leopold/VT',
+        'ubah_diagnosis' => 'Mengubah diagnosa kerja',
+        'ubah_stabilisasi' => 'Mengubah tindakan stabilisasi',
+        'kirim' => 'Mengirim rujukan',
+        'batal_kirim' => 'Membatalkan pengiriman',
+        'terima' => 'Menerima rujukan',
+        'tolak' => 'Menolak rujukan',
+        'alihkan' => 'Mengalihkan rujukan',
+        'berangkat' => 'Mencatat pasien berangkat',
+        'tiba' => 'Mencatat kedatangan',
+        'umpan_balik' => 'Mengisi umpan balik'
+    ];
+
+    /**
+     * Mencatat satu aksi. Kegagalan mencatat tidak boleh menggagalkan pelayanan,
+     * jadi kesalahan hanya ditulis ke log aplikasi.
+     */
+    public function catat($user, $aksi, $id_kunjungan = null, $keterangan = null)
+    {
+        $debug = $this->db->db_debug;
+        $this->db->db_debug = false;
+
+        try {
+            $agent = (string) $this->input->user_agent();
+
+            $berhasil = $this->db->insert('t_audit_log', [
+                'waktu' => date('Y-m-d H:i:s'),
+                'id_user' => $user ? (int) $user['id_user'] : null,
+                'id_faskes' => $user && $user['id_faskes'] ? (int) $user['id_faskes'] : null,
+                'aksi' => $aksi,
+                'id_kunjungan' => $id_kunjungan ? (int) $id_kunjungan : null,
+                'keterangan' => $keterangan === null ? null : mb_substr($keterangan, 0, 255),
+                'ip_address' => $this->input->ip_address(),
+                'user_agent' => $agent === '' ? null : mb_substr($agent, 0, 255)
+            ]);
+
+            if (!$berhasil) {
+                log_message('error', 'Log audit gagal dicatat: ' . $aksi);
+            }
+        } catch (Throwable $exception) {
+            log_message('error', 'Log audit gagal dicatat: ' . $exception->getMessage());
+        } finally {
+            $this->db->db_debug = $debug;
+        }
+    }
+
+    /**
+     * Riwayat akses satu kunjungan, terbaru lebih dulu.
+     */
+    public function riwayat_kunjungan($id_kunjungan, $limit = 50)
+    {
+        $debug = $this->db->db_debug;
+        $this->db->db_debug = false;
+
+        try {
+            $query = $this->db
+                ->select('a.waktu, a.aksi, a.keterangan, u.nama AS nama_user, f.nama_faskes')
+                ->from('t_audit_log a')
+                ->join('m_user u', 'u.id_user = a.id_user', 'left')
+                ->join('m_faskes f', 'f.id_faskes = a.id_faskes', 'left')
+                ->where('a.id_kunjungan', $id_kunjungan)
+                ->order_by('a.id_log', 'DESC')
+                ->limit($limit)
+                ->get();
+
+            return $query ? $query->result_array() : [];
+        } finally {
+            $this->db->db_debug = $debug;
+        }
+    }
+
+    public function label($aksi)
+    {
+        return isset(self::LABEL_AKSI[$aksi]) ? self::LABEL_AKSI[$aksi] : $aksi;
+    }
+}

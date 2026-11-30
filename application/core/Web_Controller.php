@@ -13,6 +13,7 @@ class Web_Controller extends CI_Controller
         $this->load->helper('form');
         $this->output->set_header('Cache-Control: no-store');
         $this->load->model('web/Web_auth_model', 'web_auth');
+        $this->load->model('web/Audit_model', 'audit_log');
 
         $id = $this->session->userdata('web_user_id');
         $this->web_user = $id ? $this->web_auth->active_user($id) : null;
@@ -47,6 +48,14 @@ class Web_Controller extends CI_Controller
             redirect($this->akses->beranda());
             exit;
         }
+    }
+
+    /**
+     * Mencatat aksi user ke jejak audit (lihat, ubah, kirim, unduh data pasien).
+     */
+    protected function audit($aksi, $id_kunjungan = null, $keterangan = null)
+    {
+        $this->audit_log->catat($this->web_user, $aksi, $id_kunjungan, $keterangan);
     }
 
     protected function render($view, array $data = [])

@@ -75,8 +75,11 @@ $faskes_label = function (array $faskes) {
                         <?php if ($patient['status_obstetri']): ?>
                             <span class="badge text-bg-light border"><?= html_escape($patient['status_obstetri']) ?></span>
                         <?php endif; ?>
-                        <?php if ($patient['hpht']): ?>
-                            <div class="fw-semibold"><?= html_escape($patient['usia_kehamilan'] ?: '—') ?></div>
+                        <?php if ($patient['usia_kehamilan']): ?>
+                            <div class="fw-semibold">
+                                <?= html_escape($patient['usia_kehamilan']) ?>
+                                <?php if ($patient['dasar_usia_kehamilan'] === 'usg'): ?><span class="badge text-bg-light border">USG</span><?php endif; ?>
+                            </div>
                             <small class="text-secondary">HPHT <?= html_escape($format_date($patient['hpht'])) ?> · HPL <?= html_escape($format_date($patient['hpl'])) ?></small>
                         <?php elseif (!$patient['status_obstetri']): ?>
                             —
@@ -86,6 +89,9 @@ $faskes_label = function (array $faskes) {
                     <td>
                         <?php $status = $status_rujukan[$patient['status_rujukan']]; ?>
                         <span class="badge <?= $status['badge'] ?> mb-1"><?= html_escape($status['label']) ?></span>
+                        <?php if ($patient['penolakan']): ?>
+                            <span class="badge text-bg-danger mb-1"><?= $patient['penolakan'] === 'dialihkan' ? 'Dialihkan' : 'Ditolak' ?></span>
+                        <?php endif; ?>
                         <div class="small"><?= html_escape($patient['nama_faskes_perujuk'] ?: '—') ?></div>
                         <small class="text-secondary">→ <?= html_escape($patient['nama_faskes_tujuan'] ?: '—') ?></small>
                     </td>
@@ -176,6 +182,17 @@ $faskes_label = function (array $faskes) {
 
                 <h3 class="h6 text-secondary mt-4 mb-3">Kehamilan</h3>
                 <div class="row g-3">
+                    <div class="col-12">
+                        <span class="form-label d-block">Dasar usia kehamilan</span>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="radio" name="dasar_usia_kehamilan" id="dasar_hpht" value="hpht" checked>
+                            <label class="form-check-label" for="dasar_hpht">HPHT</label>
+                        </div>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="radio" name="dasar_usia_kehamilan" id="dasar_usg" value="usg">
+                            <label class="form-check-label" for="dasar_usg">USG (HPHT tidak pasti / dikoreksi)</label>
+                        </div>
+                    </div>
                     <div class="col-md-4">
                         <label for="hpht" class="form-label">HPHT</label>
                         <input type="date" class="form-control" id="hpht" name="hpht" max="<?= date('Y-m-d') ?>" aria-describedby="hphtHelp">
@@ -190,6 +207,20 @@ $faskes_label = function (array $faskes) {
                         <label for="usia_kehamilan" class="form-label">Usia kehamilan</label>
                         <input class="form-control bg-body-tertiary" id="usia_kehamilan" name="usia_kehamilan" readonly tabindex="-1" aria-describedby="usiaHelp">
                         <div class="form-text" id="usiaHelp" aria-live="polite">Otomatis per tanggal registrasi.</div>
+                    </div>
+                    <div class="col-md-4" data-usg-field>
+                        <label for="tgl_usg" class="form-label">Tanggal USG</label>
+                        <input type="date" class="form-control" id="tgl_usg" name="tgl_usg" max="<?= date('Y-m-d') ?>">
+                    </div>
+                    <div class="col-md-8" data-usg-field>
+                        <span class="form-label d-block">Usia kehamilan menurut USG</span>
+                        <div class="input-group">
+                            <input type="number" class="form-control" id="usg_minggu" name="usg_minggu" min="4" max="42" step="1" inputmode="numeric" aria-label="Minggu">
+                            <span class="input-group-text">minggu</span>
+                            <input type="number" class="form-control" id="usg_hari" name="usg_hari" min="0" max="6" step="1" inputmode="numeric" aria-label="Hari">
+                            <span class="input-group-text">hari</span>
+                        </div>
+                        <div class="form-text">Usia kehamilan pada tanggal USG; dihitung maju ke tanggal registrasi.</div>
                     </div>
                 </div>
 

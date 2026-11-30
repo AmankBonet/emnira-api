@@ -19,7 +19,10 @@
         'lokasi',
         'id_faskes_perujuk',
         'id_faskes_tujuan',
-        'hpht'
+        'hpht',
+        'tgl_usg',
+        'usg_minggu',
+        'usg_hari'
     ];
     let pendingState = stateElement ? JSON.parse(stateElement.textContent) : null;
 
@@ -43,9 +46,11 @@
         return formatDate(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
     };
 
-    // Perhitungan ini hanya pratinjau; nilai yang disimpan dihitung ulang oleh server.
+    const dasarUsg = () => form.elements.dasar_usia_kehamilan.value === 'usg';
+
+    // Perhitungan ini hanya pratinjau; nilai yang disimpan dihitung ulang oleh server
+    // (Rm::calculate_pregnancy) dengan rumus yang sama.
     const updatePregnancy = () => {
-        const hpht = parseDate(form.elements.hpht.value);
         const reference = parseDate(form.elements.tgl_reg.value) ?? parseDate(today());
 
         form.elements.hpl.value = '';
@@ -53,15 +58,31 @@
         usiaHelp.textContent = 'Otomatis per tanggal registrasi.';
         usiaHelp.classList.remove('text-danger');
 
-        if (hpht === null) {
+        // Hari kehamilan pada titik acuan: HPHT = hari ke-0, USG = usia menurut USG.
+        let acuan = parseDate(form.elements.hpht.value);
+        let hariAcuan = 0;
+
+        if (dasarUsg()) {
+            const minggu = parseInt(form.elements.usg_minggu.value, 10);
+            acuan = parseDate(form.elements.tgl_usg.value);
+            hariAcuan = Number.isNaN(minggu) ? NaN : minggu * 7 + (parseInt(form.elements.usg_hari.value, 10) || 0);
+
+            if (acuan === null || Number.isNaN(hariAcuan)) {
+                return;
+            }
+        }
+
+        if (acuan === null) {
             return;
         }
 
-        form.elements.hpl.value = formatDate(hpht + durasiKehamilan * DAY_MS);
+        form.elements.hpl.value = formatDate(acuan + (durasiKehamilan - hariAcuan) * DAY_MS);
 
-        const days = Math.round((reference - hpht) / DAY_MS);
-        if (days < 0) {
-            usiaHelp.textContent = 'HPHT tidak boleh melebihi tanggal registrasi.';
+        const days = hariAcuan + Math.round((reference - acuan) / DAY_MS);
+        if (reference < acuan) {
+            usiaHelp.textContent = dasarUsg()
+                ? 'Tanggal USG tidak boleh melebihi tanggal registrasi.'
+                : 'HPHT tidak boleh melebihi tanggal registrasi.';
             usiaHelp.classList.add('text-danger');
 
             return;
@@ -93,8 +114,23 @@
         errorBox.append(list);
     };
 
-    form.elements.hpht.addEventListener('input', updatePregnancy);
-    form.elements.tgl_reg.addEventListener('input', updatePregnancy);
+    // Isian USG hanya tampil bila USG dipilih sebagai dasar, agar form HPHT tetap ringkas.
+    const toggleUsg = () => {
+        form.querySelectorAll('[data-usg-field]').forEach((element) => {
+            element.hidden = !dasarUsg();
+        });
+    };
+
+    ['hpht', 'tgl_reg', 'tgl_usg', 'usg_minggu', 'usg_hari'].forEach((name) => {
+        form.elements[name].addEventListener('input', updatePregnancy);
+    });
+
+    form.querySelectorAll('[name="dasar_usia_kehamilan"]').forEach((radio) => {
+        radio.addEventListener('change', () => {
+            toggleUsg();
+            updatePregnancy();
+        });
+    });
 
     modal.addEventListener('show.bs.modal', (event) => {
         form.reset();
@@ -122,6 +158,10 @@
             form.elements.tgl_reg.value = today();
         }
 
+        // RadioNodeList: mengisi value memilih radio yang cocok.
+        form.elements.dasar_usia_kehamilan.value = data.dasar_usia_kehamilan || 'hpht';
+
+        toggleUsg();
         updatePregnancy();
         document.getElementById('patientModalTitle').textContent = editing ? 'Edit pasien' : 'Tambah pasien';
         showErrors(state?.errors ?? []);

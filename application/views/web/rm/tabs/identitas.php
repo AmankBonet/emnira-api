@@ -10,8 +10,13 @@ $rows = [
     'Faskes perujuk' => $patient['nama_faskes_perujuk'],
     'Faskes tujuan' => $patient['nama_faskes_tujuan'],
     'HPHT' => $format_date($patient['hpht']),
+    'USG' => $patient['tgl_usg']
+        ? $format_date($patient['tgl_usg']) . ' · ' . (int) $patient['usg_minggu'] . ' minggu ' . (int) $patient['usg_hari'] . ' hari'
+        : null,
     'HPL' => $format_date($patient['hpl']),
     'Usia kehamilan' => $patient['usia_kehamilan']
+        ? $patient['usia_kehamilan'] . ' (dasar ' . ($patient['dasar_usia_kehamilan'] === 'usg' ? 'USG' : 'HPHT') . ')'
+        : null
 ];
 ?>
 <div class="card-body p-4">
@@ -30,4 +35,38 @@ $rows = [
             <dd class="col-sm-8 col-lg-9 mb-2"><?= html_escape($value !== null && $value !== '' ? $value : '—') ?></dd>
         <?php endforeach; ?>
     </dl>
+</div>
+
+<div class="card-body border-top p-4">
+    <h2 class="h6 mb-1">Riwayat akses data pasien</h2>
+    <p class="text-secondary small mb-3">Siapa membuka, mengubah, mengirim, atau mengunduh data ini (50 terakhir).</p>
+    <?php if (!$riwayat_akses): ?>
+        <p class="text-secondary small mb-0">Belum ada catatan akses.</p>
+    <?php else: ?>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle small mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col">Waktu</th>
+                        <th scope="col">Petugas</th>
+                        <th scope="col">Aksi</th>
+                        <th scope="col">Keterangan</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($riwayat_akses as $log): ?>
+                        <tr>
+                            <td class="text-nowrap"><?= html_escape($format_waktu($log['waktu'])) ?></td>
+                            <td>
+                                <?= html_escape($log['nama_user'] ?: '—') ?>
+                                <?php if ($log['nama_faskes']): ?><div class="text-secondary"><?= html_escape($log['nama_faskes']) ?></div><?php endif; ?>
+                            </td>
+                            <td><?= html_escape($this->audit_log->label($log['aksi'])) ?></td>
+                            <td class="text-secondary"><?= html_escape($log['keterangan'] ?: '—') ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
 </div>
