@@ -24,6 +24,8 @@ class Audit_model extends CI_Model
         'ubah_kondisi' => 'Mengubah kondisi medis ibu',
         'tambah_observasi' => 'Menambah observasi',
         'hapus_observasi' => 'Menghapus observasi',
+        'tambah_triase' => 'Mencatat triase ESI',
+        'hapus_triase' => 'Menghapus triase ESI',
         'tambah_pemeriksaan' => 'Menambah pemeriksaan Leopold/VT',
         'hapus_pemeriksaan' => 'Menghapus pemeriksaan Leopold/VT',
         'ubah_diagnosis' => 'Mengubah diagnosa kerja',

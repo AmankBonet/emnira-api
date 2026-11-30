@@ -22,6 +22,8 @@ class Ringkasan_rujukan
         $this->ci->load->model('web/Observasi_model', 'observasi');
         $this->ci->load->model('web/Stabilisasi_model', 'stabilisasi');
         $this->ci->load->model('web/Pemeriksaan_obstetri_model', 'pemeriksaan');
+        $this->ci->load->model('web/Triase_model', 'triase_m');
+        $this->ci->load->library('triase');
         $this->ci->load->library('meows');
     }
 
@@ -37,6 +39,8 @@ class Ringkasan_rujukan
         $observasi = $ci->observasi->listing($id);
         $observasi_terakhir = $observasi ? $observasi[0] : null;
         $pemeriksaan = $ci->pemeriksaan->listing($id);
+        $triase = $ci->triase_m->listing($id, 1);
+        $triase_terakhir = $triase ? $triase[0] : null;
 
         $diagnosis = $ci->stabilisasi->diagnosis_kunjungan($id);
         $items = $ci->stabilisasi->items(array_keys($diagnosis));
@@ -49,6 +53,7 @@ class Ringkasan_rujukan
         );
 
         $flags = array_merge(
+            $ci->triase->flags($triase_terakhir),
             $ci->meows->flags($observasi_terakhir),
             $ringkasan['peringatan'],
             $ci->obstetri->analisis($gpa, $riwayat, $kondisi_ibu, $pilihan_map, $patient['tgl_reg'])
@@ -66,6 +71,8 @@ class Ringkasan_rujukan
             'observasi_terakhir_hasil' => $observasi_terakhir ? $ci->meows->hitung($observasi_terakhir) : null,
             'meows_rules' => $ci->meows->rules(),
             'pemeriksaan' => $pemeriksaan,
+            'triase_terakhir' => $triase_terakhir,
+            'triase_rules' => $ci->triase->rules(),
             'pemeriksaan_field' => $this->pemeriksaan_field(),
             'pemeriksaan_terakhir' => $this->pemeriksaan_terakhir($pemeriksaan),
             'diagnosis' => $diagnosis,

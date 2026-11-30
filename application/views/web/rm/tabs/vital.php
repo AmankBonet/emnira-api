@@ -11,6 +11,10 @@ $value = function ($field) use ($values) {
     return isset($values[$field]) && $values[$field] !== null ? (string) $values[$field] : '';
 };
 
+// Tanda bahaya tidak diisi ulang dari observasi sebelumnya: harus dinilai ulang setiap observasi.
+$tanda_terpilih = $this->meows->tanda_bahaya($value('tanda_bahaya'));
+$kategori_terakhir = $this->meows->kategori_tersimpan($observasi_terakhir);
+
 $zona_class = [
     'normal' => 'success',
     'kuning' => 'warning',
@@ -63,7 +67,7 @@ $tampil_nilai = function ($field, $parameter, $row) {
             <div class="meows-last-score">
                 <span>MEOWS terakhir</span>
                 <strong><?= (int) $observasi_terakhir['meows_skor'] ?></strong>
-                <em>Zona <?= html_escape(ucfirst($zona_terakhir)) ?></em>
+                <em><?= html_escape($kategori_terakhir['label']) ?></em>
             </div>
             <div class="meows-last-info">
                 <div class="fw-semibold"><?= html_escape($format_waktu($observasi_terakhir['waktu_observasi'])) ?></div>
@@ -78,9 +82,19 @@ $tampil_nilai = function ($field, $parameter, $row) {
                         · SI <?= html_escape(str_replace('.', ',', $observasi_terakhir['shock_index'])) ?>
                     <?php endif; ?>
                 </div>
-                <?php if ($zona_terakhir === 'merah'): ?>
-                    <div class="small fw-semibold mt-1">Segera evaluasi dan laporkan ke dokter.</div>
+                <?php $tanda_terakhir = $this->meows->tanda_bahaya($observasi_terakhir['tanda_bahaya'] ?? null); ?>
+                <?php if ($tanda_terakhir): ?>
+                    <div class="small fw-semibold mt-1">
+                        Tanda bahaya: <?= html_escape(implode(', ', array_map(function ($kode) use ($meows_rules) {
+                            return $meows_rules['tanda_bahaya'][$kode];
+                        }, $tanda_terakhir))) ?>
+                    </div>
                 <?php endif; ?>
+                <ul class="small mb-0 mt-1 ps-3">
+                    <?php foreach ($kategori_terakhir['instruksi'] as $instruksi): ?>
+                        <li><?= html_escape($instruksi) ?></li>
+                    <?php endforeach; ?>
+                </ul>
             </div>
         </div>
         <div class="meows-chips mt-3">
@@ -118,12 +132,26 @@ $tampil_nilai = function ($field, $parameter, $row) {
                 <div class="small text-secondary" id="meowsRincian"></div>
             </div>
         </div>
+        <div class="alert alert-light border small d-none" id="meowsInstruksi" aria-live="polite"></div>
 
         <div class="row g-3 mb-4">
             <div class="col-sm-6 col-lg-4">
                 <label class="form-label" for="waktu_observasi">Waktu observasi <span class="text-danger">*</span></label>
                 <input class="form-control" type="datetime-local" id="waktu_observasi" name="waktu_observasi" value="<?= html_escape($value('waktu_observasi')) ?>" max="<?= date('Y-m-d\TH:i', time() + 300) ?>" required>
             </div>
+        </div>
+
+        <h3 class="h6 text-secondary mb-2">Tanda bahaya klinis</h3>
+        <p class="small text-secondary mb-2">Satu saja ditemukan → perlakukan sebagai <strong>red trigger</strong> tanpa menunggu total skor ≥ 5.</p>
+        <div class="row g-2 mb-4">
+            <?php foreach ($meows_rules['tanda_bahaya'] as $kode => $label): ?>
+                <div class="col-md-6">
+                    <div class="form-check border rounded-3 px-5 py-2 h-100">
+                        <input class="form-check-input" type="checkbox" name="tanda_bahaya[]" id="tanda_<?= $kode ?>" value="<?= $kode ?>" data-tanda-bahaya <?= in_array($kode, $tanda_terpilih, true) ? 'checked' : '' ?>>
+                        <label class="form-check-label small" for="tanda_<?= $kode ?>"><?= html_escape($label) ?></label>
+                    </div>
+                </div>
+            <?php endforeach; ?>
         </div>
 
         <h3 class="h6 text-secondary mb-2">Parameter MEOWS</h3>
@@ -160,6 +188,8 @@ $tampil_nilai = function ($field, $parameter, $row) {
                 </div>
             <?php endforeach; ?>
         </div>
+
+        <p class="small text-secondary mt-2 mb-0"><strong>Catatan MgSO4:</strong> <?= html_escape($meows_rules['catatan_mgso4']) ?></p>
 
         <h3 class="h6 text-secondary mt-4 mb-2">Data obstetri pendukung</h3>
         <div class="row g-3">
@@ -238,7 +268,11 @@ $tampil_nilai = function ($field, $parameter, $row) {
                             <td><?= html_escape($row['urin_ml_jam'] ?? '—') ?></td>
                             <td class="text-nowrap">
                                 <?php if ($row['meows_zona']): ?>
-                                    <span class="badge text-bg-<?= $zona_class[$row['meows_zona']] ?>"><?= (int) $row['meows_skor'] ?> · <?= html_escape(ucfirst($row['meows_zona'])) ?></span>
+                                    <?php $kategori_row = $this->meows->kategori_tersimpan($row); ?>
+                                    <span class="badge text-bg-<?= $zona_class[$row['meows_zona']] ?>" title="<?= html_escape($kategori_row['label']) ?>"><?= (int) $row['meows_skor'] ?> · <?= html_escape(ucfirst($row['meows_zona'])) ?></span>
+                                    <?php if ($this->meows->tanda_bahaya($row['tanda_bahaya'] ?? null)): ?>
+                                        <small class="text-danger d-block">tanda bahaya</small>
+                                    <?php endif; ?>
                                     <?php if ((int) $row['meows_parameter_terisi'] < count($meows_rules['parameter'])): ?>
                                         <small class="text-secondary d-block"><?= (int) $row['meows_parameter_terisi'] ?>/<?= count($meows_rules['parameter']) ?> parameter</small>
                                     <?php endif; ?>

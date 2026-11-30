@@ -7,20 +7,18 @@ defined('BASEPATH') or exit('No direct script access allowed');
  * Satu-satunya sumber ambang batas: dipakai server saat menyimpan dan dikirim ke browser
  * untuk perhitungan realtime. Naikkan 'versi' setiap kali ambang batas diubah.
  *
- * Ambang SpO2, suplemen oksigen, suhu, TDS, TDD, nadi, AVPU, urin, dan nyeri mengikuti
- * tabel MEOWS revisi 2026-11 (skor kuning 1 atau 2, merah 3). Urin merah ditulis "<= 10"
- * di tabel; dipakai < 11 agar nilai desimal 10,1–10,9 tidak jatuh di celah rentang.
+ * Sumber: Formulir Master Penilaian MEOWS FKTP Dinkes Banyumas (versi final 2026-11).
+ * Formulir, aplikasi, dan PDF harus memakai tabel yang sama; jangan ubah satu sisi saja.
  *
- * PERLU VALIDASI KLINIS — nilai bertanda [ASUMSI] tidak ada di tabel revisi dan masih
- * memakai aturan lama:
- *   - RR merah atas >= 25
- *   - Perdarahan "masif" = merah, proteinuria
- *   - Pemicu zona: 1 parameter merah atau >= 2 parameter kuning
+ * Catatan penyesuaian:
+ *   - Urin merah ditulis "<= 10 mL/jam"; dipakai < 11 agar nilai 10,1–10,9 tidak jatuh di celah.
+ *   - Proteinuria >= +2 bernilai kuning (2) dan baru merah (3) bila disertai TD >= 140/90
+ *     (lihat 'naik_bila_td'); proteinuria saja tidak dianggap tanda bahaya.
  *
  * Rentang min/max bersifat inklusif; null berarti tidak dibatasi.
  */
 $config['meows'] = [
-    'versi' => 'meows-2026.11-rev2',
+    'versi' => 'meows-fktp-2026.11',
 
     'parameter' => [
         'rr_per_menit' => [
@@ -32,10 +30,12 @@ $config['meows'] = [
             'step' => 1,
             'wajib' => true,
             'rentang' => [
-                ['min' => null, 'max' => 11, 'zona' => 'merah', 'skor' => 3],
+                ['min' => null, 'max' => 9, 'zona' => 'merah', 'skor' => 3],
+                ['min' => 10, 'max' => 11, 'zona' => 'kuning', 'skor' => 1],
                 ['min' => 12, 'max' => 20, 'zona' => 'normal', 'skor' => 0],
                 ['min' => 21, 'max' => 24, 'zona' => 'kuning', 'skor' => 1],
-                ['min' => 25, 'max' => null, 'zona' => 'merah', 'skor' => 3]
+                ['min' => 25, 'max' => 29, 'zona' => 'kuning', 'skor' => 2],
+                ['min' => 30, 'max' => null, 'zona' => 'merah', 'skor' => 3]
             ]
         ],
         'spo2_persen' => [
@@ -165,8 +165,8 @@ $config['meows'] = [
             'pilihan' => [
                 'minimal' => ['label' => 'Normal / minimal', 'zona' => 'normal', 'skor' => 0],
                 'sedang' => ['label' => 'Sedang', 'zona' => 'kuning', 'skor' => 1],
-                'banyak' => ['label' => 'Banyak', 'zona' => 'kuning', 'skor' => 1],
-                'masif' => ['label' => 'Masif / bergumpal', 'zona' => 'merah', 'skor' => 3]
+                'banyak' => ['label' => 'Banyak / berbau', 'zona' => 'kuning', 'skor' => 2],
+                'masif' => ['label' => 'Sangat banyak / aktif', 'zona' => 'merah', 'skor' => 3]
             ]
         ],
         'proteinuria' => [
@@ -178,9 +178,17 @@ $config['meows'] = [
                 'negatif' => ['label' => 'Negatif', 'zona' => 'normal', 'skor' => 0],
                 'trace' => ['label' => 'Trace', 'zona' => 'normal', 'skor' => 0],
                 'plus_1' => ['label' => '+1', 'zona' => 'kuning', 'skor' => 1],
-                'plus_2' => ['label' => '+2', 'zona' => 'merah', 'skor' => 3],
-                'plus_3' => ['label' => '+3', 'zona' => 'merah', 'skor' => 3],
-                'plus_4' => ['label' => '+4', 'zona' => 'merah', 'skor' => 3]
+                'plus_2' => ['label' => '+2', 'zona' => 'kuning', 'skor' => 2],
+                'plus_3' => ['label' => '+3', 'zona' => 'kuning', 'skor' => 2],
+                'plus_4' => ['label' => '+4', 'zona' => 'kuning', 'skor' => 2]
+            ],
+            // >= +2 disertai TD >= 140/90 (sistolik ATAU diastolik) naik menjadi merah (3).
+            'naik_bila_td' => [
+                'pilihan' => ['plus_2', 'plus_3', 'plus_4'],
+                'min_sistolik' => 140,
+                'min_diastolik' => 90,
+                'zona' => 'merah',
+                'skor' => 3
             ]
         ],
         'nyeri_nrs' => [
@@ -201,11 +209,72 @@ $config['meows'] = [
         ]
     ],
 
-    // Pemicu zona total: zona merah bila ada >= 1 parameter merah atau >= 2 parameter kuning.
-    'pemicu' => [
-        'merah_min_merah' => 1,
-        'merah_min_kuning' => 2
+    // Kategori menurut total skor. Red trigger juga berlaku tanpa menunggu skor >= 5 bila ada
+    // 1 parameter merah (skor 3) ATAU salah satu tanda bahaya klinis di bawah.
+    'kategori' => [
+        'normal' => [
+            'min' => 0,
+            'max' => 0,
+            'zona' => 'normal',
+            'label' => 'Normal (risiko rendah)',
+            'instruksi' => [
+                'Lanjutkan asuhan dan observasi standar KIA/persalinan/nifas (umumnya tiap 2–4 jam pada pemantauan aktif).',
+                'Berikan edukasi tanda bahaya maternal kepada ibu dan keluarga.',
+                'Dokumentasikan di rekam medis / buku KIA / partograf.'
+            ]
+        ],
+        'kuning_rendah' => [
+            'min' => 1,
+            'max' => 2,
+            'zona' => 'kuning',
+            'label' => 'Low-yellow trigger (kewaspadaan dini)',
+            'instruksi' => [
+                'Segera lapor bidan/perawat penanggung jawab shift & dokter Puskesmas (evaluasi maksimal 15–30 menit; bila dokter tidak di tempat, konsultasi jarak jauh).',
+                'Observasi tiap 15–30 menit, termasuk parameter yang menyumbang skor kuning.',
+                'Koreksi faktor reversibel sederhana sesuai kompetensi FKTP.',
+                'Evaluasi ulang 30–60 menit: bila skor naik, menetap dengan keluhan, atau tidak membaik, eskalasi ke red trigger / siapkan rujukan dini.'
+            ]
+        ],
+        'kuning_tinggi' => [
+            'min' => 3,
+            'max' => 4,
+            'zona' => 'kuning',
+            'label' => 'High-yellow trigger (ambang pra-rujukan)',
+            'instruksi' => [
+                'Segera lapor dokter Puskesmas (evaluasi maksimal 10–15 menit) dan siapkan tim jaga.',
+                'Observasi tiap 10–15 menit (tanda vital, kesadaran, perdarahan/lochia, urin).',
+                'Mulai tata laksana awal & stabilisasi pra-rujukan sesuai kompetensi FKTP dan SPO Puskesmas.',
+                'Persiapan rujukan aktif sejak awal (keluarga, ambulans, hubungi RS PONEK).'
+            ]
+        ],
+        'merah' => [
+            'min' => 5,
+            'max' => null,
+            'zona' => 'merah',
+            'label' => 'Red trigger (kritis — wajib rujuk cito)',
+            'instruksi' => [
+                'Aktifkan kegawatdaruratan maternal & tim jaga (< 5 menit); lapor dokter Puskesmas dan hubungi RS PONEK tujuan.',
+                'Observasi ketat tiap 5–10 menit sampai pasien diberangkatkan/diserahterimakan.',
+                'Resusitasi & stabilisasi darurat pra-rujukan sesuai batas kewenangan FKTP.',
+                'Rujuk cito ke RS PONEK dengan pendampingan tenaga kesehatan kompeten.'
+            ]
+        ]
     ],
+
+    // Tanda bahaya klinis: satu saja langsung red trigger walau total skor rendah.
+    // Kunci harus sama dengan SET t_kunjungan_observasi.tanda_bahaya.
+    'tanda_bahaya' => [
+        'kejang_kesadaran' => 'Kejang atau penurunan kesadaran',
+        'perdarahan_aktif' => 'Perdarahan pervaginam aktif / deras',
+        'sesak_berat' => 'Sesak napas berat',
+        'syok' => 'Tanda syok (akral dingin, pucat, nadi cepat/lemah)',
+        'impending_eklampsia' => 'Impending eklampsia (nyeri kepala hebat, pandangan kabur, atau nyeri ulu hati pada hipertensi)'
+    ],
+
+    // Catatan khusus formulir: syarat pemberian/lanjut MgSO4.
+    'catatan_mgso4' => 'Syarat pemberian/lanjut MgSO4: RR ≥ 16 x/menit, refleks patella (+), dan urin ≥ 30 mL/jam. '
+        . 'RR < 16: tunda dosis berikutnya dan lapor dokter. RR < 12: hentikan MgSO4, berikan kalsium glukonas 10% '
+        . '1 g IV pelan, dan rujuk cito ke RS PONEK.',
 
     // Ambang nilai turunan untuk interpretasi tampilan.
     'turunan' => [

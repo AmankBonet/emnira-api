@@ -30,8 +30,11 @@ class Meows
 
     /**
      * Menilai satu parameter. Mengembalikan null bila nilai kosong atau tidak masuk rentang.
+     *
+     * @param array $data seluruh isian observasi, untuk parameter yang bergantung pada
+     *                    parameter lain (contoh proteinuria dengan tekanan darah)
      */
-    public function nilai_parameter($field, $value)
+    public function nilai_parameter($field, $value, array $data = [])
     {
         if ($value === null || $value === '' || !isset($this->rules['parameter'][$field])) {
             return null;
@@ -40,12 +43,21 @@ class Meows
         $parameter = $this->rules['parameter'][$field];
 
         if ($parameter['tipe'] === 'pilihan') {
-            return isset($parameter['pilihan'][$value])
-                ? [
-                    'zona' => $parameter['pilihan'][$value]['zona'],
-                    'skor' => $parameter['pilihan'][$value]['skor']
-                ]
-                : null;
+            if (!isset($parameter['pilihan'][$value])) {
+                return null;
+            }
+
+            if (isset($parameter['naik_bila_td']) && $this->naik_karena_td($parameter['naik_bila_td'], $value, $data)) {
+                return [
+                    'zona' => $parameter['naik_bila_td']['zona'],
+                    'skor' => $parameter['naik_bila_td']['skor']
+                ];
+            }
+
+            return [
+                'zona' => $parameter['pilihan'][$value]['zona'],
+                'skor' => $parameter['pilihan'][$value]['skor']
+            ];
         }
 
         $value = (float) $value;
@@ -65,7 +77,7 @@ class Meows
     }
 
     /**
-     * Menghitung skor total dan zona dari seluruh parameter yang terisi.
+     * Menghitung skor total, kategori, dan zona dari seluruh parameter yang terisi.
      */
     public function hitung(array $data)
     {
@@ -78,7 +90,7 @@ class Meows
         ];
 
         foreach (array_keys($this->rules['parameter']) as $field) {
-            $nilai = $this->nilai_parameter($field, isset($data[$field]) ? $data[$field] : null);
+            $nilai = $this->nilai_parameter($field, isset($data[$field]) ? $data[$field] : null, $data);
             $hasil['parameter'][$field] = $nilai;
 
             if ($nilai === null) {
@@ -95,9 +107,51 @@ class Meows
             }
         }
 
-        $hasil['zona'] = $this->zona($hasil['jumlah_merah'], $hasil['jumlah_kuning']);
+        $hasil['tanda_bahaya'] = $this->tanda_bahaya(isset($data['tanda_bahaya']) ? $data['tanda_bahaya'] : null);
+        $hasil['kode_kategori'] = $this->kode_kategori(
+            $hasil['skor'],
+            $hasil['jumlah_merah'] > 0 || $hasil['tanda_bahaya']
+        );
+        $hasil['kategori'] = $this->rules['kategori'][$hasil['kode_kategori']];
+        $hasil['zona'] = $hasil['kategori']['zona'];
 
         return $hasil;
+    }
+
+    /**
+     * Kategori observasi yang sudah tersimpan, dari skor dan zona yang dicatat saat itu.
+     * Tidak dihitung ulang agar observasi lama tetap dibaca sesuai aturan pada waktunya.
+     */
+    public function kategori_tersimpan($observasi)
+    {
+        if (!$observasi || $observasi['meows_zona'] === null) {
+            return null;
+        }
+
+        $kode = $observasi['meows_zona'] === 'merah'
+            ? 'merah'
+            : $this->kode_kategori((int) $observasi['meows_skor'], false);
+
+        // Data versi lama bisa berzona kuning dengan skor >= 5; tetap ditampilkan sesuai zonanya.
+        if ($kode === 'merah' && $observasi['meows_zona'] !== 'merah') {
+            $kode = 'kuning_tinggi';
+        }
+
+        return $this->rules['kategori'][$kode] + ['kode' => $kode];
+    }
+
+    /**
+     * Daftar tanda bahaya klinis yang valid dari isian (array) atau kolom SET (teks dipisah koma).
+     */
+    public function tanda_bahaya($value)
+    {
+        if ($value === null || $value === '') {
+            return [];
+        }
+
+        $list = is_array($value) ? $value : explode(',', (string) $value);
+
+        return array_values(array_intersect(array_keys($this->rules['tanda_bahaya']), $list));
     }
 
     /**
@@ -105,36 +159,65 @@ class Meows
      */
     public function flags($observasi)
     {
-        if (!$observasi || $observasi['meows_zona'] === null || $observasi['meows_zona'] === 'normal') {
+        $kategori = $this->kategori_tersimpan($observasi);
+
+        if (!$kategori || $kategori['kode'] === 'normal') {
             return [];
         }
 
         $waktu = DateTime::createFromFormat('Y-m-d H:i:s', $observasi['waktu_observasi']);
-        $text = 'MEOWS terakhir ' . (int) $observasi['meows_skor']
-            . ' (zona ' . $observasi['meows_zona'] . ')'
+        $text = 'MEOWS terakhir ' . (int) $observasi['meows_skor'] . ' — ' . $kategori['label']
             . ($waktu ? ' pada ' . $waktu->format('d/m/Y H:i') : '');
 
-        if ($observasi['meows_zona'] === 'merah') {
-            $text .= ' — segera evaluasi dan laporkan ke dokter.';
+        $tanda = $this->tanda_bahaya(isset($observasi['tanda_bahaya']) ? $observasi['tanda_bahaya'] : null);
+        if ($tanda) {
+            $text .= '. Tanda bahaya: ' . implode(', ', array_map(function ($kode) {
+                return mb_strtolower($this->rules['tanda_bahaya'][$kode]);
+            }, $tanda));
         }
 
         return [[
-            'level' => $observasi['meows_zona'] === 'merah' ? 'bahaya' : 'risiko',
-            'text' => $text
+            'level' => $kategori['zona'] === 'merah' ? 'bahaya' : 'risiko',
+            'text' => $text . '. ' . $kategori['instruksi'][0]
         ]];
     }
 
-    public function zona($jumlah_merah, $jumlah_kuning)
+    /**
+     * Kategori dari total skor; satu parameter merah atau tanda bahaya klinis
+     * langsung red trigger tanpa menunggu skor >= 5.
+     */
+    private function kode_kategori($skor, $pemicu_tunggal)
     {
-        $pemicu = $this->rules['pemicu'];
-
-        if (
-            $jumlah_merah >= $pemicu['merah_min_merah']
-            || $jumlah_kuning >= $pemicu['merah_min_kuning']
-        ) {
+        if ($pemicu_tunggal) {
             return 'merah';
         }
 
-        return $jumlah_kuning > 0 ? 'kuning' : 'normal';
+        foreach ($this->rules['kategori'] as $kode => $kategori) {
+            if ($skor >= $kategori['min'] && ($kategori['max'] === null || $skor <= $kategori['max'])) {
+                return $kode;
+            }
+        }
+
+        return 'merah';
+    }
+
+    /**
+     * Pilihan tertentu naik zona bila TD sistolik ATAU diastolik mencapai ambang.
+     */
+    private function naik_karena_td(array $aturan, $value, array $data)
+    {
+        if (!in_array($value, $aturan['pilihan'], true)) {
+            return false;
+        }
+
+        $sistolik = isset($data['td_sistolik_mmhg']) && $data['td_sistolik_mmhg'] !== null && $data['td_sistolik_mmhg'] !== ''
+            ? (float) $data['td_sistolik_mmhg']
+            : null;
+        $diastolik = isset($data['td_diastolik_mmhg']) && $data['td_diastolik_mmhg'] !== null && $data['td_diastolik_mmhg'] !== ''
+            ? (float) $data['td_diastolik_mmhg']
+            : null;
+
+        return ($sistolik !== null && $sistolik >= $aturan['min_sistolik'])
+            || ($diastolik !== null && $diastolik >= $aturan['min_diastolik']);
     }
 }

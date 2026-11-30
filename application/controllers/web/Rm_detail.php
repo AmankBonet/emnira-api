@@ -14,6 +14,7 @@ class Rm_detail extends Web_Controller
 
     private $tabs = [
         'identitas' => 'Identitas',
+        'triase' => 'Triase ESI',
         'obstetri' => 'Status obstetri',
         'riwayat' => 'Riwayat kehamilan',
         'kondisi' => 'Kondisi medis ibu',
@@ -55,10 +56,12 @@ class Rm_detail extends Web_Controller
         $this->config->load('pemeriksaan_obstetri');
         $this->load->model('web/Kunjungan_model', 'kunjungan');
         $this->load->model('web/Pemeriksaan_obstetri_model', 'pemeriksaan');
+        $this->load->model('web/Triase_model', 'triase_m');
         $this->load->model('web/Obstetri_model', 'obstetri');
         $this->load->model('web/Observasi_model', 'observasi');
         $this->load->model('web/Stabilisasi_model', 'stabilisasi');
         $this->load->library('meows');
+        $this->load->library('triase');
     }
 
     public function index($id = '')
@@ -77,6 +80,8 @@ class Rm_detail extends Web_Controller
         $observasi = $this->observasi->listing($id);
         $observasi_terakhir = $observasi ? $observasi[0] : null;
         $pemeriksaan = $this->pemeriksaan->listing($id);
+        $triase = $this->triase_m->listing($id);
+        $triase_terakhir = $triase ? $triase[0] : null;
 
         $diagnosis_kunjungan = $this->stabilisasi->diagnosis_kunjungan($id);
         $stabilisasi_items = $this->stabilisasi->items(array_keys($diagnosis_kunjungan));
@@ -92,6 +97,7 @@ class Rm_detail extends Web_Controller
         // Urutan penanda: MEOWS dan target waktu stabilisasi paling mendesak, lalu riwayat.
         $flags = $this->obstetri->analisis($gpa, $riwayat, $kondisi_ibu, $pilihan_map, $patient['tgl_reg']);
         $flags = array_merge(
+            $this->triase->flags($triase_terakhir),
             $this->meows->flags($observasi_terakhir),
             $stabilisasi_ringkasan['peringatan'],
             $flags
@@ -139,6 +145,11 @@ class Rm_detail extends Web_Controller
             'meows_rules' => $meows_rules,
             'observasi_pilihan' => $this->config->item('observasi_pilihan'),
             'pemeriksaan' => $pemeriksaan,
+            'triase' => $triase,
+            'triase_terakhir' => $triase_terakhir,
+            'triase_rules' => $this->triase->rules(),
+            'triase_saran' => $this->triase->saran($observasi_terakhir),
+            'triase_zona_bahaya' => $this->triase->zona_bahaya($observasi_terakhir),
             'pemeriksaan_rules' => $this->config->item('pemeriksaan_obstetri'),
             'pilihan_map' => $pilihan_map,
             'pilihan_penyakit' => $this->obstetri->pilihan('penyakit_hamil'),
@@ -474,6 +485,17 @@ class Rm_detail extends Web_Controller
             $data[$field] = $raw === '' ? null : $raw;
         }
 
+        // Tanda bahaya klinis: satu saja menjadikan observasi red trigger walau skor rendah.
+        $tanda = $this->input->post('tanda_bahaya');
+        $tanda = is_array($tanda) ? array_values(array_filter($tanda, 'is_string')) : [];
+        $tanda_valid = $this->meows->tanda_bahaya($tanda);
+
+        if (count($tanda_valid) !== count(array_unique($tanda))) {
+            $errors[] = 'Pilihan tanda bahaya tidak valid.';
+        }
+
+        $data['tanda_bahaya'] = $tanda_valid ? implode(',', $tanda_valid) : null;
+
         if (
             !$errors
             && $data['td_sistolik_mmhg'] !== null
@@ -540,6 +562,127 @@ class Rm_detail extends Web_Controller
         }
 
         $this->redirect_tab($id, 'vital');
+    }
+
+    public function save_triase($id = '')
+    {
+        $this->require_post();
+        // Triase ulang tetap boleh selama observasi boleh ditambah (kondisi dapat berubah).
+        $patient = $this->load_patient($id, 'observasi');
+        $id = (int) $patient['id_kunjungan'];
+
+        $rules = $this->triase->rules();
+        $errors = [];
+
+        $waktu = $this->input->post('waktu_triase');
+        $waktu = is_string($waktu) ? trim($waktu) : '';
+        $waktu_obj = DateTime::createFromFormat('!Y-m-d\TH:i', $waktu);
+
+        if (!$waktu_obj || $waktu_obj->format('Y-m-d\TH:i') !== $waktu) {
+            $errors[] = 'Waktu triase tidak valid.';
+        } elseif ($waktu_obj->getTimestamp() > time() + self::TOLERANSI_WAKTU_DETIK) {
+            $errors[] = 'Waktu triase tidak boleh melebihi waktu sekarang.';
+        }
+
+        $terpilih = [];
+        foreach (array_keys($rules['titik']) as $titik) {
+            $raw = $this->input->post('kriteria_' . $titik);
+            $raw = is_array($raw) ? array_values(array_filter($raw, 'is_string')) : [];
+            $terpilih[$titik] = $this->triase->kriteria($titik, $raw);
+
+            if (count($terpilih[$titik]) !== count(array_unique($raw))) {
+                $errors[] = 'Pilihan kriteria titik ' . strtoupper($titik) . ' tidak valid.';
+            }
+        }
+
+        // Zona bahaya dihitung ulang di server dari observasi terakhir, bukan dipercaya dari browser.
+        $observasi = $this->observasi->listing($id, 1);
+        $zona_bahaya = $this->triase->zona_bahaya($observasi ? $observasi[0] : null);
+        $naik_d = $this->input->post('naik_d') === '1';
+
+        $hasil = $this->triase->hitung($terpilih, $zona_bahaya, $naik_d);
+
+        // Level boleh ditetapkan berbeda dari usulan, tetapi alasannya wajib tercatat.
+        $level_akhir = $this->input->post('level_akhir');
+        $level_akhir = is_string($level_akhir) && $level_akhir !== '' ? $level_akhir : (string) $hasil['level'];
+        $alasan = $this->input->post('alasan_ubah');
+        $alasan = is_string($alasan) ? trim($alasan) : '';
+
+        if (!isset($rules['level'][(int) $level_akhir]) || !ctype_digit($level_akhir)) {
+            $errors[] = 'Level triase tidak valid.';
+        } elseif ((int) $level_akhir !== $hasil['level'] && $alasan === '') {
+            $errors[] = 'Alasan wajib diisi bila level berbeda dari usulan sistem (ESI ' . $hasil['level'] . ').';
+        }
+
+        if (mb_strlen($alasan) > 500) {
+            $errors[] = 'Alasan maksimal 500 karakter.';
+        }
+
+        $state = [
+            'waktu_triase' => $waktu,
+            'kriteria_a' => implode(',', $terpilih['a']),
+            'kriteria_b' => implode(',', $terpilih['b']),
+            'kriteria_c' => implode(',', $terpilih['c']),
+            'naik_d' => $naik_d ? 1 : 0,
+            'level_akhir' => $level_akhir,
+            'alasan_ubah' => $alasan
+        ];
+
+        if ($errors) {
+            $this->form_error($id, 'triase', $state, array_values(array_unique($errors)));
+
+            return;
+        }
+
+        $data = [
+            'id_kunjungan' => $id,
+            'waktu_triase' => $waktu_obj->format('Y-m-d H:i:00'),
+            'id_user_petugas' => (int) $this->web_user['id_user'],
+            'kriteria_a' => $state['kriteria_a'] === '' ? null : $state['kriteria_a'],
+            'kriteria_b' => $state['kriteria_b'] === '' ? null : $state['kriteria_b'],
+            'kriteria_c' => $state['kriteria_c'] === '' ? null : $state['kriteria_c'],
+            'zona_bahaya' => $zona_bahaya ? mb_substr(implode('; ', $zona_bahaya), 0, 255) : null,
+            'naik_d' => $hasil['titik'] === 'D' ? 1 : 0,
+            'level_usulan' => $hasil['level'],
+            'level_akhir' => (int) $level_akhir,
+            'alasan_ubah' => (int) $level_akhir !== $hasil['level'] ? $alasan : null,
+            'rasional' => mb_substr($hasil['rasional'], 0, 500),
+            'versi_aturan' => $this->triase->versi()
+        ];
+
+        if (!$this->triase_m->insert($data)) {
+            $this->form_error($id, 'triase', $state, ['Triase gagal disimpan. Coba lagi.']);
+
+            return;
+        }
+
+        $label = $rules['level'][(int) $level_akhir]['label'];
+        $this->audit('tambah_triase', $id, $label . ((int) $level_akhir !== $hasil['level'] ? ' (usulan ESI ' . $hasil['level'] . ')' : ''));
+        $this->session->set_flashdata('success', 'Triase tersimpan: ' . $label . '.');
+        $this->redirect_tab($id, 'triase');
+    }
+
+    public function delete_triase($id = '', $id_triase = '')
+    {
+        $this->require_post();
+        $patient = $this->load_patient($id, 'edit');
+        $id = (int) $patient['id_kunjungan'];
+
+        if (
+            !preg_match('/^[1-9][0-9]*$/D', (string) $id_triase)
+            || !$this->triase_m->find($id, (int) $id_triase)
+        ) {
+            show_404();
+        }
+
+        if ($this->triase_m->delete($id, (int) $id_triase)) {
+            $this->audit('hapus_triase', $id, 'ID triase ' . (int) $id_triase);
+            $this->session->set_flashdata('success', 'Triase berhasil dihapus.');
+        } else {
+            $this->session->set_flashdata('error', 'Triase gagal dihapus.');
+        }
+
+        $this->redirect_tab($id, 'triase');
     }
 
     public function save_pemeriksaan($id = '')

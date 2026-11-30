@@ -247,8 +247,22 @@
 
             if (parameter.tipe === 'pilihan') {
                 const pilihan = parameter.pilihan[raw];
+                if (!pilihan) {
+                    return null;
+                }
 
-                return pilihan ? { zona: pilihan.zona, skor: pilihan.skor } : null;
+                // Contoh: proteinuria >= +2 naik menjadi merah bila TD >= 140/90.
+                const naik = parameter.naik_bila_td;
+                if (naik && naik.pilihan.includes(raw)) {
+                    const sis = readNumber('td_sistolik_mmhg');
+                    const dia = readNumber('td_diastolik_mmhg');
+
+                    if ((sis !== null && sis >= naik.min_sistolik) || (dia !== null && dia >= naik.min_diastolik)) {
+                        return { zona: naik.zona, skor: naik.skor };
+                    }
+                }
+
+                return { zona: pilihan.zona, skor: pilihan.skor };
             }
 
             const digits = parameter.step < 1 ? 1 : 0;
@@ -379,19 +393,49 @@
                 zonaElement.textContent = `${zonaLabel[hasil.zona]} (Skor ${hasil.skor})`;
             });
 
-            // Logika pemicu sama dengan libraries/Meows.php::zona.
-            const zona = merah >= rules.pemicu.merah_min_merah || kuning >= rules.pemicu.merah_min_kuning
+            // Logika kategori sama dengan libraries/Meows.php::kode_kategori: satu parameter merah
+            // atau satu tanda bahaya klinis langsung red trigger; selain itu menurut total skor.
+            const tanda = form.querySelectorAll('[data-tanda-bahaya]:checked').length;
+            const kodeKategori = merah > 0 || tanda > 0
                 ? 'merah'
-                : (kuning > 0 ? 'kuning' : 'normal');
+                : (Object.keys(rules.kategori).find((kode) => {
+                    const item = rules.kategori[kode];
+
+                    return skor >= item.min && (item.max === null || skor <= item.max);
+                }) || 'merah');
+            const kategori = rules.kategori[kodeKategori];
+            const zona = kategori.zona;
+            const dinilai = terisi > 0 || tanda > 0;
 
             const zonaElement = document.getElementById('meowsZona');
             document.getElementById('meowsSkor').textContent = terisi ? String(skor) : '—';
-            zonaElement.className = terisi ? `badge text-bg-${zonaClass[zona]}` : 'badge text-bg-light border';
-            zonaElement.textContent = terisi ? `Zona ${zonaLabel[zona]}` : 'Belum dinilai';
-            document.getElementById('meowsTotal').dataset.zona = terisi ? zona : '';
-            document.getElementById('meowsRincian').textContent = terisi
-                ? `${merah} merah · ${kuning} kuning · ${terisi}/${total} parameter`
+            zonaElement.className = dinilai ? `badge text-bg-${zonaClass[zona]}` : 'badge text-bg-light border';
+            zonaElement.textContent = dinilai ? kategori.label : 'Belum dinilai';
+            document.getElementById('meowsTotal').dataset.zona = dinilai ? zona : '';
+            document.getElementById('meowsRincian').textContent = dinilai
+                ? `${merah} merah · ${kuning} kuning · ${tanda} tanda bahaya · ${terisi}/${total} parameter`
                 : '';
+
+            const instruksi = document.getElementById('meowsInstruksi');
+            instruksi.replaceChildren();
+            instruksi.classList.toggle('d-none', !dinilai);
+            if (dinilai) {
+                const judul = document.createElement('div');
+                judul.className = 'fw-semibold mb-1';
+                judul.textContent = merah > 0 || tanda > 0
+                    ? `${kategori.label} — dipicu ${merah > 0 ? 'parameter merah' : 'tanda bahaya klinis'}, jangan tunggu skor ≥ 5`
+                    : kategori.label;
+
+                const list = document.createElement('ul');
+                list.className = 'mb-0 ps-3';
+                kategori.instruksi.forEach((teks) => {
+                    const item = document.createElement('li');
+                    item.textContent = teks;
+                    list.append(item);
+                });
+
+                instruksi.append(judul, list);
+            }
 
             updateDerived();
         };
@@ -470,6 +514,76 @@
         });
     };
 
+    // Triase ESI realtime; logika sama dengan libraries/Triase.php::hitung.
+    const initTriase = () => {
+        const form = document.getElementById('triaseForm');
+        if (!form) {
+            return;
+        }
+
+        const rules = JSON.parse(form.dataset.triase);
+        const zonaBahaya = JSON.parse(form.dataset.zonaBahaya);
+        const titikD = document.getElementById('triaseTitikD');
+        const naikD = document.getElementById('naik_d');
+        const levelAkhir = document.getElementById('level_akhir');
+        const alasan = document.getElementById('triaseAlasan');
+
+        const terpilih = (titik) => [...form.querySelectorAll(`[name="kriteria_${titik}[]"]:checked`)]
+            .map((input) => rules.titik[titik].kriteria[input.value]);
+
+        const hitung = () => {
+            const a = terpilih('a');
+            const b = terpilih('b');
+            const c = terpilih('c');
+
+            form.querySelector('[data-jumlah-sumber-daya]').textContent = `${c.length} sumber daya`;
+
+            if (a.length) {
+                return { level: 1, d: false, rasional: `Kriteria penyelamatan nyawa: ${a.join('; ')}.` };
+            }
+
+            if (b.length) {
+                return { level: 2, d: false, rasional: `Situasi risiko tinggi: ${b.join('; ')}.` };
+            }
+
+            const ambang = rules.sumber_daya.find((item) => c.length >= item.min);
+            const level = ambang ? ambang.level : 5;
+            const rasional = `A & B negatif; butuh ${c.length} sumber daya${c.length ? ` (${c.join('; ')})` : ''}.`;
+
+            // Titik D hanya untuk kandidat ESI 3 dan kenaikannya keputusan petugas.
+            const d = level === 3 && zonaBahaya.length > 0;
+            if (d && naikD.checked) {
+                return {
+                    level: rules.titik.b.level,
+                    d,
+                    rasional: `${rasional} Dinaikkan ke ESI 2 karena tanda vital zona bahaya: ${zonaBahaya.join(', ')}.`
+                };
+            }
+
+            return { level, d, rasional };
+        };
+
+        const update = () => {
+            const hasil = hitung();
+            const definisi = rules.level[hasil.level];
+
+            titikD.hidden = !hasil.d;
+            document.getElementById('triaseHasil').className = `rounded-3 text-center text-white p-3 my-2 bg-${definisi.warna}`;
+            document.getElementById('triaseLevel').textContent = `ESI ${hasil.level}`;
+            document.getElementById('triaseLabel').textContent = definisi.label;
+            document.getElementById('triaseTarget').textContent = definisi.target;
+            document.getElementById('triaseTindak').textContent = definisi.tindak_lanjut;
+            document.getElementById('triaseRasional').textContent = hasil.rasional;
+
+            // Alasan wajib bila petugas menetapkan level yang berbeda dari usulan.
+            alasan.hidden = levelAkhir.value === '' || Number(levelAkhir.value) === hasil.level;
+            alasan.querySelector('textarea').required = !alasan.hidden;
+        };
+
+        form.addEventListener('change', update);
+        update();
+    };
+
     // Isian bersyarat Leopold & VT; aturan sama dengan tampil_bila di config/pemeriksaan_obstetri.php.
     const initPemeriksaan = () => {
         const form = document.getElementById('pemeriksaanForm');
@@ -511,6 +625,7 @@
     guardDirtyForms();
     revealActiveStep();
     initVital();
+    initTriase();
     initPemeriksaan();
     initStabilisasi();
     initGpa();

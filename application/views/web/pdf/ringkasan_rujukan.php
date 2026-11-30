@@ -182,6 +182,22 @@ $flag_warna = [
     <h2><span class="huruf">S</span>Situation</h2>
     <table class="info">
         <tr>
+            <td class="label">Triase ESI (Puskesmas)</td>
+            <td>
+                <?php if ($triase_terakhir): ?>
+                    <?php $level_triase = $triase_rules['level'][(int) $triase_terakhir['level_akhir']]; ?>
+                    <strong><?= $e($level_triase['label']) ?></strong>
+                    <span class="muted">· target <?= $e($level_triase['target']) ?> · <?= $e($waktu($triase_terakhir['waktu_triase'])) ?></span>
+                    <div class="kecil"><?= $e($triase_terakhir['rasional']) ?></div>
+                    <?php if ((int) $triase_terakhir['level_akhir'] !== (int) $triase_terakhir['level_usulan']): ?>
+                        <div class="kecil muted">Usulan algoritma ESI <?= (int) $triase_terakhir['level_usulan'] ?>; alasan: <?= $e($triase_terakhir['alasan_ubah']) ?></div>
+                    <?php endif; ?>
+                <?php else: ?>
+                    —
+                <?php endif; ?>
+            </td>
+        </tr>
+        <tr>
             <td class="label">Diagnosa kerja</td>
             <td>
                 <?php if (!$diagnosis): ?>—<?php endif; ?>
@@ -267,7 +283,7 @@ $flag_warna = [
                 <td class="kotak tengah" style="width: 20%; border-color: <?= $warna_zona ?>; color: <?= $warna_zona ?>;">
                     <div class="kecil tebal">MEOWS TERAKHIR</div>
                     <div class="skor"><?= (int) $observasi_terakhir['meows_skor'] ?></div>
-                    <div class="tebal">Zona <?= $e(ucfirst($observasi_terakhir['meows_zona'])) ?></div>
+                    <div class="tebal kecil"><?= $e($this->meows->kategori_tersimpan($observasi_terakhir)['label']) ?></div>
                 </td>
                 <td class="kotak" style="padding-left: 10px;">
                     <div class="tebal"><?= $e($waktu($observasi_terakhir['waktu_observasi'])) ?></div>

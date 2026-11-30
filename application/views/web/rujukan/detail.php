@@ -97,6 +97,20 @@ $skor_maks = max(10, $tren ? max(array_map('intval', array_column($tren, 'meows_
             <div class="card-body p-4">
                 <h2 class="sbar-title"><span>S</span> Situation</h2>
                 <dl class="sbar-dl">
+                    <dt>Triase ESI (Puskesmas)</dt>
+                    <dd>
+                        <?php if ($triase_terakhir): ?>
+                            <?php $level_triase = $triase_rules['level'][(int) $triase_terakhir['level_akhir']]; ?>
+                            <span class="badge text-bg-<?= $level_triase['warna'] ?>"><?= html_escape($level_triase['label']) ?></span>
+                            <span class="small text-secondary">· <?= html_escape($format_waktu($triase_terakhir['waktu_triase'])) ?></span>
+                            <div class="small"><?= html_escape($triase_terakhir['rasional']) ?></div>
+                            <?php if ((int) $triase_terakhir['level_akhir'] !== (int) $triase_terakhir['level_usulan']): ?>
+                                <div class="small text-secondary">Usulan algoritma ESI <?= (int) $triase_terakhir['level_usulan'] ?>; alasan: <?= html_escape($triase_terakhir['alasan_ubah']) ?></div>
+                            <?php endif; ?>
+                        <?php else: ?>
+                            —
+                        <?php endif; ?>
+                    </dd>
                     <dt>Diagnosa kerja</dt>
                     <dd><?= $diagnosis ? html_escape(implode(', ', array_map(function ($d) { return $d['kode'] . ' ' . $d['nama']; }, $diagnosis))) : '—' ?></dd>
                     <dt>Usia kehamilan</dt>
@@ -183,7 +197,7 @@ $skor_maks = max(10, $tren ? max(array_map('intval', array_column($tren, 'meows_
                         <div class="meows-last-score">
                             <span>MEOWS terakhir</span>
                             <strong><?= (int) $observasi_terakhir['meows_skor'] ?></strong>
-                            <em>Zona <?= html_escape(ucfirst($zona_terakhir)) ?></em>
+                            <em><?= html_escape($this->meows->kategori_tersimpan($observasi_terakhir)['label']) ?></em>
                         </div>
                         <div class="meows-last-info">
                             <div class="fw-semibold"><?= html_escape($format_waktu($observasi_terakhir['waktu_observasi'])) ?></div>

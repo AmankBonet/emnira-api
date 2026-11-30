@@ -25,6 +25,8 @@ CREATE TABLE `t_kunjungan_observasi` (
     `perdarahan` enum('minimal','sedang','banyak','masif') DEFAULT NULL COMMENT 'SIMRS: obs_bleeding; lochia / perdarahan pervaginam',
     `proteinuria` enum('negatif','trace','plus_1','plus_2','plus_3','plus_4') DEFAULT NULL COMMENT 'LOINC 5804-0; dipstick',
     `nyeri_nrs` tinyint unsigned DEFAULT NULL COMMENT 'LOINC 72514-3; skala 0-10',
+    `tanda_bahaya` set('kejang_kesadaran','perdarahan_aktif','sesak_berat','syok','impending_eklampsia') DEFAULT NULL
+        COMMENT 'Tanda bahaya klinis; satu saja = red trigger',
 
     -- Data obstetri pendukung (tidak masuk skor MEOWS).
     `berat_badan_kg` decimal(5,2) DEFAULT NULL COMMENT 'LOINC 29463-7',

@@ -30,6 +30,7 @@ $riwayat_terisi = count(array_filter($riwayat, function ($row) {
 
 $tab_status = [
     'identitas' => null,
+    'triase' => $triase_terakhir ? 'ESI ' . (int) $triase_terakhir['level_akhir'] : null,
     'obstetri' => $gpa ? $gpa['kode_gpa'] : 'Belum',
     'riwayat' => $gpa ? ($jumlah_riwayat > 0 ? $riwayat_terisi . '/' . $jumlah_riwayat : '—') : null,
     'kondisi' => $kondisi_ibu ? count($kondisi_ibu) : null,
@@ -302,7 +303,7 @@ $fakta = [
             <?php
             // Form dinonaktifkan untuk mode baca; tab vital dan pemeriksaan tetap aktif selama
             // observasi masih boleh ditambah (termasuk saat pasien dalam perjalanan rujukan).
-            $form_aktif = in_array($tab, ['vital', 'pemeriksaan'], true)
+            $form_aktif = in_array($tab, ['triase', 'vital', 'pemeriksaan'], true)
                 ? $akses_rm['observasi']
                 : $akses_rm['edit'];
             ?>
