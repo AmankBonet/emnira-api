@@ -33,6 +33,9 @@ class Rm_detail extends Web_Controller
     // Toleransi jam perangkat yang sedikit berbeda dengan server.
     const TOLERANSI_WAKTU_DETIK = 300;
 
+    // Jumlah baris riwayat akses per halaman di tab identitas.
+    const AKSES_PER_PAGE = 10;
+
     private $gpa_fields = [
         'gravida' => 'Gravida',
         'partus' => 'Partus',
@@ -94,6 +97,30 @@ class Rm_detail extends Web_Controller
             $trigger_merah,
             time()
         );
+
+        // Riwayat akses hanya dimuat di tab identitas agar tab lain tidak menanggung query tambahan.
+        $akses = [
+            'rows' => [],
+            'total' => 0,
+            'page' => 1,
+            'pages' => 1,
+            'per_page' => self::AKSES_PER_PAGE
+        ];
+
+        if ($tab === 'identitas') {
+            $akses['total'] = $this->audit_log->jumlah_riwayat_kunjungan($id);
+            $akses['pages'] = max(1, (int) ceil($akses['total'] / self::AKSES_PER_PAGE));
+
+            $akses_page = $this->input->get('akses_page');
+            $akses_page = is_string($akses_page) && ctype_digit($akses_page) ? max(1, (int) $akses_page) : 1;
+            $akses['page'] = min($akses_page, $akses['pages']);
+
+            $akses['rows'] = $this->audit_log->riwayat_kunjungan(
+                $id,
+                self::AKSES_PER_PAGE,
+                ($akses['page'] - 1) * self::AKSES_PER_PAGE
+            );
+        }
 
         // Urutan penanda: MEOWS dan target waktu stabilisasi paling mendesak, lalu riwayat.
         $flags = $this->obstetri->analisis($gpa, $riwayat, $kondisi_ibu, $pilihan_map, $patient['tgl_reg']);
@@ -172,8 +199,8 @@ class Rm_detail extends Web_Controller
             'stabilisasi_status' => $this->config->item('stabilisasi_status'),
             'stabilisasi_status_beralasan' => $this->config->item('stabilisasi_status_beralasan'),
             'form_state' => $form_state,
-            // Riwayat akses hanya dimuat di tab identitas agar tab lain tidak menanggung query tambahan.
-            'riwayat_akses' => $tab === 'identitas' ? $this->audit_log->riwayat_kunjungan($id) : [],
+            'riwayat_akses' => $akses['rows'],
+            'akses' => $akses,
             'penolakan' => $this->kunjungan->penolakan_aktif($id),
             'akses_berangkat' => $this->akses->can_record_departure($patient),
             'page_scripts' => [

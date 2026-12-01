@@ -64,7 +64,16 @@ class Triase_model extends CI_Model
         $this->db->db_debug = false;
 
         try {
-            return $operation();
+            $result = $operation();
+
+            // Dengan db_debug mati, query gagal hanya mengembalikan false tanpa exception,
+            // sehingga pesan database dicatat di log agar penyebabnya dapat ditelusuri.
+            if ($result === false) {
+                $error = $this->db->error();
+                log_message('error', 'Operasi triase gagal: [' . $error['code'] . '] ' . $error['message']);
+            }
+
+            return $result;
         } catch (Throwable $exception) {
             log_message('error', 'Operasi triase gagal: ' . $exception->getMessage());
 

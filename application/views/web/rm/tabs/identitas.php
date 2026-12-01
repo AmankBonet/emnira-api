@@ -37,9 +37,18 @@ $rows = [
     </dl>
 </div>
 
-<div class="card-body border-top p-4">
+<?php
+// Anchor membuat halaman langsung kembali ke tabel riwayat akses setelah pindah halaman.
+$akses_url = function ($page) use ($id) {
+    return site_url('web/rm/' . $id) . '?' . http_build_query([
+        'tab' => 'identitas',
+        'akses_page' => $page
+    ]) . '#riwayat-akses';
+};
+?>
+<div class="card-body border-top p-4" id="riwayat-akses">
     <h2 class="h6 mb-1">Riwayat akses data pasien</h2>
-    <p class="text-secondary small mb-3">Siapa membuka, mengubah, mengirim, atau mengunduh data ini (50 terakhir).</p>
+    <p class="text-secondary small mb-3">Siapa membuka, mengubah, mengirim, atau mengunduh data ini, terbaru lebih dulu.</p>
     <?php if (!$riwayat_akses): ?>
         <p class="text-secondary small mb-0">Belum ada catatan akses.</p>
     <?php else: ?>
@@ -67,6 +76,23 @@ $rows = [
                     <?php endforeach; ?>
                 </tbody>
             </table>
+        </div>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-3">
+            <small class="text-secondary">
+                <?= ($akses['page'] - 1) * $akses['per_page'] + 1 ?>–<?= min($akses['page'] * $akses['per_page'], $akses['total']) ?>
+                dari <?= (int) $akses['total'] ?> catatan
+            </small>
+            <?php if ($akses['pages'] > 1): ?>
+                <nav class="d-flex align-items-center gap-2" aria-label="Halaman riwayat akses">
+                    <?php if ($akses['page'] > 1): ?>
+                        <a class="btn btn-sm btn-outline-secondary" href="<?= html_escape($akses_url($akses['page'] - 1)) ?>">Sebelumnya</a>
+                    <?php endif; ?>
+                    <span class="small text-secondary">Halaman <?= (int) $akses['page'] ?> / <?= (int) $akses['pages'] ?></span>
+                    <?php if ($akses['page'] < $akses['pages']): ?>
+                        <a class="btn btn-sm btn-outline-secondary" href="<?= html_escape($akses_url($akses['page'] + 1)) ?>">Berikutnya</a>
+                    <?php endif; ?>
+                </nav>
+            <?php endif; ?>
         </div>
     <?php endif; ?>
 </div>

@@ -76,7 +76,7 @@ class Audit_model extends CI_Model
     /**
      * Riwayat akses satu kunjungan, terbaru lebih dulu.
      */
-    public function riwayat_kunjungan($id_kunjungan, $limit = 50)
+    public function riwayat_kunjungan($id_kunjungan, $limit = 50, $offset = 0)
     {
         $debug = $this->db->db_debug;
         $this->db->db_debug = false;
@@ -89,10 +89,24 @@ class Audit_model extends CI_Model
                 ->join('m_faskes f', 'f.id_faskes = a.id_faskes', 'left')
                 ->where('a.id_kunjungan', $id_kunjungan)
                 ->order_by('a.id_log', 'DESC')
-                ->limit($limit)
+                ->limit($limit, $offset)
                 ->get();
 
             return $query ? $query->result_array() : [];
+        } finally {
+            $this->db->db_debug = $debug;
+        }
+    }
+
+    public function jumlah_riwayat_kunjungan($id_kunjungan)
+    {
+        $debug = $this->db->db_debug;
+        $this->db->db_debug = false;
+
+        try {
+            return (int) $this->db
+                ->where('id_kunjungan', $id_kunjungan)
+                ->count_all_results('t_audit_log');
         } finally {
             $this->db->db_debug = $debug;
         }

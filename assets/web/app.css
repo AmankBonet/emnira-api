@@ -295,20 +295,11 @@ body { background: #f4f7fa; color: #243746; }
 .login-logo { display: flex; align-items: center; gap: .75rem; margin-bottom: 2.75rem; }
 .login-logo span { font-size: 1.5rem; font-weight: 800; letter-spacing: .06em; }
 .login-logo-img { width: 56px; height: 56px; padding: 2px; border-radius: 50%; background: #fff; object-fit: contain; }
-.login-headline { font-size: clamp(1.6rem, 2.6vw, 2.25rem); font-weight: 700; line-height: 1.25; margin-bottom: .9rem; }
-.login-sub { color: #a9c3cf; font-size: .95rem; margin-bottom: 2.5rem; }
-.login-features { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 1.1rem; }
-.login-features li { display: flex; gap: .9rem; align-items: flex-start; }
-.login-features strong { display: block; font-size: .95rem; margin-bottom: .1rem; }
-.login-features div span { color: #b5cbd6; font-size: .85rem; line-height: 1.5; }
 .login-feature-icon { flex-shrink: 0; width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .12); color: #7fd6cd; }
 .login-copy { position: relative; z-index: 1; margin: 2rem 0 0; color: #7f9aa8; font-size: .8rem; }
 
 /* Panel form */
 .login-panel { display: flex; align-items: center; justify-content: center; padding: 2rem 1.25rem; }
-.login-card { width: 100%; max-width: 400px; }
-.login-title { font-size: 1.6rem; font-weight: 700; color: #152d3b; margin-bottom: .35rem; }
-.login-desc { color: #617382; margin-bottom: 1.75rem; }
 .login-alert { display: flex; gap: .6rem; align-items: flex-start; padding: .75rem .9rem; margin-bottom: 1.25rem; border-radius: .75rem; background: #fdecee; border: 1px solid #f5c2c7; color: #842029; font-size: .9rem; }
 .login-alert svg { flex-shrink: 0; margin-top: .1rem; }
 .login-field { margin-bottom: 1.1rem; }
@@ -329,16 +320,80 @@ body { background: #f4f7fa; color: #243746; }
 .login-spinner { display: none; width: 16px; height: 16px; border: 2px solid rgba(255, 255, 255, .45); border-top-color: #fff; border-radius: 50%; animation: login-spin .7s linear infinite; }
 .login-submit.is-loading .login-spinner { display: inline-block; }
 @keyframes login-spin { to { transform: rotate(360deg); } }
-.login-help { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid #e4ebef; color: #7a8c99; font-size: .82rem; text-align: center; }
+
+/* -----------------------------------------------------------------------------
+   Halaman depan (sebelum login); memakai kerangka .login-shell
+----------------------------------------------------------------------------- */
+.landing-brand-inner { max-width: 600px; }
+.landing-eyebrow { display: inline-block; padding: .4rem .9rem; margin-bottom: 1.1rem; border-radius: 999px; background: rgba(127, 214, 205, .14); border: 1px solid rgba(127, 214, 205, .3); color: #bfe9e3; font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.landing-headline { font-size: clamp(1.7rem, 2.8vw, 2.4rem); font-weight: 750; line-height: 1.2; margin-bottom: .9rem; }
+.landing-sub { color: #b5cbd6; font-size: .95rem; line-height: 1.6; margin-bottom: 2rem; }
+.landing-flow { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .6rem; margin: 0 0 1.75rem; border-radius: .9rem; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .1); }
+.landing-flow-step { padding: .45rem .8rem; border-radius: .6rem; background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .1); color: #d6e5ec; font-size: .82rem; }
+.landing-flow-arrow { color: #7f9aa8; font-size: .85rem; }
+.landing-status { border-radius: 1rem; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .12); }
+.landing-status-top { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem; padding: 1.25rem; }
+.landing-status-badge { display: flex; align-items: center; gap: .8rem; }
+.landing-status-label { font-size: .9rem; color: #d6e5ec; margin-bottom: .3rem; }
+.landing-pill { display: inline-block; padding: .25rem .8rem; border-radius: 999px; background: rgba(127, 214, 205, .18); border: 1px solid rgba(127, 214, 205, .35); color: #9fe3da; font-size: .85rem; font-weight: 600; }
+.landing-tagline { flex: 1; min-width: 220px; margin: 0; color: #7fd6cd; font-size: 1rem; font-weight: 650; line-height: 1.4; }
+.landing-status-foot { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .85rem 1.25rem; border-top: 1px solid rgba(255, 255, 255, .1); color: #b5cbd6; font-size: .85rem; }
+.landing-status-foot svg, .landing-status-foot strong { color: #f3c55b; }
+
+.landing-panel { width: 100%; max-width: 560px; text-align: center; }
+.landing-title { font-size: clamp(1.6rem, 2.4vw, 2rem); font-weight: 750; color: var(--app-navy); margin-bottom: .5rem; }
+.landing-desc { color: #617382; margin: 0 auto 2rem; max-width: 420px; }
+.landing-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+.landing-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: .5rem; padding: 1.75rem 1.25rem; border-radius: 1rem; background: #fff; border: 1px solid #e4ebef; box-shadow: 0 .4rem 1.25rem rgba(21, 45, 59, .06); color: inherit; text-decoration: none; transition: border-color .15s, box-shadow .15s, transform .15s; }
+a.landing-card:hover, a.landing-card:focus-visible { border-color: var(--app-teal); box-shadow: 0 .75rem 1.75rem rgba(8, 127, 120, .15); transform: translateY(-2px); color: inherit; }
+a.landing-card:focus-visible { outline: 3px solid rgba(8, 127, 120, .35); outline-offset: 2px; }
+.landing-card.is-soon { cursor: default; }
+.landing-card.is-soon .landing-card-icon, .landing-card.is-soon .landing-card-title, .landing-card.is-soon .landing-card-desc { opacity: .55; }
+.landing-card-icon { color: var(--app-teal); margin-bottom: .5rem; }
+.landing-card-title { font-size: 1.1rem; font-weight: 700; color: var(--app-navy); line-height: 1.3; }
+.landing-card-desc { color: #617382; font-size: .85rem; line-height: 1.5; }
+.landing-soon { position: absolute; top: .6rem; right: .6rem; padding: .15rem .55rem; border-radius: 999px; background: #eef2f5; color: #617382; font-size: .7rem; font-weight: 600; }
+.landing-login { margin: 2rem 0 0; color: #617382; font-size: .9rem; }
+.landing-login a { color: var(--app-teal); font-weight: 600; text-decoration: none; }
+.landing-login a:hover { text-decoration: underline; }
+
+/* -----------------------------------------------------------------------------
+   Halaman login: kartu ringkas di tengah layar
+----------------------------------------------------------------------------- */
+.auth-wrap { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem; padding: 2rem 1rem; background: radial-gradient(circle at 50% 0%, rgba(8, 127, 120, .1), transparent 55%), #f4f7fa; }
+.auth-card { width: 100%; max-width: 400px; padding: 2.25rem 2rem 1.75rem; border-radius: 1rem; background: #fff; border: 1px solid #e4ebef; border-top: 4px solid var(--app-teal); box-shadow: 0 1rem 2.5rem rgba(21, 45, 59, .08); }
+.auth-brand { display: flex; align-items: center; gap: .75rem; margin-bottom: 1.75rem; color: inherit; text-decoration: none; }
+.auth-logo { flex-shrink: 0; width: 44px; height: 44px; padding: 2px; border-radius: 50%; background: #fff; border: 1px solid #e4ebef; object-fit: contain; }
+.auth-brand-name { display: block; font-size: 1.15rem; font-weight: 800; letter-spacing: .06em; color: var(--app-navy); line-height: 1.2; }
+.auth-brand-sub { display: block; font-size: .78rem; color: #7a8c99; }
+.auth-title { font-size: 1.35rem; font-weight: 700; color: var(--app-navy); margin-bottom: .3rem; }
+.auth-desc { color: #617382; font-size: .9rem; margin-bottom: 1.5rem; }
+.auth-card .login-submit { margin-top: 1.25rem; height: 46px; }
+.auth-card .login-input input { height: 44px; }
+.auth-help { margin: 1.5rem 0 0; padding-top: 1.1rem; border-top: 1px solid #e4ebef; color: #7a8c99; font-size: .8rem; text-align: center; }
+.auth-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin: 0; color: #8395a3; font-size: .82rem; }
+.auth-foot a { color: var(--app-teal); font-weight: 600; text-decoration: none; }
+.auth-foot a:hover { text-decoration: underline; }
+@media (max-width: 479.98px) {
+    .auth-card { padding: 1.75rem 1.25rem 1.5rem; }
+}
+
+@media (max-width: 991.98px) {
+    .landing-headline { font-size: 1.35rem; margin-bottom: .4rem; }
+    .landing-sub { margin-bottom: 0; font-size: .85rem; }
+    .landing-eyebrow { margin-bottom: .75rem; }
+    .landing-flow, .landing-status { display: none; }
+}
+@media (max-width: 479.98px) {
+    .landing-grid { grid-template-columns: 1fr; }
+}
 
 /* Layar sempit: panel identitas menjadi header ringkas. */
 @media (max-width: 991.98px) {
     .login-shell { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
     .login-brand { padding: 1.75rem 1.5rem; }
     .login-logo { margin-bottom: 1rem; }
-    .login-headline { font-size: 1.3rem; margin-bottom: .4rem; }
-    .login-sub { margin-bottom: 0; font-size: .85rem; }
-    .login-features, .login-copy { display: none; }
+    .login-copy { display: none; }
     .login-panel { align-items: flex-start; padding-top: 2rem; }
 }
 @media (prefers-reduced-motion: reduce) {
