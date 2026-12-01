@@ -44,6 +44,7 @@ class Rm extends Web_Controller
         $this->require_menu('fktp');
 
         $this->load->model('web/Kunjungan_model', 'kunjungan');
+        $this->load->model('web/Observasi_model', 'observasi');
         $this->load->library('form_validation');
         $this->config->load('rujukan_status');
     }
@@ -56,18 +57,31 @@ class Rm extends Web_Controller
         $page = $this->input->get('page');
         $page = is_string($page) && ctype_digit($page) ? max(1, (int) $page) : 1;
 
+        $status_rujukan = $this->config->item('status_rujukan');
+        $status = $this->input->get('status');
+        $status = is_string($status) && isset($status_rujukan[$status]) ? $status : null;
+
         // Daftar ini berisi pasien yang dirujuk OLEH faskes user; rujukan yang diterima ada di menu Rujukan masuk.
         $faskes_id = $this->akses->faskes_id();
-        $total = $this->kunjungan->count_filtered($search, $faskes_id);
+        $jumlah_status = $this->kunjungan->count_per_status($search, $faskes_id);
+        $total = $status === null
+            ? array_sum($jumlah_status)
+            : (isset($jumlah_status[$status]) ? $jumlah_status[$status] : 0);
         $pages = max(1, (int) ceil($total / self::PER_PAGE));
         $page = min($page, $pages);
 
-        $patients = $this->kunjungan->listing($search, self::PER_PAGE, ($page - 1) * self::PER_PAGE, $faskes_id);
-        $ditolak = $this->kunjungan->ids_ditolak(array_column($patients, 'id_kunjungan'));
+        $patients = $this->kunjungan->listing($search, self::PER_PAGE, ($page - 1) * self::PER_PAGE, $faskes_id, $status);
+        $ids = array_column($patients, 'id_kunjungan');
+        $ditolak = $this->kunjungan->ids_ditolak($ids);
+
+        // Skor MEOWS terakhir membantu petugas melihat pasien yang memburuk langsung dari daftar.
+        $observasi = $this->observasi->terakhir_per_kunjungan($ids, 1);
 
         foreach ($patients as &$patient) {
+            $id = (int) $patient['id_kunjungan'];
             $patient['can_edit'] = $this->akses->can_edit($patient);
-            $patient['penolakan'] = isset($ditolak[$patient['id_kunjungan']]) ? $ditolak[$patient['id_kunjungan']] : null;
+            $patient['penolakan'] = isset($ditolak[$id]) ? $ditolak[$id] : null;
+            $patient['meows'] = isset($observasi[$id]) ? $observasi[$id][0] : null;
         }
         unset($patient);
 
@@ -77,7 +91,9 @@ class Rm extends Web_Controller
             'patients' => $patients,
             'faskes_options' => $this->kunjungan->faskes_options(),
             'faskes_user' => $faskes_id,
-            'status_rujukan' => $this->config->item('status_rujukan'),
+            'status_rujukan' => $status_rujukan,
+            'status_aktif' => $status,
+            'jumlah_status' => $jumlah_status,
             'search' => $search,
             'total' => $total,
             'page' => $page,

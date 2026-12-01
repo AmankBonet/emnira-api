@@ -56,10 +56,11 @@ class Kunjungan_model extends CI_Model
     /**
      * Daftar pasien milik faskes perujuk; $faskes_id null = semua (administrator).
      */
-    public function listing($search, $limit, $offset, $faskes_id = null)
+    public function listing($search, $limit, $offset, $faskes_id = null, $status = null)
     {
         $this->search($search);
         $this->filter_perujuk($faskes_id);
+        $this->filter_status($status);
 
         return $this->with_faskes()
             ->order_by('k.id_kunjungan', 'DESC')
@@ -68,14 +69,35 @@ class Kunjungan_model extends CI_Model
             ->result_array();
     }
 
-    public function count_filtered($search, $faskes_id = null)
+    public function count_filtered($search, $faskes_id = null, $status = null)
     {
         $this->search($search);
         $this->filter_perujuk($faskes_id);
+        $this->filter_status($status);
 
         return $this->db
             ->from('t_kunjungan k')
             ->count_all_results();
+    }
+
+    /**
+     * Jumlah pasien per status rujukan untuk tab filter daftar pasien.
+     *
+     * @return array [status_rujukan => jumlah]
+     */
+    public function count_per_status($search, $faskes_id = null)
+    {
+        $this->search($search);
+        $this->filter_perujuk($faskes_id);
+
+        $rows = $this->db
+            ->select('k.status_rujukan, COUNT(*) AS jumlah')
+            ->from('t_kunjungan k')
+            ->group_by('k.status_rujukan')
+            ->get()
+            ->result_array();
+
+        return array_map('intval', array_column($rows, 'jumlah', 'status_rujukan'));
     }
 
     /**
@@ -133,6 +155,13 @@ class Kunjungan_model extends CI_Model
     {
         if ($faskes_id !== null) {
             $this->db->where('k.id_faskes_perujuk', $faskes_id);
+        }
+    }
+
+    private function filter_status($status)
+    {
+        if ($status !== null) {
+            $this->db->where('k.status_rujukan', $status);
         }
     }
 

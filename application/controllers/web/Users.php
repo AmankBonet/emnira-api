@@ -6,6 +6,8 @@ require_once APPPATH . 'core/Web_Controller.php';
 
 class Users extends Web_Controller
 {
+    const PER_PAGE = 15;
+
     public function __construct()
     {
         parent::__construct();
@@ -23,20 +25,30 @@ class Users extends Web_Controller
         $search = is_string($search) ? mb_substr(trim($search), 0, 255) : '';
         $page = $this->input->get('page');
         $page = is_string($page) && ctype_digit($page) ? max(1, (int) $page) : 1;
-        $total = $this->web_users->count_filtered($search);
-        $pages = max(1, (int) ceil($total / 15));
+
+        // Filter status: aktif = 1, nonaktif = 0, selain itu semua.
+        $status = $this->input->get('status');
+        $status = in_array($status, ['aktif', 'nonaktif'], true) ? $status : null;
+        $aktif = $status === null ? null : ($status === 'aktif' ? 1 : 0);
+
+        $jumlah_status = $this->web_users->count_per_status($search);
+        $total = $aktif === null ? array_sum($jumlah_status) : $jumlah_status[$aktif];
+        $pages = max(1, (int) ceil($total / self::PER_PAGE));
         $page = min($page, $pages);
 
         $this->render('web/users/index', [
             'page_title' => 'Manajemen pengguna',
             'active_menu' => 'users',
-            'users' => $this->web_users->listing($search, 15, ($page - 1) * 15),
+            'users' => $this->web_users->listing($search, self::PER_PAGE, ($page - 1) * self::PER_PAGE, $aktif),
             'roles' => $this->web_users->role_options(),
             'faskes_options' => $this->web_users->faskes_options(),
             'search' => $search,
+            'status_aktif' => $status,
+            'jumlah_status' => $jumlah_status,
             'total' => $total,
             'page' => $page,
             'pages' => $pages,
+            'per_page' => self::PER_PAGE,
             'form_state' => $this->session->flashdata('user_form'),
             'page_scripts' => ['assets/web/users.js']
         ]);

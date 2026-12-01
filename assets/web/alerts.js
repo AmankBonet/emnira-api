@@ -14,13 +14,16 @@
         }
     }) : null;
 
+    // Dialog mengikuti tema aplikasi (tombol mode gelap), bukan hanya pengaturan sistem.
+    const tema = () => (document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'dark' : 'light');
+
     window.AppAlert = {
         toast(message, icon = 'success') {
             if (!toast) {
                 window.alert(message);
                 return Promise.resolve();
             }
-            return toast.fire({ titleText: message, icon });
+            return toast.fire({ titleText: message, icon, theme: tema() });
         },
 
         async confirm({ title = 'Hapus data?', text = 'Tindakan ini tidak dapat dibatalkan.', confirmText = 'Ya, hapus' } = {}) {
@@ -37,7 +40,8 @@
                 confirmButtonColor: '#dc3545',
                 cancelButtonColor: '#617382',
                 focusCancel: true,
-                reverseButtons: true
+                reverseButtons: true,
+                theme: tema()
             });
             return result.isConfirmed;
         }

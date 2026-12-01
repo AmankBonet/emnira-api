@@ -36,22 +36,60 @@ class User_model extends CI_Model
             ->count_all_results('m_faskes') > 0;
     }
 
-    public function listing($search, $limit, $offset)
+    /**
+     * Daftar pengguna beserta nama faskes, role, dan waktu login terakhir dari log audit.
+     */
+    public function listing($search, $limit, $offset, $aktif = null)
     {
         $this->search($search);
+        $this->filter_aktif($aktif);
 
         return $this->db
-            ->select('id_user, nama, username, id_faskes, id_role, id_active')
-            ->order_by('id_user', 'DESC')
-            ->get('m_user', $limit, $offset)
+            ->select('u.id_user, u.nama, u.username, u.id_faskes, u.id_role, u.id_active')
+            ->select('f.nama_faskes, f.kategori AS kategori_faskes, r.nama_role')
+            ->select(
+                "(SELECT MAX(a.waktu) FROM t_audit_log a WHERE a.id_user = u.id_user AND a.aksi = 'login') AS login_terakhir",
+                false
+            )
+            ->from('m_user u')
+            ->join('m_faskes f', 'f.id_faskes = u.id_faskes', 'left')
+            ->join('m_role r', 'r.id_role = u.id_role', 'left')
+            ->order_by('u.id_user', 'DESC')
+            ->limit($limit, $offset)
+            ->get()
             ->result_array();
     }
 
-    public function count_filtered($search)
+    public function count_filtered($search, $aktif = null)
+    {
+        $this->search($search);
+        $this->filter_aktif($aktif);
+
+        return $this->db
+            ->from('m_user u')
+            ->count_all_results();
+    }
+
+    /**
+     * @return array [1 => jumlah aktif, 0 => jumlah nonaktif]
+     */
+    public function count_per_status($search)
     {
         $this->search($search);
 
-        return $this->db->count_all_results('m_user');
+        $rows = $this->db
+            ->select('u.id_active, COUNT(*) AS jumlah')
+            ->from('m_user u')
+            ->group_by('u.id_active')
+            ->get()
+            ->result_array();
+
+        $hasil = [1 => 0, 0 => 0];
+        foreach ($rows as $row) {
+            $hasil[(int) $row['id_active'] === 1 ? 1 : 0] += (int) $row['jumlah'];
+        }
+
+        return $hasil;
     }
 
     private function search($search)
@@ -59,9 +97,16 @@ class User_model extends CI_Model
         if ($search !== '') {
             $this->db
                 ->group_start()
-                ->like('nama', $search)
-                ->or_like('username', $search)
+                ->like('u.nama', $search)
+                ->or_like('u.username', $search)
                 ->group_end();
+        }
+    }
+
+    private function filter_aktif($aktif)
+    {
+        if ($aktif !== null) {
+            $this->db->where('u.id_active', $aktif);
         }
     }
 

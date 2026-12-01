@@ -15,63 +15,67 @@ if ($menu_admin) {
 $menu_buka = function ($key, $url) use ($active_menu) {
     $aktif = $active_menu === $key;
 
-    return '<a class="nav-link d-flex align-items-center gap-2 ' . ($aktif ? 'active' : '') . '" '
+    return '<a class="sidebar-link ' . ($aktif ? 'active' : '') . '" '
         . ($aktif ? 'aria-current="page" ' : '')
         . 'href="' . html_escape(site_url($url)) . '">';
 };
 ?>
 <aside class="offcanvas-lg offcanvas-start app-sidebar" tabindex="-1" id="sidebar" aria-labelledby="sidebar-title">
-    <div class="offcanvas-header p-4">
-        <a href="<?= html_escape(site_url($beranda)) ?>" class="brand d-flex align-items-center gap-2 text-decoration-none" id="sidebar-title">
-            <img src="<?= html_escape(asset_url('assets/image/emniralogo.png')) ?>" class="brand-logo" width="40" height="40" alt="">
-            <span>EMNIRA<span class="d-block small fw-normal mt-1"><?= html_escape($ruang) ?></span></span>
+    <div class="offcanvas-header sidebar-head">
+        <a href="<?= html_escape(site_url($beranda)) ?>" class="brand" id="sidebar-title">
+            <img src="<?= html_escape(asset_url('assets/image/emniralogo.png')) ?>" class="brand-logo" width="36" height="36" alt="">
+            <span>
+                <span class="brand-name">EMNIRA</span>
+                <span class="brand-sub">E-Referral Maternal Neonatal</span>
+            </span>
         </a>
         <button type="button" class="btn-close btn-close-white d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="Tutup menu"></button>
     </div>
-    <div class="offcanvas-body d-flex flex-column p-3">
-        <?php if (!empty($web_user['nama_faskes'])): ?>
-            <div class="sidebar-faskes mx-3 mb-4">
-                <span><?= html_escape($web_user['nama_role'] ?: 'Tanpa role') ?></span>
-                <strong><?= html_escape($web_user['nama_faskes']) ?></strong>
-            </div>
-        <?php endif; ?>
 
-        <?php if ($menu_fktp): ?>
-            <div class="menu-label px-3 mb-3">RUJUKAN KELUAR</div>
-            <nav class="nav nav-pills flex-column mb-4" aria-label="Menu FKTP">
+    <div class="offcanvas-body sidebar-body">
+        <nav class="sidebar-nav" aria-label="Menu utama">
+            <?php if ($menu_fktp): ?>
+                <div class="sidebar-section">Rujukan keluar</div>
                 <?= $menu_buka('rm', 'web/rm') ?>
-                    <?php $this->load->view('template/icon', ['icon' => 'patient']); ?> Identitas pasien
+                    <?php $this->load->view('template/icon', ['icon' => 'patient']); ?>
+                    <span>Identitas pasien</span>
                 </a>
-            </nav>
-        <?php endif; ?>
+            <?php endif; ?>
 
-        <?php if ($menu_fkrtl): ?>
-            <div class="menu-label px-3 mb-3">RUJUKAN MASUK</div>
-            <nav class="nav nav-pills flex-column mb-4" aria-label="Menu rumah sakit">
+            <?php if ($menu_fkrtl): ?>
+                <div class="sidebar-section">Rujukan masuk</div>
                 <?= $menu_buka('rujukan', 'web/rujukan') ?>
-                    <?php $this->load->view('template/icon', ['icon' => 'inbox']); ?> Rujukan masuk
+                    <?php $this->load->view('template/icon', ['icon' => 'inbox']); ?>
+                    <span>Rujukan masuk</span>
                     <?php if (!empty($rujukan_baru)): ?>
-                        <span class="badge rounded-pill text-bg-danger ms-auto" title="Rujukan menunggu diterima"><?= (int) $rujukan_baru ?></span>
+                        <span class="sidebar-badge" title="Rujukan menunggu diterima"><?= (int) $rujukan_baru ?></span>
                     <?php endif; ?>
                 </a>
-            </nav>
-        <?php endif; ?>
+            <?php endif; ?>
 
-        <?php if ($menu_admin): ?>
-            <div class="menu-label px-3 mb-3">ADMINISTRASI</div>
-            <nav class="nav nav-pills flex-column" aria-label="Menu administrasi">
+            <?php if ($menu_admin): ?>
+                <div class="sidebar-section">Administrasi</div>
                 <?= $menu_buka('master', 'web/master') ?>
-                    <?php $this->load->view('template/icon', ['icon' => 'database']); ?> Master data
+                    <?php $this->load->view('template/icon', ['icon' => 'database']); ?>
+                    <span>Master data</span>
                 </a>
                 <?= $menu_buka('users', 'web/users') ?>
-                    <?php $this->load->view('template/icon', ['icon' => 'users']); ?> Pengguna
+                    <?php $this->load->view('template/icon', ['icon' => 'users']); ?>
+                    <span>Pengguna</span>
                 </a>
-            </nav>
-        <?php endif; ?>
+            <?php endif; ?>
+        </nav>
 
-        <?= form_open('web/login/logout', ['class' => 'mt-3']) ?>
-            <button class="nav-link d-flex align-items-center gap-2 w-100 border-0 bg-transparent text-start" type="submit"><?php $this->load->view('template/icon', ['icon' => 'logout']); ?> Keluar</button>
-        <?= form_close() ?>
-        <div class="sidebar-note mt-auto px-3 pt-5 small">Electronic Maternal Neonatal<br>Integrated Referral and Analysis System</div>
+        <div class="sidebar-foot">
+            <div class="sidebar-workspace">
+                <span class="sidebar-workspace-icon" aria-hidden="true">
+                    <?php $this->load->view('template/icon', ['icon' => 'building']); ?>
+                </span>
+                <span class="sidebar-workspace-text">
+                    <span class="sidebar-workspace-label"><?= html_escape($ruang) ?></span>
+                    <strong><?= html_escape(!empty($web_user['nama_faskes']) ? $web_user['nama_faskes'] : 'Semua faskes') ?></strong>
+                </span>
+            </div>
+        </div>
     </div>
 </aside>

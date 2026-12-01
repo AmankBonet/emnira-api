@@ -13,7 +13,7 @@ $tampil = function ($kolom, array $spec, $nilai) use ($opsi_relasi) {
         $ya = (int) $nilai === 1;
         $teks = $kolom === 'id_active' ? ($ya ? 'Aktif' : 'Nonaktif') : ($ya ? 'Ya' : 'Tidak');
 
-        return '<span class="badge ' . ($ya ? 'text-bg-success' : 'text-bg-secondary') . '">' . $teks . '</span>';
+        return '<span class="data-status ' . ($ya ? 'is-on' : 'is-off') . '">' . $teks . '</span>';
     }
 
     if ($nilai === null || $nilai === '') {
@@ -33,43 +33,46 @@ $query = function (array $tambahan) use ($search, $filter) {
     return http_build_query(array_filter(array_merge(['q' => $search, 'f' => $filter], $tambahan), 'strlen'));
 };
 ?>
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+<div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
     <div>
-        <div class="text-secondary small mb-2 breadcrumb-text"><a href="<?= html_escape(site_url('web/master')) ?>">Master data</a> / <?= html_escape($def['judul']) ?></div>
-        <h1 class="h3 fw-bold mb-2"><?= html_escape($def['judul']) ?></h1>
+        <nav class="small text-secondary mb-1 breadcrumb-text" aria-label="breadcrumb"><a href="<?= html_escape(site_url('web/master')) ?>">Master data</a> / <?= html_escape($def['judul']) ?></nav>
+        <h1 class="h3 fw-bold mb-1"><?= html_escape($def['judul']) ?></h1>
         <p class="text-secondary mb-0"><?= html_escape($def['keterangan']) ?></p>
     </div>
-    <button type="button" class="btn btn-primary px-4 py-2" data-bs-toggle="modal" data-bs-target="#masterModal">+ Tambah data</button>
+    <button type="button" class="btn btn-primary px-4" data-bs-toggle="modal" data-bs-target="#masterModal">+ Tambah data</button>
 </div>
 
 <section class="card shadow-sm" aria-label="Daftar <?= html_escape($def['judul']) ?>">
-    <div class="card-body d-flex flex-wrap gap-3 align-items-center justify-content-between p-4">
-        <div class="fw-semibold">Daftar data <span class="badge text-bg-light border ms-2"><?= (int) $total ?></span></div>
-        <form method="get" action="<?= html_escape($url_tabel) ?>" class="d-flex flex-wrap gap-2" role="search">
+    <div class="data-toolbar">
+        <div class="data-toolbar-title">
+            Daftar data
+            <span class="data-tab-count"><?= (int) $total ?></span>
+        </div>
+        <form method="get" action="<?= html_escape($url_tabel) ?>" class="d-flex flex-wrap align-items-center gap-2" role="search">
             <?php if (!empty($def['filter'])): ?>
                 <?php
                 $spec_filter = $def['kolom'][$def['filter']];
                 $opsi_filter = $spec_filter['tipe'] === 'relasi' ? $opsi_relasi[$def['filter']] : $spec_filter['pilihan'];
                 ?>
-                <select class="form-select master-filter" name="f" aria-label="Filter <?= html_escape(mb_strtolower($spec_filter['label'])) ?>" onchange="this.form.submit()">
+                <select class="form-select data-filter" name="f" aria-label="Filter <?= html_escape(mb_strtolower($spec_filter['label'])) ?>" onchange="this.form.submit()">
                     <option value="">Semua <?= html_escape(mb_strtolower($spec_filter['label'])) ?></option>
                     <?php foreach ($opsi_filter as $nilai => $label): ?>
                         <option value="<?= html_escape($nilai) ?>" <?= (string) $filter === (string) $nilai ? 'selected' : '' ?>><?= html_escape($label) ?></option>
                     <?php endforeach; ?>
                 </select>
             <?php endif; ?>
-            <div class="input-group search-input">
+            <div class="data-search">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
                 <input type="search" class="form-control" name="q" value="<?= html_escape($search) ?>" placeholder="Cari…" aria-label="Cari" maxlength="255">
-                <button class="btn btn-outline-secondary" type="submit">Cari</button>
             </div>
             <?php if ($search !== '' || $filter !== ''): ?>
-                <a class="btn btn-outline-secondary" href="<?= html_escape($url_tabel) ?>">Reset</a>
+                <a class="btn btn-sm btn-link text-secondary text-decoration-none" href="<?= html_escape($url_tabel) ?>">Reset filter</a>
             <?php endif; ?>
         </form>
     </div>
 
     <div class="table-responsive">
-        <table class="table align-middle mb-0 master-table">
+        <table class="table data-table align-middle mb-0 master-table">
             <thead>
                 <tr>
                     <?php if (!$pk_manual): ?>
@@ -78,7 +81,7 @@ $query = function (array $tambahan) use ($search, $filter) {
                     <?php foreach ($kolom_tampil as $spec): ?>
                         <th scope="col"><?= html_escape($spec['label']) ?></th>
                     <?php endforeach; ?>
-                    <th scope="col" class="text-end">Tindakan</th>
+                    <th scope="col" class="text-end"><span class="visually-hidden">Tindakan</span></th>
                 </tr>
             </thead>
             <tbody>
@@ -86,32 +89,41 @@ $query = function (array $tambahan) use ($search, $filter) {
                     <?php $terkunci = isset($def['terkunci']) && in_array((int) $row[$pk], $def['terkunci'], true); ?>
                     <tr>
                         <?php if (!$pk_manual): ?>
-                            <td class="text-secondary">#<?= html_escape($row[$pk]) ?></td>
+                            <td class="data-sub">#<?= html_escape($row[$pk]) ?></td>
                         <?php endif; ?>
                         <?php foreach ($kolom_tampil as $kolom => $spec): ?>
                             <td class="<?= $spec['tipe'] === 'teks_panjang' ? 'master-cell-long' : '' ?>"><?= $tampil($kolom, $spec, $row[$kolom]) ?></td>
                         <?php endforeach; ?>
                         <td class="text-end text-nowrap">
-                            <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#masterModal" data-row="<?= html_escape(json_encode($row, JSON_INVALID_UTF8_SUBSTITUTE)) ?>">Edit</button>
+                            <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="modal" data-bs-target="#masterModal" data-row="<?= html_escape(json_encode($row, JSON_INVALID_UTF8_SUBSTITUTE)) ?>">Edit</button>
                             <?php if ($terkunci): ?>
-                                <span class="badge text-bg-light border ms-1" title="Dipakai aplikasi">Sistem</span>
+                                <span class="data-more data-more-locked" title="Dipakai aplikasi, tidak dapat dihapus">
+                                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                                    <span class="visually-hidden">Data sistem, tidak dapat dihapus</span>
+                                </span>
                             <?php else: ?>
-                                <?= form_open('web/master/' . $key . '/delete/' . rawurlencode($row[$pk]), [
-                                    'class' => 'd-inline',
-                                    'data-confirm-title' => 'Hapus data?',
-                                    'data-confirm' => 'Data akan dihapus permanen. Data yang masih dipakai tidak dapat dihapus.'
-                                ]) ?>
-                                    <button class="btn btn-sm btn-outline-danger ms-1" type="submit">Hapus</button>
-                                <?= form_close() ?>
+                                <div class="dropdown d-inline-block">
+                                    <button class="btn btn-sm data-more" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Tindakan lain">
+                                        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
+                                    </button>
+                                    <div class="dropdown-menu dropdown-menu-end data-menu">
+                                        <?= form_open('web/master/' . $key . '/delete/' . rawurlencode($row[$pk]), [
+                                            'data-confirm-title' => 'Hapus data?',
+                                            'data-confirm' => 'Data akan dihapus permanen. Data yang masih dipakai tidak dapat dihapus.'
+                                        ]) ?>
+                                            <button class="dropdown-item text-danger" type="submit">Hapus data</button>
+                                        <?= form_close() ?>
+                                    </div>
+                                </div>
                             <?php endif; ?>
                         </td>
                     </tr>
                 <?php endforeach; ?>
                 <?php if (!$rows): ?>
                     <tr>
-                        <td colspan="<?= count($kolom_tampil) + 2 ?>" class="text-center py-5">
+                        <td colspan="<?= count($kolom_tampil) + ($pk_manual ? 1 : 2) ?>" class="text-center py-5">
                             <h2 class="h5">Belum ada data<?= $search !== '' || $filter !== '' ? ' yang sesuai' : '' ?></h2>
-                            <p class="text-secondary mb-0">Klik Tambah data untuk menambahkan.</p>
+                            <p class="text-secondary mb-0"><?= $search !== '' || $filter !== '' ? 'Coba kata pencarian atau filter lain.' : 'Klik Tambah data untuk menambahkan.' ?></p>
                         </td>
                     </tr>
                 <?php endif; ?>
@@ -119,17 +131,21 @@ $query = function (array $tambahan) use ($search, $filter) {
         </table>
     </div>
 
-    <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3 px-4">
-        <small class="text-secondary"><?= $total ? (($page - 1) * $per_page + 1) : 0 ?>–<?= min($page * $per_page, $total) ?> dari <?= (int) $total ?> data</small>
-        <nav class="d-flex align-items-center gap-2" aria-label="Halaman">
-            <?php if ($page > 1): ?>
-                <a class="btn btn-sm btn-outline-secondary" href="<?= html_escape($url_tabel . '?' . $query(['page' => $page - 1])) ?>">Sebelumnya</a>
-            <?php endif; ?>
-            <span class="small text-secondary">Halaman <?= (int) $page ?> / <?= (int) $pages ?></span>
-            <?php if ($page < $pages): ?>
-                <a class="btn btn-sm btn-outline-secondary" href="<?= html_escape($url_tabel . '?' . $query(['page' => $page + 1])) ?>">Berikutnya</a>
-            <?php endif; ?>
-        </nav>
+    <div class="data-footer">
+        <small class="text-secondary">
+            Menampilkan <?= $total ? (($page - 1) * $per_page + 1) : 0 ?>–<?= min($page * $per_page, $total) ?> dari <?= (int) $total ?> data
+        </small>
+        <?php if ($pages > 1): ?>
+            <nav class="d-flex align-items-center gap-2" aria-label="Halaman">
+                <?php if ($page > 1): ?>
+                    <a class="btn btn-sm btn-outline-secondary" href="<?= html_escape($url_tabel . '?' . $query(['page' => $page - 1])) ?>">Sebelumnya</a>
+                <?php endif; ?>
+                <span class="small text-secondary">Halaman <?= (int) $page ?> / <?= (int) $pages ?></span>
+                <?php if ($page < $pages): ?>
+                    <a class="btn btn-sm btn-outline-secondary" href="<?= html_escape($url_tabel . '?' . $query(['page' => $page + 1])) ?>">Berikutnya</a>
+                <?php endif; ?>
+            </nav>
+        <?php endif; ?>
     </div>
 </section>
 

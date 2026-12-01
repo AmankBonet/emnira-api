@@ -1,57 +1,162 @@
 <?php defined('BASEPATH') or exit('No direct script access allowed'); ?>
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+<?php
+$format_waktu = function ($value) {
+    $date = $value ? DateTime::createFromFormat('Y-m-d H:i:s', $value) : false;
+
+    return $date ? $date->format('d/m/Y H:i') : null;
+};
+
+// URL daftar dengan filter yang sedang aktif; parameter kosong tidak ditulis.
+$list_url = function (array $ubah = []) use ($search, $status_aktif) {
+    $query = array_filter(array_merge([
+        'q' => $search,
+        'status' => $status_aktif
+    ], $ubah), function ($value) {
+        return $value !== null && $value !== '' && $value !== 1;
+    });
+
+    return site_url('web/users') . ($query ? '?' . http_build_query($query) : '');
+};
+
+$tabs = [
+    '' => ['Semua', array_sum($jumlah_status)],
+    'aktif' => ['Aktif', $jumlah_status[1]],
+    'nonaktif' => ['Nonaktif', $jumlah_status[0]]
+];
+?>
+<div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
     <div>
-        <div class="text-secondary small mb-2">Master data / Pengguna</div>
-        <h1 class="h3 fw-bold mb-2">Pengguna</h1>
-        <p class="text-secondary mb-0">Kelola akun, faskes, dan status pengguna EMNIRA.</p>
+        <nav class="small text-secondary mb-1" aria-label="breadcrumb">Administrasi / Pengguna</nav>
+        <h1 class="h3 fw-bold mb-1">Pengguna</h1>
+        <p class="text-secondary mb-0">Kelola akun, faskes, role, dan status pengguna EMNIRA.</p>
     </div>
-    <button type="button" class="btn btn-primary px-4 py-2" data-bs-toggle="modal" data-bs-target="#userModal">+ Tambah pengguna</button>
+    <button type="button" class="btn btn-primary px-4" data-bs-toggle="modal" data-bs-target="#userModal">+ Tambah pengguna</button>
 </div>
+
 <section class="card shadow-sm" aria-label="Daftar pengguna">
-    <div class="card-body d-flex flex-wrap gap-3 align-items-center justify-content-between p-4">
-        <div class="fw-semibold">Daftar pengguna <span class="badge text-bg-light border ms-2"><?= $total ?></span></div>
-        <form method="get" action="<?= html_escape(site_url('web/users')) ?>" class="input-group search-input" role="search">
+    <div class="data-toolbar">
+        <nav class="data-tabs" aria-label="Filter status pengguna">
+            <?php foreach ($tabs as $key => list($label, $jumlah)): ?>
+                <?php $aktif = (string) $status_aktif === (string) $key; ?>
+                <a class="data-tab <?= $aktif ? 'active' : '' ?>" href="<?= html_escape($list_url(['status' => $key, 'page' => null])) ?>" <?= $aktif ? 'aria-current="page"' : '' ?>>
+                    <?= html_escape($label) ?>
+                    <span class="data-tab-count"><?= (int) $jumlah ?></span>
+                </a>
+            <?php endforeach; ?>
+        </nav>
+
+        <form method="get" action="<?= html_escape(site_url('web/users')) ?>" class="data-search" role="search">
+            <?php if ($status_aktif !== null): ?>
+                <input type="hidden" name="status" value="<?= html_escape($status_aktif) ?>">
+            <?php endif; ?>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             <input type="search" class="form-control" name="q" value="<?= html_escape($search) ?>" placeholder="Cari nama atau username…" aria-label="Cari nama atau username" maxlength="255">
-            <button class="btn btn-outline-secondary" type="submit">Cari</button>
-            <?php if ($search !== ''): ?><a class="btn btn-outline-secondary" href="<?= html_escape(site_url('web/users')) ?>">Reset</a><?php endif; ?>
+            <?php if ($search !== ''): ?>
+                <a class="data-search-reset" href="<?= html_escape($list_url(['q' => null, 'page' => null])) ?>" aria-label="Hapus pencarian">×</a>
+            <?php endif; ?>
         </form>
     </div>
+
     <div class="table-responsive">
-        <table class="table align-middle mb-0">
-            <thead><tr><th scope="col">Pengguna</th><th scope="col">Username</th><th scope="col">Faskes</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col" class="text-end">Tindakan</th></tr></thead>
+        <table class="table data-table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th scope="col">Pengguna</th>
+                    <th scope="col">Faskes</th>
+                    <th scope="col">Role</th>
+                    <th scope="col">Login terakhir</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" class="text-end"><span class="visually-hidden">Tindakan</span></th>
+                </tr>
+            </thead>
             <tbody>
             <?php foreach ($users as $user): ?>
+                <?php
+                // Hanya kolom form yang dikirim ke modal edit.
+                $json = array_intersect_key($user, array_flip(['id_user', 'nama', 'username', 'id_faskes', 'id_role', 'id_active']));
+                $aktif_user = (int) $user['id_active'] === 1;
+                $login = $format_waktu($user['login_terakhir']);
+                ?>
                 <tr>
-                    <td><div class="d-flex gap-3 align-items-center"><span class="user-avatar" aria-hidden="true"><?= html_escape(mb_strtoupper(mb_substr((string) $user['nama'], 0, 1))) ?></span><div class="user-name"><div class="fw-semibold"><?= html_escape($user['nama'] ?? '—') ?></div><small class="text-secondary">#<?= (int) $user['id_user'] ?></small></div></div></td>
-                    <td class="user-name"><?= html_escape($user['username'] ?? '—') ?></td>
-                    <td><?= html_escape(getFaskes($user['id_faskes'] ?? '—', 'nama_faskes')) ?></td>
-                    <td><?= html_escape(getRole($user['id_role'] ?? '—', 'nama_role')) ?></td>
-                    <td><span class="badge rounded-pill <?= (int) $user['id_active'] === 1 ? 'text-bg-success' : 'text-bg-secondary' ?>"><?= (int) $user['id_active'] === 1 ? 'Aktif' : 'Nonaktif' ?></span></td>
+                    <td>
+                        <div class="d-flex gap-3 align-items-center">
+                            <span class="user-avatar data-avatar" aria-hidden="true"><?= html_escape(mb_strtoupper(mb_substr((string) $user['nama'], 0, 1))) ?></span>
+                            <div class="min-w-0">
+                                <div class="data-title"><?= html_escape($user['nama'] ?: '—') ?></div>
+                                <div class="data-sub">@<?= html_escape($user['username'] ?: '—') ?></div>
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        <?php if ($user['nama_faskes']): ?>
+                            <div class="data-text"><?= html_escape($user['nama_faskes']) ?></div>
+                            <?php if ($user['kategori_faskes']): ?>
+                                <div class="data-sub"><?= html_escape($user['kategori_faskes']) ?></div>
+                            <?php endif; ?>
+                        <?php else: ?>
+                            <span class="data-sub">Tanpa faskes</span>
+                        <?php endif; ?>
+                    </td>
+                    <td>
+                        <?php if ($user['nama_role']): ?>
+                            <span class="data-chip"><?= html_escape($user['nama_role']) ?></span>
+                        <?php else: ?>
+                            <span class="data-sub">Tanpa role</span>
+                        <?php endif; ?>
+                    </td>
+                    <td>
+                        <span class="<?= $login ? 'text-nowrap' : 'data-sub' ?>"><?= html_escape($login ?: 'Belum pernah') ?></span>
+                    </td>
+                    <td>
+                        <span class="data-status <?= $aktif_user ? 'is-on' : 'is-off' ?>"><?= $aktif_user ? 'Aktif' : 'Nonaktif' ?></span>
+                    </td>
                     <td class="text-end text-nowrap">
-                        <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#userModal" data-user="<?= html_escape(json_encode($user, JSON_INVALID_UTF8_SUBSTITUTE)) ?>" aria-label="Edit <?= html_escape($user['nama'] ?? '') ?>">Edit</button>
-                        <?= form_open('web/users/delete/' . $user['id_user'], [
-                            'class' => 'd-inline',
-                            'data-confirm-title' => 'Hapus pengguna?',
-                            'data-confirm' => html_escape('Pengguna ' . ($user['nama'] ?? '') . ' akan dihapus secara permanen. Tindakan ini tidak dapat dibatalkan.')
-                        ]) ?>
-                            <button class="btn btn-sm btn-outline-danger ms-1" type="submit" aria-label="Hapus <?= html_escape($user['nama'] ?? '') ?>">Hapus</button>
-                        <?= form_close() ?>
+                        <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="modal" data-bs-target="#userModal" data-user="<?= html_escape(json_encode($json, JSON_INVALID_UTF8_SUBSTITUTE)) ?>" aria-label="Edit <?= html_escape($user['nama'] ?? '') ?>">Edit</button>
+                        <div class="dropdown d-inline-block">
+                            <button class="btn btn-sm data-more" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Tindakan lain untuk <?= html_escape($user['nama'] ?? '') ?>">
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
+                            </button>
+                            <div class="dropdown-menu dropdown-menu-end data-menu">
+                                <?= form_open('web/users/delete/' . $user['id_user'], [
+                                    'data-confirm-title' => 'Hapus pengguna?',
+                                    'data-confirm' => html_escape('Pengguna ' . ($user['nama'] ?? '') . ' akan dihapus secara permanen. Tindakan ini tidak dapat dibatalkan.')
+                                ]) ?>
+                                    <button class="dropdown-item text-danger" type="submit">Hapus pengguna</button>
+                                <?= form_close() ?>
+                            </div>
+                        </div>
                     </td>
                 </tr>
             <?php endforeach; ?>
             <?php if (!$users): ?>
-                <tr><td colspan="6" class="text-center py-5"><h2 class="h5">Belum ada pengguna<?= $search !== '' ? ' yang sesuai' : '' ?></h2><p class="text-secondary mb-0"><?= $search !== '' ? 'Coba kata pencarian lain.' : 'Klik Tambah pengguna untuk membuat akun pertama.' ?></p></td></tr>
+                <tr>
+                    <td colspan="6" class="text-center py-5">
+                        <h2 class="h5">Belum ada pengguna<?= $search !== '' || $status_aktif !== null ? ' yang sesuai' : '' ?></h2>
+                        <p class="text-secondary mb-0">
+                            <?= $search !== '' || $status_aktif !== null ? 'Coba kata pencarian atau filter status lain.' : 'Klik Tambah pengguna untuk membuat akun pertama.' ?>
+                        </p>
+                    </td>
+                </tr>
             <?php endif; ?>
             </tbody>
         </table>
     </div>
-    <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3 px-4">
-        <small class="text-secondary"><?= $total ? (($page - 1) * 15 + 1) : 0 ?>–<?= min($page * 15, $total) ?> dari <?= $total ?> pengguna</small>
-        <nav class="d-flex align-items-center gap-2" aria-label="Halaman pengguna">
-            <?php if ($page > 1): ?><a class="btn btn-sm btn-outline-secondary" href="<?= html_escape(site_url('web/users') . '?' . http_build_query(['q' => $search, 'page' => $page - 1])) ?>">Sebelumnya</a><?php endif; ?>
-            <span class="small text-secondary">Halaman <?= $page ?> / <?= $pages ?></span>
-            <?php if ($page < $pages): ?><a class="btn btn-sm btn-outline-secondary" href="<?= html_escape(site_url('web/users') . '?' . http_build_query(['q' => $search, 'page' => $page + 1])) ?>">Berikutnya</a><?php endif; ?>
-        </nav>
+
+    <div class="data-footer">
+        <small class="text-secondary">
+            Menampilkan <?= $total ? (($page - 1) * $per_page + 1) : 0 ?>–<?= min($page * $per_page, $total) ?> dari <?= (int) $total ?> pengguna
+        </small>
+        <?php if ($pages > 1): ?>
+            <nav class="d-flex align-items-center gap-2" aria-label="Halaman pengguna">
+                <?php if ($page > 1): ?>
+                    <a class="btn btn-sm btn-outline-secondary" href="<?= html_escape($list_url(['page' => $page - 1])) ?>">Sebelumnya</a>
+                <?php endif; ?>
+                <span class="small text-secondary">Halaman <?= (int) $page ?> / <?= (int) $pages ?></span>
+                <?php if ($page < $pages): ?>
+                    <a class="btn btn-sm btn-outline-secondary" href="<?= html_escape($list_url(['page' => $page + 1])) ?>">Berikutnya</a>
+                <?php endif; ?>
+            </nav>
+        <?php endif; ?>
     </div>
 </section>
 

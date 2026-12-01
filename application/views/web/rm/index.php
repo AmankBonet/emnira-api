@@ -10,111 +10,204 @@ $format_date = function ($value) {
     return $date ? $date->format('d/m/Y') : $value;
 };
 
+$format_waktu = function ($value) {
+    $date = $value ? DateTime::createFromFormat('Y-m-d H:i:s', $value) : false;
+
+    return $date ? $date->format('d/m/Y H:i') : '—';
+};
+
+$umur = function ($tgl_lahir) {
+    $lahir = $tgl_lahir ? DateTime::createFromFormat('!Y-m-d', $tgl_lahir) : false;
+
+    return $lahir ? $lahir->diff(new DateTime('today'))->y . ' th' : null;
+};
+
 $faskes_label = function (array $faskes) {
     $label = $faskes['nama_faskes'] ?: 'Faskes #' . $faskes['id_faskes'];
 
     return $label . ($faskes['kategori'] ? ' (' . $faskes['kategori'] . ')' : '');
 };
+
+// URL daftar dengan filter yang sedang aktif; parameter kosong tidak ditulis.
+$list_url = function (array $ubah = []) use ($search, $status_aktif) {
+    $query = array_filter(array_merge([
+        'q' => $search,
+        'status' => $status_aktif
+    ], $ubah), function ($value) {
+        return $value !== null && $value !== '' && $value !== 1;
+    });
+
+    return site_url('web/rm') . ($query ? '?' . http_build_query($query) : '');
+};
+
+$zona_meows = [
+    'merah' => ['label' => 'Merah', 'class' => 'meows-merah'],
+    'kuning' => ['label' => 'Kuning', 'class' => 'meows-kuning'],
+    'normal' => ['label' => 'Normal', 'class' => 'meows-normal']
+];
+
+$tabs = ['' => 'Semua'];
+foreach ($status_rujukan as $key => $definisi) {
+    $tabs[$key] = $definisi['label'];
+}
 ?>
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+<div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
     <div>
-        <div class="text-secondary small mb-2">Rekam medis / Identitas pasien</div>
-        <h1 class="h3 fw-bold mb-2">Identitas pasien</h1>
-        <p class="text-secondary mb-0">Kelola data identitas dan kunjungan pasien.</p>
+        <nav class="small text-secondary mb-1" aria-label="breadcrumb">Rekam medis / Identitas pasien</nav>
+        <h1 class="h3 fw-bold mb-1">Identitas pasien</h1>
+        <p class="text-secondary mb-0">Kelola data identitas, kehamilan, dan status rujukan pasien.</p>
     </div>
-    <button type="button" class="btn btn-primary px-4 py-2" data-bs-toggle="modal" data-bs-target="#patientModal">+ Tambah pasien</button>
+    <button type="button" class="btn btn-primary px-4" data-bs-toggle="modal" data-bs-target="#patientModal">+ Tambah pasien</button>
 </div>
 
-<section class="card shadow-sm" aria-label="Daftar identitas pasien">
-    <div class="card-body d-flex flex-wrap gap-3 align-items-center justify-content-between p-4">
-        <div class="fw-semibold">Daftar pasien <span class="badge text-bg-light border ms-2"><?= $total ?></span></div>
-        <form method="get" action="<?= html_escape(site_url('web/rm')) ?>" class="input-group search-input" role="search">
-            <input type="search" class="form-control" name="q" value="<?= html_escape($search) ?>" placeholder="Cari no. RM atau nama…" aria-label="Cari no. RM atau nama" maxlength="255">
-            <button class="btn btn-outline-secondary" type="submit">Cari</button>
+<section class="card shadow-sm patient-list" aria-label="Daftar identitas pasien">
+    <div class="data-toolbar">
+        <nav class="data-tabs" aria-label="Filter status rujukan">
+            <?php foreach ($tabs as $key => $label): ?>
+                <?php
+                $aktif = (string) $status_aktif === (string) $key;
+                $jumlah = $key === ''
+                    ? array_sum($jumlah_status)
+                    : (isset($jumlah_status[$key]) ? $jumlah_status[$key] : 0);
+                ?>
+                <a class="data-tab <?= $aktif ? 'active' : '' ?>" href="<?= html_escape($list_url(['status' => $key, 'page' => null])) ?>" <?= $aktif ? 'aria-current="page"' : '' ?>>
+                    <?= html_escape($label) ?>
+                    <span class="data-tab-count"><?= (int) $jumlah ?></span>
+                </a>
+            <?php endforeach; ?>
+        </nav>
+
+        <form method="get" action="<?= html_escape(site_url('web/rm')) ?>" class="data-search" role="search">
+            <?php if ($status_aktif !== null): ?>
+                <input type="hidden" name="status" value="<?= html_escape($status_aktif) ?>">
+            <?php endif; ?>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input type="search" class="form-control" name="q" value="<?= html_escape($search) ?>" placeholder="Cari no. RM atau nama pasien…" aria-label="Cari no. RM atau nama" maxlength="255">
             <?php if ($search !== ''): ?>
-                <a class="btn btn-outline-secondary" href="<?= html_escape(site_url('web/rm')) ?>">Reset</a>
+                <a class="data-search-reset" href="<?= html_escape($list_url(['q' => null, 'page' => null])) ?>" aria-label="Hapus pencarian">×</a>
             <?php endif; ?>
         </form>
     </div>
 
     <div class="table-responsive">
-        <table class="table align-middle mb-0">
+        <table class="table data-table align-middle mb-0">
             <thead>
                 <tr>
                     <th scope="col">Pasien</th>
-                    <th scope="col">Tgl. lahir</th>
-                    <th scope="col">Tgl. registrasi</th>
                     <th scope="col">Kehamilan</th>
-                    <th scope="col">Lokasi</th>
+                    <th scope="col">MEOWS terakhir</th>
                     <th scope="col">Rujukan</th>
-                    <th scope="col" class="text-end">Tindakan</th>
+                    <th scope="col">Registrasi</th>
+                    <th scope="col" class="text-end"><span class="visually-hidden">Tindakan</span></th>
                 </tr>
             </thead>
             <tbody>
             <?php foreach ($patients as $patient): ?>
                 <?php
                 $json = $patient;
-                unset($json['nama_faskes_perujuk'], $json['nama_faskes_tujuan']);
+                unset($json['nama_faskes_perujuk'], $json['nama_faskes_tujuan'], $json['meows'], $json['can_edit'], $json['penolakan']);
+
+                $url_rm = site_url('web/rm/' . (int) $patient['id_kunjungan']);
+                $status = $status_rujukan[$patient['status_rujukan']];
+                $meows = $patient['meows'];
+                $zona = $meows && isset($zona_meows[$meows['meows_zona']]) ? $zona_meows[$meows['meows_zona']] : null;
+                $umur_pasien = $umur($patient['tgl_lahir']);
                 ?>
                 <tr>
                     <td>
                         <div class="d-flex gap-3 align-items-center">
                             <span class="user-avatar" aria-hidden="true"><?= html_escape(mb_strtoupper(mb_substr((string) $patient['nama'], 0, 1))) ?></span>
-                            <div class="user-name">
-                                <a class="fw-semibold text-decoration-none" href="<?= html_escape(site_url('web/rm/' . (int) $patient['id_kunjungan'])) ?>"><?= html_escape($patient['nama'] ?: '—') ?></a>
-                                <small class="text-secondary">RM <?= html_escape($patient['no_rm'] ?: '—') ?></small>
+                            <div class="patient-identity">
+                                <a class="patient-name" href="<?= html_escape($url_rm) ?>"><?= html_escape($patient['nama'] ?: '—') ?></a>
+                                <div class="patient-meta">
+                                    <span>RM <?= html_escape($patient['no_rm'] ?: '—') ?></span>
+                                    <?php if ($umur_pasien): ?>
+                                        <span title="Lahir <?= html_escape($format_date($patient['tgl_lahir'])) ?>"><?= html_escape($umur_pasien) ?></span>
+                                    <?php endif; ?>
+                                </div>
                                 <?php if ($patient['alamat']): ?>
-                                    <small class="d-block text-secondary text-truncate" style="max-width: 16rem;"><?= html_escape($patient['alamat']) ?></small>
+                                    <div class="patient-address" title="<?= html_escape($patient['alamat']) ?>"><?= html_escape($patient['alamat']) ?></div>
                                 <?php endif; ?>
                             </div>
                         </div>
                     </td>
-                    <td class="text-nowrap"><?= html_escape($format_date($patient['tgl_lahir'])) ?></td>
-                    <td class="text-nowrap"><?= html_escape($format_date($patient['tgl_reg'])) ?></td>
-                    <td class="text-nowrap">
-                        <?php if ($patient['status_obstetri']): ?>
-                            <span class="badge text-bg-light border"><?= html_escape($patient['status_obstetri']) ?></span>
-                        <?php endif; ?>
-                        <?php if ($patient['usia_kehamilan']): ?>
-                            <div class="fw-semibold">
-                                <?= html_escape($patient['usia_kehamilan']) ?>
-                                <?php if ($patient['dasar_usia_kehamilan'] === 'usg'): ?><span class="badge text-bg-light border">USG</span><?php endif; ?>
-                            </div>
-                            <small class="text-secondary">HPHT <?= html_escape($format_date($patient['hpht'])) ?> · HPL <?= html_escape($format_date($patient['hpl'])) ?></small>
-                        <?php elseif (!$patient['status_obstetri']): ?>
-                            —
+                    <td>
+                        <div class="d-flex align-items-center gap-2">
+                            <?php if ($patient['status_obstetri']): ?>
+                                <span class="patient-chip"><?= html_escape($patient['status_obstetri']) ?></span>
+                            <?php endif; ?>
+                            <?php if ($patient['usia_kehamilan']): ?>
+                                <span class="fw-semibold text-nowrap"><?= html_escape($patient['usia_kehamilan']) ?></span>
+                                <?php if ($patient['dasar_usia_kehamilan'] === 'usg'): ?>
+                                    <span class="patient-chip patient-chip-muted" title="Usia kehamilan berdasarkan USG">USG</span>
+                                <?php endif; ?>
+                            <?php elseif (!$patient['status_obstetri']): ?>
+                                <span class="text-secondary">—</span>
+                            <?php endif; ?>
+                        </div>
+                        <?php if ($patient['hpl']): ?>
+                            <div class="data-sub">HPL <?= html_escape($format_date($patient['hpl'])) ?></div>
                         <?php endif; ?>
                     </td>
-                    <td><?= html_escape($patient['lokasi'] ?: '—') ?></td>
                     <td>
-                        <?php $status = $status_rujukan[$patient['status_rujukan']]; ?>
-                        <span class="badge <?= $status['badge'] ?> mb-1"><?= html_escape($status['label']) ?></span>
-                        <?php if ($patient['penolakan']): ?>
-                            <span class="badge text-bg-danger mb-1"><?= $patient['penolakan'] === 'dialihkan' ? 'Dialihkan' : 'Ditolak' ?></span>
+                        <?php if ($zona): ?>
+                            <span class="meows-badge <?= $zona['class'] ?>">
+                                <strong><?= (int) $meows['meows_skor'] ?></strong>
+                                <?= html_escape($zona['label']) ?>
+                            </span>
+                            <div class="data-sub"><?= html_escape($format_waktu($meows['waktu_observasi'])) ?></div>
+                        <?php else: ?>
+                            <span class="data-sub">Belum ada observasi</span>
                         <?php endif; ?>
-                        <div class="small"><?= html_escape($patient['nama_faskes_perujuk'] ?: '—') ?></div>
-                        <small class="text-secondary">→ <?= html_escape($patient['nama_faskes_tujuan'] ?: '—') ?></small>
+                    </td>
+                    <td>
+                        <div class="d-flex flex-wrap align-items-center gap-1 mb-1">
+                            <span class="badge <?= $status['badge'] ?>"><?= html_escape($status['label']) ?></span>
+                            <?php if ($patient['penolakan']): ?>
+                                <span class="badge text-bg-danger"><?= $patient['penolakan'] === 'dialihkan' ? 'Dialihkan' : 'Ditolak' ?></span>
+                            <?php endif; ?>
+                        </div>
+                        <div class="patient-faskes" title="Faskes tujuan">
+                            <?= $patient['nama_faskes_tujuan'] ? '→ ' . html_escape($patient['nama_faskes_tujuan']) : '<span class="text-secondary">Tujuan belum ditentukan</span>' ?>
+                        </div>
+                        <?php if ($menu_admin && $patient['nama_faskes_perujuk']): ?>
+                            <div class="data-sub" title="Faskes perujuk">dari <?= html_escape($patient['nama_faskes_perujuk']) ?></div>
+                        <?php endif; ?>
+                    </td>
+                    <td>
+                        <div class="text-nowrap"><?= html_escape($format_date($patient['tgl_reg'])) ?></div>
+                        <div class="data-sub"><?= html_escape($patient['lokasi'] ?: '—') ?></div>
                     </td>
                     <td class="text-end text-nowrap">
-                        <a class="btn btn-sm btn-primary" href="<?= html_escape(site_url('web/rm/' . (int) $patient['id_kunjungan'])) ?>" aria-label="Buka rekam medis <?= html_escape($patient['nama'] ?? '') ?>">Rekam medis</a>
+                        <a class="btn btn-sm btn-outline-primary" href="<?= html_escape($url_rm) ?>" aria-label="Buka rekam medis <?= html_escape($patient['nama'] ?? '') ?>">Rekam medis</a>
                         <?php if ($patient['can_edit']): ?>
-                            <button class="btn btn-sm btn-outline-secondary ms-1" type="button" data-bs-toggle="modal" data-bs-target="#patientModal" data-patient="<?= html_escape(json_encode($json, JSON_INVALID_UTF8_SUBSTITUTE)) ?>" aria-label="Edit <?= html_escape($patient['nama'] ?? '') ?>">Edit</button>
-                            <?= form_open('web/rm/delete/' . $patient['id_kunjungan'], [
-                                'class' => 'd-inline',
-                                'data-confirm-title' => 'Hapus identitas pasien?',
-                                'data-confirm' => html_escape('Data pasien ' . ($patient['nama'] ?? '') . ' akan dihapus secara permanen. Tindakan ini tidak dapat dibatalkan.')
-                            ]) ?>
-                                <button class="btn btn-sm btn-outline-danger ms-1" type="submit" aria-label="Hapus <?= html_escape($patient['nama'] ?? '') ?>">Hapus</button>
-                            <?= form_close() ?>
+                            <div class="dropdown d-inline-block">
+                                <button class="btn btn-sm data-more" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Tindakan lain untuk <?= html_escape($patient['nama'] ?? '') ?>">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
+                                </button>
+                                <div class="dropdown-menu dropdown-menu-end data-menu">
+                                    <button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#patientModal" data-patient="<?= html_escape(json_encode($json, JSON_INVALID_UTF8_SUBSTITUTE)) ?>">Edit identitas</button>
+                                    <?= form_open('web/rm/delete/' . $patient['id_kunjungan'], [
+                                        'data-confirm-title' => 'Hapus identitas pasien?',
+                                        'data-confirm' => html_escape('Data pasien ' . ($patient['nama'] ?? '') . ' akan dihapus secara permanen. Tindakan ini tidak dapat dibatalkan.')
+                                    ]) ?>
+                                        <button class="dropdown-item text-danger" type="submit">Hapus pasien</button>
+                                    <?= form_close() ?>
+                                </div>
+                            </div>
+                        <?php else: ?>
+                            <span class="data-more-spacer" aria-hidden="true"></span>
                         <?php endif; ?>
                     </td>
                 </tr>
             <?php endforeach; ?>
             <?php if (!$patients): ?>
                 <tr>
-                    <td colspan="7" class="text-center py-5">
-                        <h2 class="h5">Belum ada pasien<?= $search !== '' ? ' yang sesuai' : '' ?></h2>
-                        <p class="text-secondary mb-0"><?= $search !== '' ? 'Coba kata pencarian lain.' : 'Klik Tambah pasien untuk menambahkan data pertama.' ?></p>
+                    <td colspan="6" class="text-center py-5">
+                        <h2 class="h5">Belum ada pasien<?= $search !== '' || $status_aktif !== null ? ' yang sesuai' : '' ?></h2>
+                        <p class="text-secondary mb-0">
+                            <?= $search !== '' || $status_aktif !== null ? 'Coba kata pencarian atau filter status lain.' : 'Klik Tambah pasien untuk menambahkan data pertama.' ?>
+                        </p>
                     </td>
                 </tr>
             <?php endif; ?>
@@ -122,17 +215,21 @@ $faskes_label = function (array $faskes) {
         </table>
     </div>
 
-    <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3 px-4">
-        <small class="text-secondary"><?= $total ? (($page - 1) * $per_page + 1) : 0 ?>–<?= min($page * $per_page, $total) ?> dari <?= $total ?> pasien</small>
-        <nav class="d-flex align-items-center gap-2" aria-label="Halaman pasien">
-            <?php if ($page > 1): ?>
-                <a class="btn btn-sm btn-outline-secondary" href="<?= html_escape(site_url('web/rm') . '?' . http_build_query(['q' => $search, 'page' => $page - 1])) ?>">Sebelumnya</a>
-            <?php endif; ?>
-            <span class="small text-secondary">Halaman <?= $page ?> / <?= $pages ?></span>
-            <?php if ($page < $pages): ?>
-                <a class="btn btn-sm btn-outline-secondary" href="<?= html_escape(site_url('web/rm') . '?' . http_build_query(['q' => $search, 'page' => $page + 1])) ?>">Berikutnya</a>
-            <?php endif; ?>
-        </nav>
+    <div class="data-footer">
+        <small class="text-secondary">
+            Menampilkan <?= $total ? (($page - 1) * $per_page + 1) : 0 ?>–<?= min($page * $per_page, $total) ?> dari <?= (int) $total ?> pasien
+        </small>
+        <?php if ($pages > 1): ?>
+            <nav class="d-flex align-items-center gap-2" aria-label="Halaman pasien">
+                <?php if ($page > 1): ?>
+                    <a class="btn btn-sm btn-outline-secondary" href="<?= html_escape($list_url(['page' => $page - 1])) ?>">Sebelumnya</a>
+                <?php endif; ?>
+                <span class="small text-secondary">Halaman <?= (int) $page ?> / <?= (int) $pages ?></span>
+                <?php if ($page < $pages): ?>
+                    <a class="btn btn-sm btn-outline-secondary" href="<?= html_escape($list_url(['page' => $page + 1])) ?>">Berikutnya</a>
+                <?php endif; ?>
+            </nav>
+        <?php endif; ?>
     </div>
 </section>
 
