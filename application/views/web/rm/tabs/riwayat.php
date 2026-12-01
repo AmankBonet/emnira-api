@@ -18,8 +18,9 @@ $bayi_fields = [
 ];
 
 $checkbox_groups = [
-    'Riwayat penyakit saat hamil' => $pilihan_penyakit,
-    'Komplikasi persalinan & nifas' => $pilihan_komplikasi
+    'Penyakit / penyulit kehamilan' => $pilihan_penyakit,
+    'Komplikasi persalinan' => $pilihan_komplikasi,
+    'Komplikasi nifas' => $pilihan_nifas
 ];
 
 $select = function ($ke, $field, $label, $value, $choices) {
@@ -85,8 +86,11 @@ $select = function ($ke, $field, $label, $value, $choices) {
                                 </div>
                             <?php endforeach; ?>
 
+                            <?php // Grup chip dibungkus baris sendiri agar ketiganya sejajar, tidak menyambung setelah dropdown. ?>
+                            <div class="col-12">
+                                <div class="row g-3">
                             <?php foreach ($checkbox_groups as $group_label => $choices): ?>
-                                <div class="col-lg-6">
+                                <div class="col-lg-4">
                                     <div class="form-label small"><?= html_escape($group_label) ?></div>
                                     <?php if (!$choices): ?>
                                         <div class="text-secondary small">Belum ada pilihan pada master data.</div>
@@ -103,6 +107,8 @@ $select = function ($ke, $field, $label, $value, $choices) {
                                     </div>
                                 </div>
                             <?php endforeach; ?>
+                                </div>
+                            </div>
 
                             <div class="col-12">
                                 <label class="form-label small" for="riwayat_<?= $ke ?>_keterangan">Keterangan tambahan</label>

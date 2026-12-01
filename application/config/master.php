@@ -130,7 +130,7 @@ $config['master'] = [
 
     'obstetri_pilihan' => [
         'judul' => 'Pilihan obstetri',
-        'keterangan' => 'Penyakit saat hamil, komplikasi persalinan/nifas, dan checklist kondisi medis ibu.',
+        'keterangan' => 'Penyakit saat hamil, komplikasi persalinan, komplikasi nifas, dan checklist kondisi medis ibu.',
         'tabel' => 'm_obstetri_pilihan',
         'pk' => 'kode',
         'pk_manual' => true,
@@ -141,7 +141,9 @@ $config['master'] = [
             'kode' => ['label' => 'Kode', 'tipe' => 'teks', 'maks' => 60, 'wajib' => true, 'tampil' => true, 'lebar' => 6, 'bantuan' => 'Huruf kecil, angka, dan garis bawah; tidak dapat diubah setelah dibuat'],
             'kelompok' => ['label' => 'Kelompok', 'tipe' => 'pilihan', 'wajib' => true, 'tampil' => true, 'lebar' => 6, 'pilihan' => [
                 'penyakit_hamil' => 'Penyakit saat hamil',
-                'komplikasi_persalinan_nifas' => 'Komplikasi persalinan & nifas',
+                // Kunci lama dipertahankan agar data tersimpan tidak perlu dimigrasi.
+                'komplikasi_persalinan_nifas' => 'Komplikasi persalinan',
+                'komplikasi_nifas' => 'Komplikasi nifas',
                 'kondisi_ibu' => 'Kondisi medis ibu'
             ]],
             'label' => ['label' => 'Label', 'tipe' => 'teks', 'maks' => 255, 'wajib' => true, 'tampil' => true, 'lebar' => 8],

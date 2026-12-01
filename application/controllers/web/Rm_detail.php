@@ -43,7 +43,8 @@ class Rm_detail extends Web_Controller
     // Kelompok pilihan yang boleh dipakai pada riwayat per kehamilan.
     private $kelompok_riwayat = [
         'penyakit_hamil',
-        'komplikasi_persalinan_nifas'
+        'komplikasi_persalinan_nifas',
+        'komplikasi_nifas'
     ];
 
     public function __construct()
@@ -154,6 +155,7 @@ class Rm_detail extends Web_Controller
             'pilihan_map' => $pilihan_map,
             'pilihan_penyakit' => $this->obstetri->pilihan('penyakit_hamil'),
             'pilihan_komplikasi' => $this->obstetri->pilihan('komplikasi_persalinan_nifas'),
+            'pilihan_nifas' => $this->obstetri->pilihan('komplikasi_nifas'),
             'pilihan_kondisi_ibu' => $this->obstetri->pilihan('kondisi_ibu'),
             'kondisi_ibu' => $kondisi_ibu,
             'riwayat_options' => $this->config->item('riwayat_options'),

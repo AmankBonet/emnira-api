@@ -28,7 +28,7 @@ ALTER TABLE `m_obstetri_pilihan`
 
 -- -----------------------------------------------------------------------------
 -- 2. Data: 15 kondisi medis ibu sesuai spesifikasi Bagian 2C,
--- ditambah alergi makanan (4.3) atas permintaan pengguna.
+-- ditambah alergi makanan (4.3) dan pemisahan HIV / sifilis atas permintaan pengguna.
 -- urutan = nomor pada spesifikasi (1.1 -> 101, 2.3 -> 203, dst.).
 -- -----------------------------------------------------------------------------
 INSERT INTO `m_obstetri_pilihan`
@@ -77,16 +77,28 @@ VALUES
         'Risiko penularan vertikal ibu ke bayi.',
         'Siapkan HBIG < 12 jam + vaksin Hep B0 saat lahir.',
         'O98.4', 0, 202, 1),
+    -- HIV dan sifilis dipisah karena terapi dan pencegahan transmisinya berbeda.
+    ('ibu_hiv', 'kondisi_ibu', 'Riwayat Infeksi Berbahaya',
+        'HIV / AIDS', 'risiko',
+        'Risiko transmisi vertikal HIV ke bayi.',
+        'Pastikan terapi ARV, rencanakan persalinan dan ARV profilaksis bayi.',
+        'O98.7', 0, 203, 1),
+    ('ibu_sifilis', 'kondisi_ibu', 'Riwayat Infeksi Berbahaya',
+        'Sifilis', 'risiko',
+        'Risiko sifilis kongenital, abortus, dan lahir mati.',
+        'Pastikan terapi Benzathine Penicillin, pasangan ikut diobati.',
+        'O98.1', 0, 204, 1),
+    -- Kode gabungan lama dinonaktifkan (bukan dihapus) karena mungkin sudah dipakai data kunjungan.
     ('ibu_hiv_sifilis', 'kondisi_ibu', 'Riwayat Infeksi Berbahaya',
         'HIV / AIDS dan sifilis', 'risiko',
         'Risiko transmisi vertikal HIV / sifilis.',
         'Pastikan terapi ARV / Benzathine Penicillin.',
-        'O98.7 / O98.1', 0, 203, 1),
+        'O98.7 / O98.1', 0, 203, 0),
     ('ibu_malaria', 'kondisi_ibu', 'Riwayat Infeksi Berbahaya',
         'Malaria', 'risiko',
         'Risiko anemia berat maternal.',
         'Pemeriksaan RDT/mikroskopis darah, terapi sesuai pedoman.',
-        'O98.6', 0, 204, 1),
+        'O98.6', 0, 205, 1),
 
     -- 3. Gangguan Darah & Gizi
     ('ibu_anemia', 'kondisi_ibu', 'Gangguan Darah & Gizi',

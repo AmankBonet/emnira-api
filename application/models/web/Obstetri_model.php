@@ -200,7 +200,13 @@ class Obstetri_model extends CI_Model
             ];
         }
 
-        if ((int) $gpa['abortus'] > 0) {
+        // Abortus berulang dihitung dari A, bukan dipilih per kehamilan.
+        if ((int) $gpa['abortus'] >= 2) {
+            $flags[] = [
+                'level' => 'risiko',
+                'text' => 'Abortus berulang (' . (int) $gpa['abortus'] . '×): evaluasi penyebab (APS, inkompetensi serviks).'
+            ];
+        } elseif ((int) $gpa['abortus'] > 0) {
             $flags[] = [
                 'level' => 'risiko',
                 'text' => 'Riwayat abortus ' . (int) $gpa['abortus'] . '×.'
@@ -230,6 +236,10 @@ class Obstetri_model extends CI_Model
                 $tahun_terakhir = max((int) $tahun_terakhir, (int) $row['tahun_persalinan']);
             }
 
+            foreach ($this->flag_riwayat_terstruktur($row) as $flag) {
+                $flags[] = $flag;
+            }
+
             foreach ($row['kondisi'] as $kode) {
                 $pilihan = isset($pilihan_map[$kode]) ? $pilihan_map[$kode] : null;
                 if (!$pilihan || $pilihan['tingkat_risiko'] === 'normal') {
@@ -244,7 +254,13 @@ class Obstetri_model extends CI_Model
             }
         }
 
-        if ($jumlah_sc > 0) {
+        // SC berulang meningkatkan risiko plasenta akreta, sehingga dinaikkan ke level bahaya.
+        if ($jumlah_sc >= 2) {
+            $flags[] = [
+                'level' => 'bahaya',
+                'text' => 'Bekas SC ' . $jumlah_sc . '× (risiko ruptur uteri & plasenta akreta).'
+            ];
+        } elseif ($jumlah_sc > 0) {
             $flags[] = [
                 'level' => 'risiko',
                 'text' => 'Bekas SC ' . $jumlah_sc . '× (uterus berparut, pantau ruptur).'
@@ -281,6 +297,53 @@ class Obstetri_model extends CI_Model
                         . (int) $gpa['partus'] . ').'
                 ];
             }
+        }
+
+        return $flags;
+    }
+
+    /**
+     * Penanda dari isian dropdown riwayat satu kehamilan.
+     * Dipakai sebagai pengganti pilihan checklist agar data tidak dicatat dua kali.
+     */
+    private function flag_riwayat_terstruktur(array $row)
+    {
+        $awalan = 'Kehamilan ke-' . $row['kehamilan_ke'] . ': ';
+        $persalinan = in_array($row['luaran'], ['lahir_hidup', 'lahir_mati'], true);
+        $temuan = [];
+
+        if ($row['luaran'] === 'kehamilan_ektopik') {
+            $temuan[] = 'kehamilan ektopik (KET), pastikan lokasi kehamilan dengan USG dini.';
+        } elseif ($row['luaran'] === 'mola_hidatidosa') {
+            $temuan[] = 'mola hidatidosa, pastikan kehamilan intrauterin normal dengan USG dini.';
+        } elseif ($row['luaran'] === 'lahir_mati') {
+            $temuan[] = 'lahir mati (IUFD / stillbirth).';
+        }
+
+        if ($persalinan && in_array($row['usia_kehamilan_lahir'], ['22_27', '28_36'], true)) {
+            $temuan[] = 'persalinan prematur (< 37 minggu).';
+        }
+
+        if (in_array($row['metode_persalinan'], ['vakum', 'forsep'], true)) {
+            $temuan[] = 'persalinan dengan tindakan (' . $row['metode_persalinan'] . ').';
+        }
+
+        if ($row['berat_lahir_kategori'] === 'gt_4000') {
+            $temuan[] = 'makrosomia (> 4000 gr).';
+        }
+
+        // Lahir mati sudah ditandai di atas; meninggal perinatal pada bayi lahir hidup = kematian neonatal dini.
+        if ($row['luaran'] === 'lahir_hidup' && $row['kondisi_bayi'] === 'meninggal_perinatal') {
+            $temuan[] = 'kematian neonatal dini (0–7 hari).';
+        }
+
+        $flags = [];
+
+        foreach ($temuan as $teks) {
+            $flags[] = [
+                'level' => 'risiko',
+                'text' => $awalan . $teks
+            ];
         }
 
         return $flags;
