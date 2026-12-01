@@ -82,17 +82,12 @@ $akses_url = function ($page) use ($id) {
                 <?= ($akses['page'] - 1) * $akses['per_page'] + 1 ?>–<?= min($akses['page'] * $akses['per_page'], $akses['total']) ?>
                 dari <?= (int) $akses['total'] ?> catatan
             </small>
-            <?php if ($akses['pages'] > 1): ?>
-                <nav class="d-flex align-items-center gap-2" aria-label="Halaman riwayat akses">
-                    <?php if ($akses['page'] > 1): ?>
-                        <a class="btn btn-sm btn-outline-secondary" href="<?= html_escape($akses_url($akses['page'] - 1)) ?>">Sebelumnya</a>
-                    <?php endif; ?>
-                    <span class="small text-secondary">Halaman <?= (int) $akses['page'] ?> / <?= (int) $akses['pages'] ?></span>
-                    <?php if ($akses['page'] < $akses['pages']): ?>
-                        <a class="btn btn-sm btn-outline-secondary" href="<?= html_escape($akses_url($akses['page'] + 1)) ?>">Berikutnya</a>
-                    <?php endif; ?>
-                </nav>
-            <?php endif; ?>
+            <?php $this->load->view('template/pagination', [
+                'pg_page' => $akses['page'],
+                'pg_pages' => $akses['pages'],
+                'pg_url' => $akses_url,
+                'pg_label' => 'Halaman riwayat akses'
+            ]); ?>
         </div>
     <?php endif; ?>
 </div>

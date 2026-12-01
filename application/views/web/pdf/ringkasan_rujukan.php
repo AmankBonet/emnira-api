@@ -53,14 +53,14 @@ $flag_warna = [
         body { font-family: "DejaVu Sans", sans-serif; font-size: 8.6pt; color: #243746; line-height: 1.35; }
         h1 { font-size: 14pt; margin: 0; color: #152d3b; }
         h2 { font-size: 10pt; margin: 14px 0 6px; padding: 4px 8px; background: #152d3b; color: #fff; }
-        h2 .huruf { display: inline-block; width: 14px; margin-right: 6px; padding: 0 3px; background: #087f78; text-align: center; }
-        h3 { font-size: 8.6pt; margin: 8px 0 4px; color: #087f78; text-transform: uppercase; }
+        h2 .huruf { display: inline-block; width: 14px; margin-right: 6px; padding: 0 3px; background: #d63384; text-align: center; }
+        h3 { font-size: 8.6pt; margin: 8px 0 4px; color: #d63384; text-transform: uppercase; }
         table { width: 100%; border-collapse: collapse; }
         .kop td { vertical-align: top; }
-        .kop .logo { font-size: 15pt; font-weight: bold; color: #087f78; letter-spacing: 1px; }
+        .kop .logo { font-size: 15pt; font-weight: bold; color: #d63384; letter-spacing: 1px; }
         .kop .sub { font-size: 7.5pt; color: #617382; }
         .kop .meta { text-align: right; font-size: 7.5pt; color: #617382; }
-        .garis { border-bottom: 2px solid #087f78; margin: 6px 0 10px; }
+        .garis { border-bottom: 2px solid #d63384; margin: 6px 0 10px; }
         .badge { display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 7.5pt; font-weight: bold; color: #fff; }
         .info td { padding: 3px 6px; border: 1px solid #dfe7ec; vertical-align: top; }
         .info .label { width: 23%; background: #f4f7fa; color: #4b5f6d; }
@@ -97,7 +97,7 @@ $flag_warna = [
     <table>
         <tr>
             <td><h1>Ringkasan Rujukan Maternal</h1></td>
-            <td class="kanan"><span class="badge" style="background: <?= $patient['status_rujukan'] === 'draf' ? '#7a8c99' : '#087f78' ?>;">STATUS: <?= $e(mb_strtoupper($status['label'])) ?></span></td>
+            <td class="kanan"><span class="badge" style="background: <?= $patient['status_rujukan'] === 'draf' ? '#7a8c99' : '#d63384' ?>;">STATUS: <?= $e(mb_strtoupper($status['label'])) ?></span></td>
         </tr>
     </table>
 

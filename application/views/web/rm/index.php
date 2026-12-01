@@ -219,17 +219,14 @@ foreach ($status_rujukan as $key => $definisi) {
         <small class="text-secondary">
             Menampilkan <?= $total ? (($page - 1) * $per_page + 1) : 0 ?>–<?= min($page * $per_page, $total) ?> dari <?= (int) $total ?> pasien
         </small>
-        <?php if ($pages > 1): ?>
-            <nav class="d-flex align-items-center gap-2" aria-label="Halaman pasien">
-                <?php if ($page > 1): ?>
-                    <a class="btn btn-sm btn-outline-secondary" href="<?= html_escape($list_url(['page' => $page - 1])) ?>">Sebelumnya</a>
-                <?php endif; ?>
-                <span class="small text-secondary">Halaman <?= (int) $page ?> / <?= (int) $pages ?></span>
-                <?php if ($page < $pages): ?>
-                    <a class="btn btn-sm btn-outline-secondary" href="<?= html_escape($list_url(['page' => $page + 1])) ?>">Berikutnya</a>
-                <?php endif; ?>
-            </nav>
-        <?php endif; ?>
+        <?php $this->load->view('template/pagination', [
+            'pg_page' => $page,
+            'pg_pages' => $pages,
+            'pg_url' => function ($nomor) use ($list_url) {
+                return $list_url(['page' => $nomor]);
+            },
+            'pg_label' => 'Halaman pasien'
+        ]); ?>
     </div>
 </section>
 
