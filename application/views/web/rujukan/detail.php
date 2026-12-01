@@ -237,6 +237,55 @@ $skor_maks = max(10, $tren ? max(array_map('intval', array_column($tren, 'meows_
                     </svg>
                 <?php endif; ?>
 
+                <h3 class="sbar-sub mt-3">Hasil laboratorium</h3>
+                <?php if (!$lab): ?>
+                    <p class="text-secondary small mb-0">Tidak ada hasil laboratorium dari faskes perujuk.</p>
+                <?php else: ?>
+                    <?php
+                    // Angka lab ditampilkan dengan koma desimal; bilangan bulat tanpa ",0".
+                    $angka_lab = function ($nilai) {
+                        $angka = (float) $nilai;
+
+                        return $angka == floor($angka) ? (string) (int) $angka : str_replace('.', ',', (string) round($angka, 1));
+                    };
+                    ?>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0 sbar-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Waktu</th>
+                                    <?php foreach ($lab_rules as $parameter): ?>
+                                        <th scope="col">
+                                            <?= html_escape($parameter['label']) ?>
+                                            <?php if ($parameter['tipe'] === 'angka'): ?>
+                                                <span class="fw-normal text-lowercase">(<?= html_escape($parameter['satuan']) ?>)</span>
+                                            <?php endif; ?>
+                                        </th>
+                                    <?php endforeach; ?>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach (array_slice($lab, 0, 5) as $row): ?>
+                                    <tr>
+                                        <td class="text-nowrap"><?= html_escape($format_waktu($row['waktu_pemeriksaan'])) ?></td>
+                                        <?php foreach ($lab_rules as $field => $parameter): ?>
+                                            <td>
+                                                <?php if ($row[$field] === null): ?>
+                                                    <span class="text-secondary">—</span>
+                                                <?php elseif ($parameter['tipe'] === 'pilihan'): ?>
+                                                    <?= html_escape(isset($parameter['pilihan'][$row[$field]]) ? $parameter['pilihan'][$row[$field]] : $row[$field]) ?>
+                                                <?php else: ?>
+                                                    <?= html_escape($angka_lab($row[$field])) ?>
+                                                <?php endif; ?>
+                                            </td>
+                                        <?php endforeach; ?>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php endif; ?>
+
                 <?php if ($kriteria): ?>
                     <h3 class="sbar-sub mt-3">Red flag terpenuhi</h3>
                     <ul class="mb-0 small">
@@ -337,6 +386,18 @@ $skor_maks = max(10, $tren ? max(array_map('intval', array_column($tren, 'meows_
                         <?php if ($patient['waktu_berangkat']): ?>
                             <span><?= html_escape($format_waktu($patient['waktu_berangkat'])) ?></span>
                             <small><?= html_escape($patient['nama_pencatat_berangkat'] ?: '—') ?> · <?= html_escape($patient['nama_faskes_perujuk'] ?: '—') ?></small>
+                            <?php if ($patient['pendamping_petugas']): ?>
+                                <small>
+                                    Pendamping: <?= html_escape($patient['pendamping_petugas']) ?>
+                                    <?= $patient['pendamping_petugas_nip'] ? '(' . html_escape($patient['pendamping_petugas_nip']) . ')' : '' ?>
+                                </small>
+                            <?php endif; ?>
+                            <?php if ($patient['pendamping_keluarga']): ?>
+                                <small>
+                                    Keluarga: <?= html_escape($patient['pendamping_keluarga']) ?>
+                                    <?= $patient['pendamping_keluarga_hubungan'] ? '(' . html_escape($patient['pendamping_keluarga_hubungan']) . ')' : '' ?>
+                                </small>
+                            <?php endif; ?>
                         <?php else: ?>
                             <span>Belum dicatat perujuk</span>
                         <?php endif; ?>

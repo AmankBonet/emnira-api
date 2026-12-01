@@ -12,6 +12,19 @@ class Rm_detail extends Web_Controller
 {
     const MAX_GRAVIDA = 20;
 
+    // Tab rekam medis bayi; tab klinis lain (persalinan, APGAR, stabilisasi) menyusul.
+    private $tabs_bayi = [
+        'identitas' => 'Identitas bayi',
+        'monitoring' => 'Downes & tanda vital'
+    ];
+
+    // Aksi yang sudah berlaku untuk pasien bayi.
+    private $aksi_bayi = [
+        'index',
+        'save_monitoring',
+        'delete_monitoring'
+    ];
+
     private $tabs = [
         'identitas' => 'Identitas',
         'triase' => 'Triase ESI',
@@ -19,7 +32,7 @@ class Rm_detail extends Web_Controller
         'riwayat' => 'Riwayat kehamilan',
         'kondisi' => 'Kondisi medis ibu',
         'vital' => 'Tanda vital & MEOWS',
-        'pemeriksaan' => 'Pemeriksaan Leopold & VT',
+        'pemeriksaan' => 'Pemeriksaan Leopold, VT & lab',
         'stabilisasi' => 'Stabilisasi pra-rujukan'
     ];
 
@@ -32,6 +45,14 @@ class Rm_detail extends Web_Controller
 
     // Toleransi jam perangkat yang sedikit berbeda dengan server.
     const TOLERANSI_WAKTU_DETIK = 300;
+
+    // Data pendamping saat berangkat: [label, panjang maksimal].
+    private $pendamping_fields = [
+        'pendamping_petugas' => ['Nama petugas pendamping', 255],
+        'pendamping_petugas_nip' => ['NIP / No. STR petugas pendamping', 50],
+        'pendamping_keluarga' => ['Nama keluarga pendamping', 255],
+        'pendamping_keluarga_hubungan' => ['Hubungan keluarga', 50]
+    ];
 
     // Jumlah baris riwayat akses per halaman di tab identitas.
     const AKSES_PER_PAGE = 10;
@@ -58,14 +79,18 @@ class Rm_detail extends Web_Controller
         $this->config->load('stabilisasi');
         $this->config->load('rujukan_status');
         $this->config->load('pemeriksaan_obstetri');
+        $this->config->load('pemeriksaan_lab');
         $this->load->model('web/Kunjungan_model', 'kunjungan');
         $this->load->model('web/Pemeriksaan_obstetri_model', 'pemeriksaan');
+        $this->load->model('web/Lab_model', 'lab');
         $this->load->model('web/Triase_model', 'triase_m');
         $this->load->model('web/Obstetri_model', 'obstetri');
         $this->load->model('web/Observasi_model', 'observasi');
         $this->load->model('web/Stabilisasi_model', 'stabilisasi');
         $this->load->library('meows');
         $this->load->library('triase');
+        $this->load->model('web/Neonatus_monitoring_model', 'monitoring_bayi');
+        $this->load->library('downes');
     }
 
     public function index($id = '')
@@ -73,8 +98,12 @@ class Rm_detail extends Web_Controller
         $patient = $this->load_patient($id);
         $id = (int) $patient['id_kunjungan'];
 
+        // Tahap 1 neonatal: rekam medis bayi baru berisi identitas; tab klinis maternal tidak berlaku.
+        $is_bayi = $patient['jenis'] === 'neonatal';
+        $tabs = $is_bayi ? $this->tabs_bayi : $this->tabs;
+
         $tab = $this->input->get('tab');
-        $tab = is_string($tab) && isset($this->tabs[$tab]) ? $tab : 'identitas';
+        $tab = is_string($tab) && isset($tabs[$tab]) ? $tab : 'identitas';
 
         $gpa = $this->obstetri->find_gpa($id);
         $riwayat = $this->obstetri->riwayat($id);
@@ -84,6 +113,7 @@ class Rm_detail extends Web_Controller
         $observasi = $this->observasi->listing($id);
         $observasi_terakhir = $observasi ? $observasi[0] : null;
         $pemeriksaan = $this->pemeriksaan->listing($id);
+        $lab = $this->lab->listing($id);
         $triase = $this->triase_m->listing($id);
         $triase_terakhir = $triase ? $triase[0] : null;
 
@@ -131,6 +161,14 @@ class Rm_detail extends Web_Controller
             $flags
         );
 
+        // Pemantauan bayi (Downes & tanda vital) hanya dimuat untuk pasien bayi.
+        $monitoring_bayi = $is_bayi ? $this->monitoring_bayi->listing($id) : [];
+        $monitoring_terakhir = $monitoring_bayi ? $monitoring_bayi[0] : null;
+
+        if ($is_bayi) {
+            $flags = array_merge($this->downes->flags($monitoring_terakhir), $flags);
+        }
+
         $aturan_otomatis = [];
         foreach ($stabilisasi_items as $id_item => $item) {
             $aturan_otomatis[$id_item] = $this->stabilisasi->evaluasi_aturan($item['kode_aturan'], $observasi_terakhir);
@@ -145,7 +183,7 @@ class Rm_detail extends Web_Controller
 
         $peran = $this->akses->peran($patient);
 
-        $this->audit('lihat_rm', $id, 'Tab ' . $this->tabs[$tab]);
+        $this->audit('lihat_rm', $id, 'Tab ' . $tabs[$tab]);
 
         $this->render('web/rm/detail', [
             'page_title' => 'Rekam medis · ' . $patient['nama'],
@@ -156,12 +194,19 @@ class Rm_detail extends Web_Controller
                 'peran' => $peran,
                 'edit' => $this->akses->can_edit($patient),
                 'observasi' => $this->akses->can_add_observasi($patient),
-                'kirim' => $this->akses->can_send($patient),
+                // Rujukan bayi baru dapat dikirim setelah data klinis neonatal tersedia (tahap 2).
+                'kirim' => !$is_bayi && $this->akses->can_send($patient),
                 'batal_kirim' => $this->akses->can_cancel_send($patient)
             ],
             'status_rujukan' => $this->config->item('status_rujukan'),
             'kesiapan_rs' => $this->config->item('kesiapan_rs'),
-            'tabs' => $this->tabs,
+            'tabs' => $tabs,
+            'is_bayi' => $is_bayi,
+            'monitoring_bayi' => $monitoring_bayi,
+            'monitoring_terakhir' => $monitoring_terakhir,
+            'monitoring_terakhir_hasil' => $monitoring_terakhir ? $this->downes->hitung($monitoring_terakhir) : null,
+            'monitoring_jatuh_tempo' => $this->downes->jatuh_tempo($monitoring_terakhir),
+            'downes_rules' => $this->downes->rules(),
             'tab' => $tab,
             'gpa' => $gpa,
             'riwayat' => $riwayat,
@@ -179,6 +224,8 @@ class Rm_detail extends Web_Controller
             'triase_saran' => $this->triase->saran($observasi_terakhir),
             'triase_zona_bahaya' => $this->triase->zona_bahaya($observasi_terakhir),
             'pemeriksaan_rules' => $this->config->item('pemeriksaan_obstetri'),
+            'lab' => $lab,
+            'lab_rules' => $this->config->item('pemeriksaan_lab'),
             'pilihan_map' => $pilihan_map,
             'pilihan_penyakit' => $this->obstetri->pilihan('penyakit_hamil'),
             'pilihan_komplikasi' => $this->obstetri->pilihan('komplikasi_persalinan_nifas'),
@@ -203,9 +250,9 @@ class Rm_detail extends Web_Controller
             'akses' => $akses,
             'penolakan' => $this->kunjungan->penolakan_aktif($id),
             'akses_berangkat' => $this->akses->can_record_departure($patient),
-            'page_scripts' => [
-                'assets/web/rm-detail.js'
-            ]
+            'page_scripts' => $is_bayi
+                ? ['assets/web/rm-detail.js', 'assets/web/rm-neonatal.js']
+                : ['assets/web/rm-detail.js']
         ]);
     }
 
@@ -877,6 +924,124 @@ class Rm_detail extends Web_Controller
         $this->redirect_tab($id, 'pemeriksaan');
     }
 
+    /**
+     * Hasil laboratorium yang sudah dilaksanakan. Setiap hasil opsional;
+     * minimal satu hasil harus diisi agar catatan bermakna.
+     */
+    public function save_lab($id = '')
+    {
+        $this->require_post();
+        // Sama dengan pemeriksaan: hasil lab dalam perjalanan rujukan tetap boleh dicatat.
+        $patient = $this->load_patient($id, 'observasi');
+        $id = (int) $patient['id_kunjungan'];
+
+        $rules = $this->config->item('pemeriksaan_lab');
+
+        // Penanda form: tab pemeriksaan memiliki dua form, isian gagal harus kembali ke form lab.
+        $state = ['_form' => 'lab'];
+        $data = [];
+        $errors = [];
+
+        $waktu = $this->input->post('waktu_lab');
+        $waktu = is_string($waktu) ? trim($waktu) : '';
+        $waktu_obj = DateTime::createFromFormat('!Y-m-d\TH:i', $waktu);
+        $state['waktu_lab'] = $waktu;
+
+        if (!$waktu_obj || $waktu_obj->format('Y-m-d\TH:i') !== $waktu) {
+            $errors[] = 'Waktu pemeriksaan lab tidak valid.';
+        } elseif ($waktu_obj->getTimestamp() > time() + self::TOLERANSI_WAKTU_DETIK) {
+            $errors[] = 'Waktu pemeriksaan lab tidak boleh melebihi waktu sekarang.';
+        }
+
+        foreach ($rules as $field => $parameter) {
+            $raw = $this->input->post($field);
+            $raw = is_string($raw) ? trim(str_replace(',', '.', $raw)) : '';
+            $state[$field] = $raw;
+            $data[$field] = null;
+
+            if ($raw === '') {
+                continue;
+            }
+
+            if ($parameter['tipe'] === 'pilihan') {
+                if (!isset($parameter['pilihan'][$raw])) {
+                    $errors[] = $parameter['label'] . ': pilihan tidak valid.';
+
+                    continue;
+                }
+
+                $data[$field] = $raw;
+
+                continue;
+            }
+
+            $bulat = $parameter['step'] >= 1;
+
+            if (
+                !$this->is_valid_number($raw, $parameter['min'], $parameter['max'])
+                || ($bulat && !ctype_digit($raw))
+            ) {
+                $errors[] = $parameter['label'] . ' harus angka ' . ($bulat ? 'bulat ' : '')
+                    . $parameter['min'] . '–' . $parameter['max'] . ' ' . $parameter['satuan'] . '.';
+
+                continue;
+            }
+
+            $data[$field] = round((float) $raw, $bulat ? 0 : 1);
+        }
+
+        if (!$errors && !array_filter($data, function ($nilai) {
+            return $nilai !== null;
+        })) {
+            $errors[] = 'Isi minimal satu hasil laboratorium yang sudah diperiksa.';
+        }
+
+        if ($errors) {
+            $this->form_error($id, 'pemeriksaan', $state, array_values(array_unique($errors)));
+
+            return;
+        }
+
+        $data['waktu_pemeriksaan'] = $waktu_obj->format('Y-m-d H:i:00');
+        $data['id_kunjungan'] = $id;
+        $data['id_user_pemeriksa'] = (int) $this->web_user['id_user'];
+
+        if (!$this->lab->insert($data)) {
+            $this->form_error($id, 'pemeriksaan', $state, ['Hasil laboratorium gagal disimpan. Coba lagi.']);
+
+            return;
+        }
+
+        $this->audit('tambah_lab', $id);
+        $this->session->set_flashdata('success', 'Hasil laboratorium berhasil disimpan.');
+
+        // Kembali ke bagian lab agar petugas langsung melihat hasil yang baru disimpan.
+        redirect('web/rm/' . $id . '?tab=pemeriksaan#lab');
+    }
+
+    public function delete_lab($id = '', $id_lab = '')
+    {
+        $this->require_post();
+        $patient = $this->load_patient($id, 'edit');
+        $id = (int) $patient['id_kunjungan'];
+
+        if (
+            !preg_match('/^[1-9][0-9]*$/D', (string) $id_lab)
+            || !$this->lab->find($id, (int) $id_lab)
+        ) {
+            show_404();
+        }
+
+        if ($this->lab->delete($id, (int) $id_lab)) {
+            $this->audit('hapus_lab', $id, 'ID lab ' . (int) $id_lab);
+            $this->session->set_flashdata('success', 'Hasil laboratorium berhasil dihapus.');
+        } else {
+            $this->session->set_flashdata('error', 'Hasil laboratorium gagal dihapus.');
+        }
+
+        $this->redirect_tab($id, 'pemeriksaan');
+    }
+
     public function save_diagnosis($id = '')
     {
         $this->require_post();
@@ -1213,10 +1378,27 @@ class Rm_detail extends Web_Controller
             return;
         }
 
+        // Pendamping opsional, tetapi penting untuk serah terima di RS tujuan.
+        $pendamping = [];
+        foreach ($this->pendamping_fields as $field => list($label, $maks)) {
+            $nilai = $this->input->post($field);
+            $nilai = is_string($nilai) ? trim($nilai) : '';
+
+            if (mb_strlen($nilai) > $maks) {
+                $this->session->set_flashdata('error', $label . ' maksimal ' . $maks . ' karakter.');
+                $this->redirect_tab($id, 'identitas');
+
+                return;
+            }
+
+            $pendamping[$field] = $nilai === '' ? null : $nilai;
+        }
+
         $berhasil = $this->kunjungan->catat_berangkat(
             $id,
             $waktu_obj->format('Y-m-d H:i:00'),
-            (int) $this->web_user['id_user']
+            (int) $this->web_user['id_user'],
+            $pendamping
         );
 
         if ($berhasil) {
@@ -1228,6 +1410,177 @@ class Rm_detail extends Web_Controller
             $berhasil ? 'Waktu pasien berangkat tercatat.' : 'Waktu berangkat gagal dicatat; muat ulang halaman.'
         );
         $this->redirect_tab($id, 'identitas');
+    }
+
+    /**
+     * Pemantauan berkala bayi: skor Downes dan tanda vital. Semua isian opsional,
+     * tetapi kriteria Downes harus lengkap (lima-limanya) atau dikosongkan semua.
+     */
+    public function save_monitoring($id = '')
+    {
+        $this->require_post();
+        // Sama dengan observasi ibu: pemantauan selama transport tetap boleh dicatat.
+        $patient = $this->load_patient($id, 'observasi');
+        $id = (int) $patient['id_kunjungan'];
+
+        $rules = $this->downes->rules();
+        $data = [];
+        $errors = [];
+
+        $waktu = $this->input->post('waktu_monitoring');
+        $waktu = is_string($waktu) ? trim($waktu) : '';
+        $waktu_obj = DateTime::createFromFormat('!Y-m-d\TH:i', $waktu);
+        $data['waktu_monitoring'] = $waktu;
+
+        if (!$waktu_obj || $waktu_obj->format('Y-m-d\TH:i') !== $waktu) {
+            $errors[] = 'Waktu pemantauan tidak valid.';
+        } elseif ($waktu_obj->getTimestamp() > time() + self::TOLERANSI_WAKTU_DETIK) {
+            $errors[] = 'Waktu pemantauan tidak boleh melebihi waktu sekarang.';
+        } elseif ($patient['waktu_lahir'] && $waktu_obj->getTimestamp() < strtotime(substr($patient['waktu_lahir'], 0, 16))) {
+            $errors[] = 'Waktu pemantauan tidak boleh sebelum bayi lahir.';
+        }
+
+        $downes_terisi = 0;
+        foreach ($rules['downes'] as $field => $kriteria) {
+            $raw = $this->input->post($field);
+            $raw = is_string($raw) ? trim($raw) : '';
+            $data[$field] = null;
+
+            if ($raw === '') {
+                continue;
+            }
+
+            if (!in_array($raw, ['0', '1', '2'], true)) {
+                $errors[] = $kriteria['label'] . ': pilihan skor tidak valid.';
+
+                continue;
+            }
+
+            $data[$field] = (int) $raw;
+            $downes_terisi++;
+        }
+
+        // Skor sebagian akan tampak lebih ringan dari kenyataan, jadi harus lengkap atau kosong.
+        if ($downes_terisi > 0 && $downes_terisi < count($rules['downes'])) {
+            $errors[] = 'Lengkapi kelima kriteria Downes, atau kosongkan semuanya bila tidak dinilai.';
+        }
+
+        foreach ($rules['vital'] as $field => $parameter) {
+            $raw = $this->input->post($field);
+            $raw = is_string($raw) ? trim(str_replace(',', '.', $raw)) : '';
+            $data[$field] = $raw === '' ? null : $raw;
+
+            if ($raw === '') {
+                continue;
+            }
+
+            $bulat = $parameter['step'] >= 1;
+
+            if (
+                !$this->is_valid_number($raw, $parameter['min'], $parameter['max'])
+                || ($bulat && !ctype_digit($raw))
+            ) {
+                $errors[] = $parameter['label'] . ' harus angka ' . ($bulat ? 'bulat ' : '')
+                    . $parameter['min'] . '–' . $parameter['max'] . ' ' . $parameter['satuan'] . '.';
+
+                continue;
+            }
+
+            $data[$field] = round((float) $raw, $bulat ? 0 : 1);
+        }
+
+        foreach ($rules['pilihan'] as $field => $pilihan) {
+            $raw = $this->input->post($field);
+            $raw = is_string($raw) ? trim($raw) : '';
+            $data[$field] = $raw === '' ? null : $raw;
+
+            if ($raw !== '' && !isset($pilihan[$raw])) {
+                $errors[] = 'Pilihan ' . str_replace('_', ' ', $field) . ' tidak valid.';
+            }
+        }
+
+        $tanda = $this->input->post('tanda_bahaya');
+        $tanda = is_array($tanda) ? array_values(array_unique(array_filter($tanda, 'is_string'))) : [];
+        $tanda_valid = array_values(array_intersect($tanda, array_keys($rules['tanda_bahaya'])));
+
+        if (count($tanda_valid) !== count($tanda)) {
+            $errors[] = 'Pilihan tanda bahaya tidak valid.';
+        }
+
+        $data['tanda_bahaya'] = $tanda_valid ? implode(',', $tanda_valid) : null;
+
+        $keterangan = $this->input->post('keterangan');
+        $keterangan = is_string($keterangan) ? trim($keterangan) : '';
+
+        if (mb_strlen($keterangan) > 500) {
+            $errors[] = 'Keterangan / tindakan maksimal 500 karakter.';
+        }
+
+        $data['keterangan'] = $keterangan === '' ? null : $keterangan;
+
+        $terisi = array_filter(array_merge(
+            array_keys($rules['downes']),
+            array_keys($rules['vital']),
+            array_keys($rules['pilihan']),
+            ['tanda_bahaya']
+        ), function ($field) use ($data) {
+            return $data[$field] !== null;
+        });
+
+        if (!$errors && !$terisi) {
+            $errors[] = 'Isi minimal skor Downes atau satu tanda vital.';
+        }
+
+        if ($errors) {
+            $this->form_error($id, 'monitoring', $data, array_values(array_unique($errors)));
+
+            return;
+        }
+
+        $hasil = $this->downes->hitung($data);
+        $data['waktu_monitoring'] = $waktu_obj->format('Y-m-d H:i:00');
+        $data['id_kunjungan'] = $id;
+        $data['id_user_pencatat'] = (int) $this->web_user['id_user'];
+        $data['downes_skor'] = $hasil['skor'];
+        $data['downes_zona'] = $hasil['downes_zona'];
+        $data['zona'] = $hasil['zona'];
+        $data['versi_aturan'] = $this->downes->versi();
+
+        if (!$this->monitoring_bayi->insert($data)) {
+            $this->form_error($id, 'monitoring', $data, ['Pemantauan gagal disimpan. Coba lagi.']);
+
+            return;
+        }
+
+        $this->audit('tambah_monitoring_bayi', $id, 'Zona ' . $hasil['zona'] . ($hasil['skor'] !== null ? ' · Downes ' . $hasil['skor'] : ''));
+        $this->session->set_flashdata(
+            'success',
+            'Pemantauan tersimpan. Pemantauan berikutnya dalam ' . $hasil['interval_menit'] . ' menit.'
+        );
+        $this->redirect_tab($id, 'monitoring');
+    }
+
+    public function delete_monitoring($id = '', $id_monitoring = '')
+    {
+        $this->require_post();
+        $patient = $this->load_patient($id, 'edit');
+        $id = (int) $patient['id_kunjungan'];
+
+        if (
+            !preg_match('/^[1-9][0-9]*$/D', (string) $id_monitoring)
+            || !$this->monitoring_bayi->find($id, (int) $id_monitoring)
+        ) {
+            show_404();
+        }
+
+        if ($this->monitoring_bayi->delete($id, (int) $id_monitoring)) {
+            $this->audit('hapus_monitoring_bayi', $id, 'ID pemantauan ' . (int) $id_monitoring);
+            $this->session->set_flashdata('success', 'Pemantauan berhasil dihapus.');
+        } else {
+            $this->session->set_flashdata('error', 'Pemantauan gagal dihapus.');
+        }
+
+        $this->redirect_tab($id, 'monitoring');
     }
 
     /**
@@ -1246,6 +1599,12 @@ class Rm_detail extends Web_Controller
         // Kunjungan faskes lain diperlakukan seperti tidak ada agar keberadaannya tidak bocor.
         if (!$patient || !$this->akses->can_view($patient)) {
             show_404();
+        }
+
+        // Aksi rekam medis maternal (GPA, MEOWS, kirim, dst.) tidak berlaku untuk bayi pada tahap ini.
+        if ($patient['jenis'] === 'neonatal' && !in_array($this->router->fetch_method(), $this->aksi_bayi, true)) {
+            $this->session->set_flashdata('error', 'Fitur ini belum tersedia untuk rekam medis bayi.');
+            $this->redirect_tab((int) $patient['id_kunjungan'], 'identitas');
         }
 
         $boleh = $hak === 'edit'

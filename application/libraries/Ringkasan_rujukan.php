@@ -18,6 +18,8 @@ class Ringkasan_rujukan
         $this->ci->config->load('stabilisasi');
         $this->ci->config->load('rujukan_status');
         $this->ci->config->load('pemeriksaan_obstetri');
+        $this->ci->config->load('pemeriksaan_lab');
+        $this->ci->load->model('web/Lab_model', 'lab');
         $this->ci->load->model('web/Obstetri_model', 'obstetri');
         $this->ci->load->model('web/Observasi_model', 'observasi');
         $this->ci->load->model('web/Stabilisasi_model', 'stabilisasi');
@@ -75,6 +77,8 @@ class Ringkasan_rujukan
             'triase_rules' => $ci->triase->rules(),
             'pemeriksaan_field' => $this->pemeriksaan_field(),
             'pemeriksaan_terakhir' => $this->pemeriksaan_terakhir($pemeriksaan),
+            'lab' => $ci->lab->listing($id),
+            'lab_rules' => $ci->config->item('pemeriksaan_lab'),
             'diagnosis' => $diagnosis,
             'stabilisasi_items' => $items,
             'pelaksanaan' => $pelaksanaan,

@@ -14,8 +14,12 @@ $format_date = function ($value) {
 };
 
 // Umur dihitung per tanggal registrasi agar sesuai kondisi saat kunjungan.
+// Bayi: usia dalam jam/hari sejak lahir sampai sekarang.
 $umur = '—';
-if ($patient['tgl_lahir']) {
+if ($is_bayi && $patient['waktu_lahir']) {
+    $jam_lahir = (int) floor((time() - strtotime($patient['waktu_lahir'])) / 3600);
+    $umur = $jam_lahir < 48 ? max(0, $jam_lahir) . ' jam' : intdiv($jam_lahir, 24) . ' hari';
+} elseif ($patient['tgl_lahir']) {
     $lahir = DateTime::createFromFormat('!Y-m-d', $patient['tgl_lahir']);
     $acuan = DateTime::createFromFormat('!Y-m-d', $patient['tgl_reg'] ?: date('Y-m-d'));
     if ($lahir && $acuan && $lahir <= $acuan) {
@@ -37,10 +41,22 @@ $tab_status = [
     'vital' => $observasi_terakhir && $observasi_terakhir['meows_zona'] !== null
         ? 'MEOWS ' . (int) $observasi_terakhir['meows_skor']
         : null,
-    'pemeriksaan' => $pemeriksaan ? count($pemeriksaan) . ' kali' : null,
+    // Langkah dianggap terisi bila ada pemeriksaan Leopold/VT atau hasil lab.
+    'pemeriksaan' => $pemeriksaan || $lab
+        ? trim(($pemeriksaan ? count($pemeriksaan) . ' kali' : '') . ($lab ? ($pemeriksaan ? ' · ' : '') . 'lab' : ''))
+        : null,
     'stabilisasi' => $stabilisasi_ringkasan['persen'] !== null
         ? $stabilisasi_ringkasan['persen'] . '%'
+        : null,
+    'monitoring' => $monitoring_terakhir
+        ? ($monitoring_terakhir['downes_skor'] !== null ? 'Downes ' . (int) $monitoring_terakhir['downes_skor'] : count($monitoring_bayi) . ' kali')
         : null
+];
+
+$zona_bayi_badge = [
+    'hijau' => 'success',
+    'kuning' => 'warning',
+    'merah' => 'danger'
 ];
 
 $meows_badge = [
@@ -70,13 +86,27 @@ $jumlah_bahaya = count(array_filter($flags, function ($flag) {
     return $flag['level'] === 'bahaya';
 }));
 
-$fakta = [
-    'Status obstetri' => $gpa ? $gpa['kode_gpa'] : ($patient['status_obstetri'] ?: '—'),
-    'Usia kehamilan' => $patient['usia_kehamilan'] ?: '—',
-    'HPL' => $format_date($patient['hpl']),
-    'Faskes perujuk' => $patient['nama_faskes_perujuk'] ?: '—',
-    'Faskes tujuan' => $patient['nama_faskes_tujuan'] ?: '—'
+$jenis_kelamin_label = [
+    'L' => 'Laki-laki',
+    'P' => 'Perempuan',
+    'ambigu' => 'Belum dapat ditentukan'
 ];
+
+$fakta = $is_bayi
+    ? [
+        'Lahir' => $patient['waktu_lahir'] ? date('d/m/Y H:i', strtotime($patient['waktu_lahir'])) : '—',
+        'Jenis kelamin' => $patient['jenis_kelamin'] ? $jenis_kelamin_label[$patient['jenis_kelamin']] : '—',
+        'Ibu' => $patient['nama_ibu_tertaut'] ?: ($patient['nama_ibu'] ?: '—'),
+        'Faskes perujuk' => $patient['nama_faskes_perujuk'] ?: '—',
+        'Faskes tujuan' => $patient['nama_faskes_tujuan'] ?: '—'
+    ]
+    : [
+        'Status obstetri' => $gpa ? $gpa['kode_gpa'] : ($patient['status_obstetri'] ?: '—'),
+        'Usia kehamilan' => $patient['usia_kehamilan'] ?: '—',
+        'HPL' => $format_date($patient['hpl']),
+        'Faskes perujuk' => $patient['nama_faskes_perujuk'] ?: '—',
+        'Faskes tujuan' => $patient['nama_faskes_tujuan'] ?: '—'
+    ];
 ?>
 <nav aria-label="breadcrumb" class="mb-3">
     <ol class="breadcrumb small mb-0">
@@ -93,9 +123,20 @@ $fakta = [
                     <span class="user-avatar" aria-hidden="true"><?= html_escape(mb_strtoupper(mb_substr((string) $patient['nama'], 0, 1))) ?></span>
                     <div class="min-w-0">
                         <h1 class="h6 fw-bold mb-0 text-truncate"><?= html_escape($patient['nama'] ?: '—') ?></h1>
+                        <?php if ($is_bayi): ?>
+                            <span class="patient-type">Bayi baru lahir</span>
+                        <?php endif; ?>
                         <div class="text-secondary small">RM <?= html_escape($patient['no_rm'] ?: '—') ?> · <?= html_escape($umur) ?></div>
                     </div>
                 </div>
+
+                <?php if ($is_bayi && $monitoring_terakhir): ?>
+                    <div class="rm-meows rm-meows-<?= $zona_bayi_badge[$monitoring_terakhir['zona']] ?>">
+                        <span><?= $monitoring_terakhir['downes_skor'] !== null ? 'Downes terakhir' : 'Pemantauan terakhir' ?></span>
+                        <strong><?= $monitoring_terakhir['downes_skor'] !== null ? (int) $monitoring_terakhir['downes_skor'] : '–' ?></strong>
+                        <em>Zona <?= html_escape($monitoring_terakhir['zona']) ?></em>
+                    </div>
+                <?php endif; ?>
 
                 <?php if ($observasi_terakhir && $observasi_terakhir['meows_zona'] !== null): ?>
                     <div class="rm-meows rm-meows-<?= $meows_badge[$observasi_terakhir['meows_zona']] ?>">
@@ -158,7 +199,9 @@ $fakta = [
             <div class="rm-status-main">
                 <span class="badge <?= $status['badge'] ?>"><?= html_escape($status['label']) ?></span>
                 <span class="small">
-                    <?php if ($patient['status_rujukan'] === 'draf'): ?>
+                    <?php if ($patient['status_rujukan'] === 'draf' && $is_bayi): ?>
+                        Rujukan bayi dapat dikirim setelah data klinis neonatal tersedia.
+                    <?php elseif ($patient['status_rujukan'] === 'draf'): ?>
                         <?= $akses_rm['edit'] ? 'Lengkapi data lalu kirim rujukan ke faskes tujuan.' : 'Rujukan belum dikirim.' ?>
                     <?php else: ?>
                         Dikirim <?= html_escape($format_waktu($patient['waktu_dikirim'])) ?> oleh <?= html_escape($patient['nama_pengirim'] ?: '—') ?>
@@ -170,6 +213,9 @@ $fakta = [
                         <?php endif; ?>
                         <?php if ($patient['waktu_berangkat']): ?>
                             · berangkat <?= html_escape($format_waktu($patient['waktu_berangkat'])) ?>
+                            <?php if ($patient['pendamping_petugas']): ?>
+                                (didampingi <?= html_escape($patient['pendamping_petugas']) ?>)
+                            <?php endif; ?>
                         <?php endif; ?>
                         <?php if ($patient['waktu_tiba']): ?>
                             · tiba <?= html_escape($format_waktu($patient['waktu_tiba'])) ?>
@@ -179,10 +225,7 @@ $fakta = [
             </div>
             <div class="d-flex flex-wrap gap-2">
                 <?php if ($akses_berangkat): ?>
-                    <?= form_open('web/rm/' . $id . '/berangkat', ['class' => 'd-flex gap-2']) ?>
-                        <input class="form-control form-control-sm" type="datetime-local" name="waktu_berangkat" value="<?= date('Y-m-d\TH:i') ?>" max="<?= date('Y-m-d\TH:i', time() + 300) ?>" aria-label="Waktu pasien berangkat" required>
-                        <button type="submit" class="btn btn-sm btn-primary text-nowrap">Catat berangkat</button>
-                    <?= form_close() ?>
+                    <button type="button" class="btn btn-sm btn-primary text-nowrap" data-bs-toggle="modal" data-bs-target="#berangkatModal">Catat berangkat</button>
                 <?php endif; ?>
                 <?php if ($akses_rm['kirim']): ?>
                     <?= form_open('web/rm/' . $id . '/kirim', [
@@ -208,7 +251,9 @@ $fakta = [
                 <?php if ($akses_rm['peran'] === 'tujuan'): ?>
                     <a class="btn btn-sm btn-outline-primary" href="<?= html_escape(site_url('web/rujukan/' . $id)) ?>">Ringkasan SBAR</a>
                 <?php endif; ?>
-                <a class="btn btn-sm btn-outline-secondary" href="<?= html_escape(site_url('web/rm/' . $id . '/pdf')) ?>" target="_blank" rel="noopener" title="Buka ringkasan rujukan dalam PDF">PDF</a>
+                <?php if (!$is_bayi): ?>
+                    <a class="btn btn-sm btn-outline-secondary" href="<?= html_escape(site_url('web/rm/' . $id . '/pdf')) ?>" target="_blank" rel="noopener" title="Buka ringkasan rujukan dalam PDF">PDF</a>
+                <?php endif; ?>
             </div>
         </section>
 
@@ -303,7 +348,7 @@ $fakta = [
             <?php
             // Form dinonaktifkan untuk mode baca; tab vital dan pemeriksaan tetap aktif selama
             // observasi masih boleh ditambah (termasuk saat pasien dalam perjalanan rujukan).
-            $form_aktif = in_array($tab, ['triase', 'vital', 'pemeriksaan'], true)
+            $form_aktif = in_array($tab, ['triase', 'vital', 'pemeriksaan', 'monitoring'], true)
                 ? $akses_rm['observasi']
                 : $akses_rm['edit'];
             ?>
@@ -315,9 +360,58 @@ $fakta = [
                     'umur' => $umur,
                     'jumlah_riwayat' => $jumlah_riwayat,
                     'boleh_edit' => $akses_rm['edit'],
-                    'format_waktu' => $format_waktu
+                    'format_waktu' => $format_waktu,
+                    'jenis_kelamin_label' => $jenis_kelamin_label
                 ]); ?>
             </fieldset>
         </div>
     </div>
 </div>
+
+<?php if ($akses_berangkat): ?>
+    <div class="modal fade" id="berangkatModal" tabindex="-1" aria-labelledby="berangkatModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <?= form_open('web/rm/' . $id . '/berangkat', ['class' => 'modal-content']) ?>
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="berangkatModalTitle">Catat pasien berangkat</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label" for="waktu_berangkat">Waktu berangkat <span class="text-danger">*</span></label>
+                        <input class="form-control" type="datetime-local" id="waktu_berangkat" name="waktu_berangkat" value="<?= date('Y-m-d\TH:i') ?>" max="<?= date('Y-m-d\TH:i', time() + 300) ?>" required>
+                    </div>
+
+                    <h3 class="h6 text-secondary mt-4 mb-2">Petugas pendamping di ambulans</h3>
+                    <div class="row g-3">
+                        <div class="col-md-7">
+                            <label class="form-label" for="pendamping_petugas">Nama &amp; gelar</label>
+                            <input class="form-control" id="pendamping_petugas" name="pendamping_petugas" maxlength="255" placeholder="Contoh: Siti, A.Md.Keb">
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label" for="pendamping_petugas_nip">NIP / No. STR</label>
+                            <input class="form-control" id="pendamping_petugas_nip" name="pendamping_petugas_nip" maxlength="50">
+                        </div>
+                    </div>
+
+                    <h3 class="h6 text-secondary mt-4 mb-2">Keluarga / wali pendamping</h3>
+                    <div class="row g-3">
+                        <div class="col-md-7">
+                            <label class="form-label" for="pendamping_keluarga">Nama</label>
+                            <input class="form-control" id="pendamping_keluarga" name="pendamping_keluarga" maxlength="255">
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label" for="pendamping_keluarga_hubungan">Hubungan</label>
+                            <input class="form-control" id="pendamping_keluarga_hubungan" name="pendamping_keluarga_hubungan" maxlength="50" placeholder="Contoh: suami, ayah, nenek">
+                        </div>
+                    </div>
+                    <p class="form-text mb-0 mt-3">Data pendamping tampil di ringkasan SBAR dan PDF untuk serah terima di RS tujuan.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary">Catat berangkat</button>
+                </div>
+            <?= form_close() ?>
+        </div>
+    </div>
+<?php endif; ?>

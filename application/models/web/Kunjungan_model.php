@@ -6,6 +6,7 @@ class Kunjungan_model extends CI_Model
 {
     private $columns = [
         'k.id_kunjungan',
+        'k.jenis',
         'k.no_rm',
         'k.nama',
         'k.alamat',
@@ -32,6 +33,10 @@ class Kunjungan_model extends CI_Model
         'k.siap_darah',
         'k.siap_spesialis',
         'k.waktu_berangkat',
+        'k.pendamping_petugas',
+        'k.pendamping_petugas_nip',
+        'k.pendamping_keluarga',
+        'k.pendamping_keluarga_hubungan',
         'k.waktu_tiba',
         'k.umpan_balik',
         'k.waktu_umpan_balik'
@@ -56,11 +61,12 @@ class Kunjungan_model extends CI_Model
     /**
      * Daftar pasien milik faskes perujuk; $faskes_id null = semua (administrator).
      */
-    public function listing($search, $limit, $offset, $faskes_id = null, $status = null)
+    public function listing($search, $limit, $offset, $faskes_id = null, $status = null, $jenis = null)
     {
         $this->search($search);
         $this->filter_perujuk($faskes_id);
         $this->filter_status($status);
+        $this->filter_jenis($jenis);
 
         return $this->with_faskes()
             ->order_by('k.id_kunjungan', 'DESC')
@@ -69,11 +75,12 @@ class Kunjungan_model extends CI_Model
             ->result_array();
     }
 
-    public function count_filtered($search, $faskes_id = null, $status = null)
+    public function count_filtered($search, $faskes_id = null, $status = null, $jenis = null)
     {
         $this->search($search);
         $this->filter_perujuk($faskes_id);
         $this->filter_status($status);
+        $this->filter_jenis($jenis);
 
         return $this->db
             ->from('t_kunjungan k')
@@ -81,14 +88,113 @@ class Kunjungan_model extends CI_Model
     }
 
     /**
+     * Jumlah pasien per jenis (ibu / bayi) untuk filter daftar pasien.
+     *
+     * @return array [maternal => jumlah, neonatal => jumlah]
+     */
+    public function count_per_jenis($search, $faskes_id = null)
+    {
+        $this->search($search);
+        $this->filter_perujuk($faskes_id);
+
+        $rows = $this->db
+            ->select('k.jenis, COUNT(*) AS jumlah')
+            ->from('t_kunjungan k')
+            ->group_by('k.jenis')
+            ->get()
+            ->result_array();
+
+        return array_merge(
+            [
+                'maternal' => 0,
+                'neonatal' => 0
+            ],
+            array_map('intval', array_column($rows, 'jumlah', 'jenis'))
+        );
+    }
+
+    /**
+     * Pasien ibu yang dapat ditautkan ke bayi: milik faskes yang sama, terbaru lebih dulu.
+     */
+    public function ibu_options($faskes_id = null, $limit = 300)
+    {
+        $this->filter_perujuk($faskes_id);
+
+        return $this->db
+            ->select('k.id_kunjungan, k.no_rm, k.nama, k.alamat, k.tgl_reg')
+            ->from('t_kunjungan k')
+            ->where('k.jenis', 'maternal')
+            ->order_by('k.id_kunjungan', 'DESC')
+            ->limit($limit)
+            ->get()
+            ->result_array();
+    }
+
+    /**
+     * Simpan identitas bayi: baris t_kunjungan dan t_neonatus dalam satu transaksi.
+     *
+     * @return int|false ID kunjungan bayi
+     */
+    public function save_neonatus($id, array $kunjungan, array $neonatus)
+    {
+        $debug = $this->db->db_debug;
+        $this->db->db_debug = false;
+        $this->db->trans_begin();
+
+        try {
+            if ($id > 0) {
+                $this->db
+                    ->where('id_kunjungan', $id)
+                    ->where('jenis', 'neonatal')
+                    ->update('t_kunjungan', $kunjungan);
+            } else {
+                $this->db->insert('t_kunjungan', $kunjungan + ['jenis' => 'neonatal']);
+                $id = (int) $this->db->insert_id();
+            }
+
+            $ada = $this->db
+                ->where('id_kunjungan', $id)
+                ->count_all_results('t_neonatus') > 0;
+
+            if ($ada) {
+                $this->db
+                    ->where('id_kunjungan', $id)
+                    ->update('t_neonatus', $neonatus);
+            } else {
+                $this->db->insert('t_neonatus', $neonatus + ['id_kunjungan' => $id]);
+            }
+
+            if ($this->db->trans_status() === false) {
+                $error = $this->db->error();
+                $this->db->trans_rollback();
+                log_message('error', 'Simpan bayi gagal: [' . $error['code'] . '] ' . $error['message']);
+
+                return false;
+            }
+
+            $this->db->trans_commit();
+
+            return $id;
+        } catch (Throwable $exception) {
+            $this->db->trans_rollback();
+            log_message('error', 'Simpan bayi gagal: ' . $exception->getMessage());
+
+            return false;
+        } finally {
+            $this->db->db_debug = $debug;
+        }
+    }
+
+    /**
      * Jumlah pasien per status rujukan untuk tab filter daftar pasien.
      *
      * @return array [status_rujukan => jumlah]
      */
-    public function count_per_status($search, $faskes_id = null)
+    public function count_per_status($search, $faskes_id = null, $jenis = null)
     {
         $this->search($search);
         $this->filter_perujuk($faskes_id);
+        $this->filter_jenis($jenis);
 
         $rows = $this->db
             ->select('k.status_rujukan, COUNT(*) AS jumlah')
@@ -165,15 +271,28 @@ class Kunjungan_model extends CI_Model
         }
     }
 
+    private function filter_jenis($jenis)
+    {
+        if ($jenis !== null) {
+            $this->db->where('k.jenis', $jenis);
+        }
+    }
+
     private function with_faskes()
     {
+        // Data bayi ikut dimuat (NULL untuk pasien ibu) agar daftar dan rekam medis cukup satu query.
         return $this->db
             ->select($this->columns)
             ->select('fp.nama_faskes AS nama_faskes_perujuk')
             ->select('ft.nama_faskes AS nama_faskes_tujuan')
+            ->select('n.id_kunjungan_ibu, n.waktu_lahir, n.jenis_kelamin, n.nama_ibu, n.nik_ibu, n.nama_ayah')
+            ->select('n.bayi_ke, n.jumlah_bayi')
+            ->select('ibu.no_rm AS no_rm_ibu, ibu.nama AS nama_ibu_tertaut')
             ->from('t_kunjungan k')
             ->join('m_faskes fp', 'fp.id_faskes = k.id_faskes_perujuk', 'left')
-            ->join('m_faskes ft', 'ft.id_faskes = k.id_faskes_tujuan', 'left');
+            ->join('m_faskes ft', 'ft.id_faskes = k.id_faskes_tujuan', 'left')
+            ->join('t_neonatus n', 'n.id_kunjungan = k.id_kunjungan', 'left')
+            ->join('t_kunjungan ibu', 'ibu.id_kunjungan = n.id_kunjungan_ibu', 'left');
     }
 
     public function find($id)
@@ -323,14 +442,14 @@ class Kunjungan_model extends CI_Model
     /**
      * Waktu berangkat hanya diisi sekali dan hanya selama pasien belum tiba.
      */
-    public function catat_berangkat($id, $waktu, $id_user)
+    public function catat_berangkat($id, $waktu, $id_user, array $pendamping = [])
     {
-        return $this->write(function () use ($id, $waktu, $id_user) {
+        return $this->write(function () use ($id, $waktu, $id_user, $pendamping) {
             $this->db
                 ->where('id_kunjungan', $id)
                 ->where('status_rujukan', 'diterima')
                 ->where('waktu_berangkat IS NULL', null, false)
-                ->update('t_kunjungan', [
+                ->update('t_kunjungan', $pendamping + [
                     'waktu_berangkat' => $waktu,
                     'id_user_berangkat' => $id_user
                 ]);

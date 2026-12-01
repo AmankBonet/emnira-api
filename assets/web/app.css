@@ -822,3 +822,108 @@ a.landing-card:focus-visible { border-color: #c4819f; box-shadow: 0 .75rem 1.75r
     -webkit-mask-image: linear-gradient(165deg, rgba(0, 0, 0, .7) 0%, rgba(0, 0, 0, .3) 40%, rgba(0, 0, 0, .45) 65%, #000 100%);
     mask-image: linear-gradient(165deg, rgba(0, 0, 0, .7) 0%, rgba(0, 0, 0, .3) 40%, rgba(0, 0, 0, .45) 65%, #000 100%);
 }
+
+/* Pasien bayi baru lahir: filter jenis, label, dan avatar dibedakan dari pasien ibu. */
+.data-segment { display: inline-flex; padding: 3px; border-radius: .6rem; background: #f3e9ee; border: 1px solid #ead8e1; }
+.data-segment a { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .75rem; border-radius: .45rem; color: #6b5563; font-size: .82rem; font-weight: 600; text-decoration: none; }
+.data-segment a span { font-size: .72rem; font-weight: 600; opacity: .75; }
+.data-segment a:hover { color: var(--app-ink); }
+.data-segment a.active { background: #fff; color: var(--app-primary); box-shadow: 0 1px 3px rgba(59, 31, 53, .12); }
+.patient-type { display: inline-block; margin-left: .35rem; padding: .05rem .45rem; border-radius: 999px; background: #e8f1fb; color: #1f5a96; font-size: .68rem; font-weight: 700; letter-spacing: .02em; vertical-align: middle; }
+.user-avatar.is-bayi { background: #e8f1fb; color: #1f5a96; }
+
+[data-bs-theme="dark"] .data-segment { background: var(--bs-tertiary-bg); border-color: var(--bs-border-color); }
+[data-bs-theme="dark"] .data-segment a { color: var(--app-dark-muted); }
+[data-bs-theme="dark"] .data-segment a:hover { color: #fff; }
+[data-bs-theme="dark"] .data-segment a.active { background: var(--bs-secondary-bg); color: #f3d3e2; box-shadow: none; }
+[data-bs-theme="dark"] .patient-type,
+[data-bs-theme="dark"] .user-avatar.is-bayi { background: var(--app-tint-info); color: #9cc8ef; }
+
+/* =============================================================================
+   Pemantauan bayi (skor Downes & tanda vital). Zona: hijau / kuning / merah.
+============================================================================= */
+.neo-jadwal { display: grid; grid-template-columns: auto; justify-items: end; padding: .5rem .85rem; border-radius: .75rem; background: #e7f5ee; color: #0f5132; text-align: right; }
+.neo-jadwal span { font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.neo-jadwal strong { font-size: 1.35rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.neo-jadwal small { font-size: .75rem; }
+.neo-jadwal.is-late { background: #fdecee; color: #842029; }
+
+.neo-downes { display: flex; flex-direction: column; justify-content: center; height: 100%; min-height: 150px; padding: 1rem 1.1rem; border-radius: .9rem; border: 1px solid #e4ebef; border-left-width: 5px; background: #faf4f7; }
+.neo-downes span { font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #617382; }
+.neo-downes strong { font-size: 2.4rem; line-height: 1.1; }
+.neo-downes em { font-style: normal; font-weight: 700; }
+.neo-downes small { margin-top: .25rem; color: #4b5f6d; font-size: .8rem; }
+.neo-downes[data-zona="hijau"] { border-left-color: #198754; background: #f1f9f4; }
+.neo-downes[data-zona="hijau"] em { color: #146c43; }
+.neo-downes[data-zona="kuning"] { border-left-color: #e0a800; background: #fffcf2; }
+.neo-downes[data-zona="kuning"] em { color: #8a6100; }
+.neo-downes[data-zona="merah"] { border-left-color: #dc3545; background: #fdf3f4; }
+.neo-downes[data-zona="merah"] em { color: #b42318; }
+
+/* Isian tanda vital diwarnai sesuai zona saat diketik. */
+.neo-vital[data-zona="hijau"] .form-control,
+select.neo-vital[data-zona="hijau"] { border-color: #8fd1ad; background-color: #f1f9f4; }
+.neo-vital[data-zona="kuning"] .form-control,
+select.neo-vital[data-zona="kuning"] { border-color: #f0cf73; background-color: #fffcf2; }
+.neo-vital[data-zona="merah"] .form-control,
+select.neo-vital[data-zona="merah"] { border-color: #f1aeb5; background-color: #fdf3f4; color: #842029; font-weight: 600; }
+
+.neo-zona { padding: .75rem 1rem; border-radius: .75rem; border: 1px solid #e4ebef; border-left-width: 5px; }
+.neo-zona-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem .9rem; }
+.neo-zona-head span { font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #617382; }
+.neo-zona-head strong { font-size: 1.1rem; }
+.neo-zona-head small { color: #617382; }
+.neo-zona-pemicu { padding-left: 1.1rem; margin-top: .35rem; font-size: .82rem; }
+.neo-zona-pemicu:empty { display: none; }
+.neo-zona[data-zona="hijau"] { border-left-color: #198754; background: #f1f9f4; }
+.neo-zona[data-zona="kuning"] { border-left-color: #e0a800; background: #fffcf2; }
+.neo-zona[data-zona="merah"] { border-left-color: #dc3545; background: #fdf3f4; }
+
+.neo-table th { font-size: .68rem; }
+.neo-table th .d-block { font-size: .66rem; color: #8395a3; letter-spacing: 0; }
+.neo-cell { display: inline-block; min-width: 2.6rem; padding: .15rem .4rem; border-radius: .35rem; border: 1px solid; font-variant-numeric: tabular-nums; text-align: center; }
+.neo-hijau { background: #f1f9f4; border-color: #a3cfbb; color: #0f5132; }
+.neo-kuning { background: #fffcf2; border-color: #f0cf73; color: #664d03; }
+.neo-merah { background: #fdf3f4; border-color: #f1aeb5; color: #842029; font-weight: 700; }
+.neo-badge { display: inline-block; padding: .15rem .55rem; border-radius: 999px; font-size: .75rem; font-weight: 700; }
+.neo-badge-hijau { background: #e7f5ee; color: #146c43; }
+.neo-badge-kuning { background: #fff5d6; color: #8a6100; }
+.neo-badge-merah { background: #dc3545; color: #fff; }
+.neo-text-kuning { color: #8a6100; }
+.neo-text-merah { color: #b42318; font-weight: 600; }
+.neo-keterangan { min-width: 14rem; max-width: 22rem; }
+
+[data-bs-theme="dark"] .neo-jadwal,
+[data-bs-theme="dark"] .neo-badge-hijau,
+[data-bs-theme="dark"] .neo-hijau { background: var(--app-tint-success); border-color: #2e7d57; color: #7fd3a5; }
+[data-bs-theme="dark"] .neo-jadwal.is-late,
+[data-bs-theme="dark"] .neo-merah { background: var(--app-tint-danger); border-color: #8c2f39; color: #f1a7af; }
+[data-bs-theme="dark"] .neo-kuning,
+[data-bs-theme="dark"] .neo-badge-kuning { background: var(--app-tint-warning); border-color: #8a6a12; color: #f3d27a; }
+[data-bs-theme="dark"] .neo-downes,
+[data-bs-theme="dark"] .neo-zona { background: var(--bs-tertiary-bg); border-top-color: var(--bs-border-color); border-right-color: var(--bs-border-color); border-bottom-color: var(--bs-border-color); }
+[data-bs-theme="dark"] .neo-downes[data-zona="hijau"],
+[data-bs-theme="dark"] .neo-zona[data-zona="hijau"] { background: var(--app-tint-success); }
+[data-bs-theme="dark"] .neo-downes[data-zona="kuning"],
+[data-bs-theme="dark"] .neo-zona[data-zona="kuning"] { background: var(--app-tint-warning); }
+[data-bs-theme="dark"] .neo-downes[data-zona="merah"],
+[data-bs-theme="dark"] .neo-zona[data-zona="merah"] { background: var(--app-tint-danger); }
+[data-bs-theme="dark"] .neo-downes span,
+[data-bs-theme="dark"] .neo-downes small,
+[data-bs-theme="dark"] .neo-zona-head span,
+[data-bs-theme="dark"] .neo-zona-head small,
+[data-bs-theme="dark"] .neo-table th .d-block { color: var(--app-dark-muted); }
+[data-bs-theme="dark"] .neo-downes[data-zona="hijau"] em { color: #7fd3a5; }
+[data-bs-theme="dark"] .neo-downes[data-zona="kuning"] em,
+[data-bs-theme="dark"] .neo-text-kuning { color: #f3d27a; }
+[data-bs-theme="dark"] .neo-downes[data-zona="merah"] em,
+[data-bs-theme="dark"] .neo-text-merah { color: #f1a7af; }
+[data-bs-theme="dark"] .neo-vital[data-zona="hijau"] .form-control,
+[data-bs-theme="dark"] select.neo-vital[data-zona="hijau"] { background-color: var(--app-tint-success); border-color: #2e7d57; }
+[data-bs-theme="dark"] .neo-vital[data-zona="kuning"] .form-control,
+[data-bs-theme="dark"] select.neo-vital[data-zona="kuning"] { background-color: var(--app-tint-warning); border-color: #8a6a12; }
+[data-bs-theme="dark"] .neo-vital[data-zona="merah"] .form-control,
+[data-bs-theme="dark"] select.neo-vital[data-zona="merah"] { background-color: var(--app-tint-danger); border-color: #8c2f39; color: #f8c4ca; }
+@media (max-width: 575.98px) {
+    .neo-jadwal { justify-items: start; text-align: left; }
+}

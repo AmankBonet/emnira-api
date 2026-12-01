@@ -15,6 +15,36 @@ class Rm extends Web_Controller
     const USG_MINGGU_MIN = 4;
     const USG_MINGGU_MAKS = 42;
 
+    // Kehamilan ganda maksimal yang dapat dicatat (bayi ke-x dari y).
+    const MAKS_BAYI = 5;
+
+    // Toleransi jam perangkat yang sedikit berbeda dengan server.
+    const TOLERANSI_WAKTU_DETIK = 300;
+
+    const JENIS_KELAMIN = [
+        'L' => 'Laki-laki',
+        'P' => 'Perempuan',
+        'ambigu' => 'Belum dapat ditentukan'
+    ];
+
+    private $bayi_fields = [
+        'no_rm',
+        'nama',
+        'jenis_kelamin',
+        'waktu_lahir',
+        'alamat',
+        'tgl_reg',
+        'lokasi',
+        'id_faskes_perujuk',
+        'id_faskes_tujuan',
+        'id_kunjungan_ibu',
+        'nama_ibu',
+        'nik_ibu',
+        'nama_ayah',
+        'bayi_ke',
+        'jumlah_bayi'
+    ];
+
     private $fields = [
         'no_rm',
         'nama',
@@ -45,6 +75,7 @@ class Rm extends Web_Controller
 
         $this->load->model('web/Kunjungan_model', 'kunjungan');
         $this->load->model('web/Observasi_model', 'observasi');
+        $this->load->model('web/Neonatus_monitoring_model', 'monitoring_bayi');
         $this->load->library('form_validation');
         $this->config->load('rujukan_status');
     }
@@ -61,27 +92,46 @@ class Rm extends Web_Controller
         $status = $this->input->get('status');
         $status = is_string($status) && isset($status_rujukan[$status]) ? $status : null;
 
+        // Filter jenis pasien: ibu (maternal) atau bayi baru lahir (neonatal); kosong = semua.
+        $jenis = $this->input->get('jenis');
+        $jenis = in_array($jenis, ['maternal', 'neonatal'], true) ? $jenis : null;
+
         // Daftar ini berisi pasien yang dirujuk OLEH faskes user; rujukan yang diterima ada di menu Rujukan masuk.
         $faskes_id = $this->akses->faskes_id();
-        $jumlah_status = $this->kunjungan->count_per_status($search, $faskes_id);
+        $jumlah_jenis = $this->kunjungan->count_per_jenis($search, $faskes_id);
+        $jumlah_status = $this->kunjungan->count_per_status($search, $faskes_id, $jenis);
         $total = $status === null
             ? array_sum($jumlah_status)
             : (isset($jumlah_status[$status]) ? $jumlah_status[$status] : 0);
         $pages = max(1, (int) ceil($total / self::PER_PAGE));
         $page = min($page, $pages);
 
-        $patients = $this->kunjungan->listing($search, self::PER_PAGE, ($page - 1) * self::PER_PAGE, $faskes_id, $status);
+        $patients = $this->kunjungan->listing(
+            $search,
+            self::PER_PAGE,
+            ($page - 1) * self::PER_PAGE,
+            $faskes_id,
+            $status,
+            $jenis
+        );
         $ids = array_column($patients, 'id_kunjungan');
         $ditolak = $this->kunjungan->ids_ditolak($ids);
 
         // Skor MEOWS terakhir membantu petugas melihat pasien yang memburuk langsung dari daftar.
         $observasi = $this->observasi->terakhir_per_kunjungan($ids, 1);
 
+        // Bayi memakai skor Downes sebagai pengganti MEOWS.
+        $ids_bayi = array_column(array_filter($patients, function ($patient) {
+            return $patient['jenis'] === 'neonatal';
+        }), 'id_kunjungan');
+        $monitoring = $this->monitoring_bayi->terakhir_per_kunjungan($ids_bayi);
+
         foreach ($patients as &$patient) {
             $id = (int) $patient['id_kunjungan'];
             $patient['can_edit'] = $this->akses->can_edit($patient);
             $patient['penolakan'] = isset($ditolak[$id]) ? $ditolak[$id] : null;
             $patient['meows'] = isset($observasi[$id]) ? $observasi[$id][0] : null;
+            $patient['downes'] = isset($monitoring[$id]) ? $monitoring[$id] : null;
         }
         unset($patient);
 
@@ -94,6 +144,11 @@ class Rm extends Web_Controller
             'status_rujukan' => $status_rujukan,
             'status_aktif' => $status,
             'jumlah_status' => $jumlah_status,
+            'jenis_aktif' => $jenis,
+            'jumlah_jenis' => $jumlah_jenis,
+            'ibu_options' => $this->kunjungan->ibu_options($faskes_id),
+            'jenis_kelamin_options' => self::JENIS_KELAMIN,
+            'maks_bayi' => self::MAKS_BAYI,
             'search' => $search,
             'total' => $total,
             'page' => $page,
@@ -101,8 +156,10 @@ class Rm extends Web_Controller
             'per_page' => self::PER_PAGE,
             'durasi_kehamilan' => self::DURASI_KEHAMILAN_HARI,
             'form_state' => $this->session->flashdata('patient_form'),
+            'bayi_state' => $this->session->flashdata('bayi_form'),
             'page_scripts' => [
-                'assets/web/rm.js'
+                'assets/web/rm.js',
+                'assets/web/rm-bayi.js'
             ]
         ]);
     }
@@ -129,6 +186,11 @@ class Rm extends Web_Controller
                 redirect('web/rm');
 
                 return;
+            }
+
+            // Identitas bayi memakai form tersendiri (save_bayi).
+            if ($existing['jenis'] !== 'maternal') {
+                show_error('Gunakan form bayi baru lahir untuk mengubah data ini.', 400);
             }
         }
 
@@ -172,23 +234,8 @@ class Rm extends Web_Controller
         $errors = array_merge($errors, $this->validate_dates($data));
         $errors = array_merge($errors, $this->validate_usg($data));
 
-        // Faskes perujuk tidak memiliki foreign key, jadi keberadaannya dicek di sini.
         if ($valid) {
-            foreach ($this->faskes_fields as $field => $label) {
-                if (
-                    $data[$field] !== ''
-                    && !$this->kunjungan->faskes_exists((int) $data[$field])
-                ) {
-                    $errors[] = $label . ' yang dipilih tidak tersedia. Silakan pilih kembali.';
-                }
-            }
-
-            if (
-                $data['id_faskes_perujuk'] !== ''
-                && $data['id_faskes_perujuk'] === $data['id_faskes_tujuan']
-            ) {
-                $errors[] = 'Faskes tujuan harus berbeda dengan faskes perujuk.';
-            }
+            $errors = array_merge($errors, $this->validate_faskes($data));
         }
 
         if (!$valid || $errors) {
@@ -238,6 +285,192 @@ class Rm extends Web_Controller
         redirect('web/rm');
     }
 
+    /**
+     * Tambah / ubah identitas bayi baru lahir. Tahap 1: identitas dan tautan ke ibu;
+     * data klinis neonatal menyusul di tab rekam medis.
+     */
+    public function save_bayi()
+    {
+        $this->require_post();
+
+        $raw_id = $this->input->post('id_kunjungan');
+        if (!is_string($raw_id) || !$this->is_valid_id($raw_id, true)) {
+            show_error('ID kunjungan tidak valid.', 400);
+        }
+
+        $id = (int) $raw_id;
+        if ($id > 0) {
+            $existing = $this->kunjungan->find($id);
+
+            if (!$existing || !$this->akses->can_view($existing) || $existing['jenis'] !== 'neonatal') {
+                show_404();
+            }
+
+            if (!$this->akses->can_edit($existing)) {
+                $this->session->set_flashdata('error', 'Rujukan sudah dikirim; identitas bayi tidak dapat diubah.');
+                redirect('web/rm?jenis=neonatal');
+
+                return;
+            }
+        }
+
+        $data = [];
+        foreach ($this->bayi_fields as $field) {
+            $value = $this->input->post($field);
+            if ($value !== null && !is_string($value)) {
+                show_error('Format data tidak valid.', 400);
+            }
+
+            $data[$field] = trim((string) $value);
+        }
+
+        if (!$this->akses->is_admin()) {
+            $data['id_faskes_perujuk'] = (string) $this->akses->faskes_id();
+        }
+
+        if ($data['bayi_ke'] === '') {
+            $data['bayi_ke'] = '1';
+        }
+
+        if ($data['jumlah_bayi'] === '') {
+            $data['jumlah_bayi'] = '1';
+        }
+
+        $this->form_validation->set_data($data);
+        $this->form_validation->set_rules('no_rm', 'No. RM bayi', 'required|max_length[255]');
+        $this->form_validation->set_rules('nama', 'Nama bayi', 'required|max_length[255]');
+        $this->form_validation->set_rules('waktu_lahir', 'Tanggal & jam lahir', 'required');
+        $this->form_validation->set_rules('tgl_reg', 'Tanggal registrasi', 'required');
+        $this->form_validation->set_rules('alamat', 'Alamat', 'max_length[65535]');
+        $this->form_validation->set_rules('lokasi', 'Lokasi', 'max_length[255]');
+        $this->form_validation->set_rules('nama_ayah', 'Nama ayah', 'max_length[255]');
+        $this->form_validation->set_rules('nama_ibu', 'Nama ibu', 'max_length[255]');
+
+        foreach ($this->faskes_fields as $field => $label) {
+            $this->form_validation->set_rules(
+                $field,
+                $label,
+                'integer|greater_than[0]|less_than_equal_to[2147483647]'
+            );
+        }
+
+        $valid = $this->form_validation->run();
+        $errors = array_values($this->form_validation->error_array());
+
+        if ($data['jenis_kelamin'] !== '' && !isset(self::JENIS_KELAMIN[$data['jenis_kelamin']])) {
+            $errors[] = 'Jenis kelamin tidak valid.';
+        }
+
+        // Tanggal & jam lahir: tidak boleh di masa depan dan tidak setelah tanggal registrasi.
+        $lahir = false;
+        if ($data['waktu_lahir'] !== '') {
+            $lahir = DateTime::createFromFormat('!Y-m-d\TH:i', $data['waktu_lahir']);
+
+            if (!$lahir || $lahir->format('Y-m-d\TH:i') !== $data['waktu_lahir']) {
+                $errors[] = 'Tanggal & jam lahir tidak valid.';
+                $lahir = false;
+            } elseif ($lahir->getTimestamp() > time() + self::TOLERANSI_WAKTU_DETIK) {
+                $errors[] = 'Tanggal & jam lahir tidak boleh melebihi waktu sekarang.';
+            }
+        }
+
+        if ($data['tgl_reg'] !== '' && !$this->is_valid_date($data['tgl_reg'])) {
+            $errors[] = 'Tanggal registrasi tidak valid.';
+        } elseif ($lahir && $data['tgl_reg'] !== '' && $data['tgl_reg'] < $lahir->format('Y-m-d')) {
+            $errors[] = 'Tanggal registrasi tidak boleh sebelum tanggal lahir bayi.';
+        }
+
+        // Ibu tertaut: harus pasien ibu yang boleh dilihat user; nama ibu diambil dari RM ibu.
+        $ibu = null;
+        if ($data['id_kunjungan_ibu'] !== '') {
+            $ibu = $this->is_valid_id($data['id_kunjungan_ibu'], false)
+                ? $this->kunjungan->find((int) $data['id_kunjungan_ibu'])
+                : null;
+
+            if (!$ibu || $ibu['jenis'] !== 'maternal' || !$this->akses->can_view($ibu)) {
+                $errors[] = 'Pasien ibu yang dipilih tidak tersedia. Silakan pilih kembali.';
+                $ibu = null;
+            } else {
+                $data['nama_ibu'] = $ibu['nama'];
+            }
+        }
+
+        if ($data['nama_ibu'] === '') {
+            $errors[] = 'Nama ibu wajib diisi bila ibu tidak ditautkan ke pasien EMNIRA.';
+        }
+
+        if ($data['nik_ibu'] !== '' && !preg_match('/^[0-9]{16}$/D', $data['nik_ibu'])) {
+            $errors[] = 'NIK ibu harus 16 digit angka.';
+        }
+
+        $angka_bayi = ctype_digit($data['bayi_ke']) && ctype_digit($data['jumlah_bayi']);
+        if (
+            !$angka_bayi
+            || (int) $data['jumlah_bayi'] < 1
+            || (int) $data['jumlah_bayi'] > self::MAKS_BAYI
+            || (int) $data['bayi_ke'] < 1
+            || (int) $data['bayi_ke'] > (int) $data['jumlah_bayi']
+        ) {
+            $errors[] = 'Urutan bayi tidak valid: bayi ke-x harus 1 sampai jumlah bayi (maksimal ' . self::MAKS_BAYI . ').';
+        }
+
+        if ($valid) {
+            $errors = array_merge($errors, $this->validate_faskes($data));
+        }
+
+        if (!$valid || $errors) {
+            $this->bayi_error($id, $data, $errors);
+
+            return;
+        }
+
+        $kosong = function ($value) {
+            return $value === '' ? null : $value;
+        };
+
+        $kunjungan = [
+            'no_rm' => $data['no_rm'],
+            'nama' => $data['nama'],
+            'alamat' => $kosong($data['alamat']),
+            'tgl_lahir' => $lahir->format('Y-m-d'),
+            'tgl_reg' => $data['tgl_reg'],
+            'lokasi' => $kosong($data['lokasi']),
+            'id_faskes_perujuk' => $data['id_faskes_perujuk'] === '' ? null : (int) $data['id_faskes_perujuk'],
+            'id_faskes_tujuan' => $data['id_faskes_tujuan'] === '' ? null : (int) $data['id_faskes_tujuan']
+        ];
+
+        $neonatus = [
+            'id_kunjungan_ibu' => $ibu ? (int) $ibu['id_kunjungan'] : null,
+            'waktu_lahir' => $lahir->format('Y-m-d H:i:00'),
+            'jenis_kelamin' => $kosong($data['jenis_kelamin']),
+            'nama_ibu' => $data['nama_ibu'],
+            'nik_ibu' => $kosong($data['nik_ibu']),
+            'nama_ayah' => $kosong($data['nama_ayah']),
+            'bayi_ke' => (int) $data['bayi_ke'],
+            'jumlah_bayi' => (int) $data['jumlah_bayi']
+        ];
+
+        $id_bayi = $this->kunjungan->save_neonatus($id, $kunjungan, $neonatus);
+
+        if (!$id_bayi) {
+            $this->bayi_error($id, $data, ['Data bayi gagal disimpan. Periksa kembali isian dan coba lagi.']);
+
+            return;
+        }
+
+        if ($id > 0) {
+            $this->audit('ubah_pasien', $id, 'Bayi');
+        } else {
+            $this->audit('tambah_pasien', $id_bayi, 'Bayi · RM ' . $data['no_rm']);
+        }
+
+        $this->session->set_flashdata(
+            'success',
+            $id > 0 ? 'Identitas bayi berhasil diperbarui.' : 'Bayi baru lahir berhasil ditambahkan.'
+        );
+        redirect('web/rm?jenis=neonatal');
+    }
+
     public function delete($id = '')
     {
         $this->require_post();
@@ -277,6 +510,32 @@ class Rm extends Web_Controller
         }
 
         redirect('web/rm');
+    }
+
+    /**
+     * Faskes perujuk/tujuan tidak memiliki foreign key, jadi keberadaannya dicek di sini.
+     */
+    private function validate_faskes(array $data)
+    {
+        $errors = [];
+
+        foreach ($this->faskes_fields as $field => $label) {
+            if (
+                $data[$field] !== ''
+                && !$this->kunjungan->faskes_exists((int) $data[$field])
+            ) {
+                $errors[] = $label . ' yang dipilih tidak tersedia. Silakan pilih kembali.';
+            }
+        }
+
+        if (
+            $data['id_faskes_perujuk'] !== ''
+            && $data['id_faskes_perujuk'] === $data['id_faskes_tujuan']
+        ) {
+            $errors[] = 'Faskes tujuan harus berbeda dengan faskes perujuk.';
+        }
+
+        return $errors;
     }
 
     private function validate_dates(array $data)
@@ -417,6 +676,16 @@ class Rm extends Web_Controller
             'errors' => $errors
         ]);
         redirect('web/rm');
+    }
+
+    private function bayi_error($id, array $data, array $errors)
+    {
+        $data['id_kunjungan'] = $id;
+        $this->session->set_flashdata('bayi_form', [
+            'data' => $data,
+            'errors' => $errors
+        ]);
+        redirect('web/rm?jenis=neonatal');
     }
 
     private function require_post()

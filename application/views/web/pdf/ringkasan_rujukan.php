@@ -148,6 +148,24 @@ $flag_warna = [
             <td class="label">Berangkat</td>
             <td><?= $e($waktu($patient['waktu_berangkat'])) ?></td>
         </tr>
+        <?php if ($patient['pendamping_petugas'] || $patient['pendamping_keluarga']): ?>
+            <tr>
+                <td class="label">Petugas pendamping</td>
+                <td>
+                    <?= $e($patient['pendamping_petugas']) ?>
+                    <?php if ($patient['pendamping_petugas_nip']): ?>
+                        <div class="kecil muted">NIP/STR <?= $e($patient['pendamping_petugas_nip']) ?></div>
+                    <?php endif; ?>
+                </td>
+                <td class="label">Keluarga pendamping</td>
+                <td>
+                    <?= $e($patient['pendamping_keluarga']) ?>
+                    <?php if ($patient['pendamping_keluarga_hubungan']): ?>
+                        <span class="muted">(<?= $e($patient['pendamping_keluarga_hubungan']) ?>)</span>
+                    <?php endif; ?>
+                </td>
+            </tr>
+        <?php endif; ?>
         <tr>
             <td class="label">Tiba</td>
             <td><?= $e($waktu($patient['waktu_tiba'])) ?></td>
@@ -412,6 +430,48 @@ $flag_warna = [
                             · <?= $e($pemeriksaan_field['vt_ketuban_warna']['pilihan'][$row['vt_ketuban_warna']]) ?>
                         <?php endif; ?>
                     </td>
+                </tr>
+            <?php endforeach; ?>
+        </table>
+    <?php endif; ?>
+
+    <h3>Hasil laboratorium</h3>
+    <?php if (!$lab): ?>
+        <p class="muted">Tidak ada hasil laboratorium dari faskes perujuk.</p>
+    <?php else: ?>
+        <?php
+        $angka_lab = function ($nilai) {
+            $angka = (float) $nilai;
+
+            return $angka == floor($angka) ? (string) (int) $angka : str_replace('.', ',', (string) round($angka, 1));
+        };
+        ?>
+        <table class="data tidak-pecah">
+            <tr>
+                <th>Waktu</th>
+                <?php foreach ($lab_rules as $parameter): ?>
+                    <th class="tengah">
+                        <?= $e($parameter['label']) ?>
+                        <?php if ($parameter['tipe'] === 'angka'): ?>
+                            <div class="kecil">(<?= $e($parameter['satuan']) ?>)</div>
+                        <?php endif; ?>
+                    </th>
+                <?php endforeach; ?>
+            </tr>
+            <?php foreach (array_slice($lab, 0, 8) as $row): ?>
+                <tr>
+                    <td><?= $e($waktu($row['waktu_pemeriksaan'])) ?></td>
+                    <?php foreach ($lab_rules as $field => $parameter): ?>
+                        <td class="tengah">
+                            <?php if ($row[$field] === null): ?>
+                                —
+                            <?php elseif ($parameter['tipe'] === 'pilihan'): ?>
+                                <?= $e(isset($parameter['pilihan'][$row[$field]]) ? $parameter['pilihan'][$row[$field]] : $row[$field]) ?>
+                            <?php else: ?>
+                                <?= $e($angka_lab($row[$field])) ?>
+                            <?php endif; ?>
+                        </td>
+                    <?php endforeach; ?>
                 </tr>
             <?php endforeach; ?>
         </table>

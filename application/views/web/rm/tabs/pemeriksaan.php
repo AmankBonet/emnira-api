@@ -1,9 +1,21 @@
 <?php defined('BASEPATH') or exit('No direct script access allowed'); ?>
 <?php
+// Tab ini memiliki dua form; isian gagal simpan dikembalikan ke form asalnya (penanda _form).
+$state_lab = $state_data && isset($state_data['_form']) && $state_data['_form'] === 'lab' ? $state_data : null;
+$state_pemeriksaan = $state_lab ? null : $state_data;
+
 // Leopold dan VT tidak diisi ulang dari pemeriksaan sebelumnya: setiap catatan harus hasil periksa saat itu.
-$values = $state_data ?: [
+$values = $state_pemeriksaan ?: [
     'waktu_pemeriksaan' => date('Y-m-d\TH:i')
 ];
+
+$lab_values = $state_lab ?: [
+    'waktu_lab' => date('Y-m-d\TH:i')
+];
+
+$lab_value = function ($field) use ($lab_values) {
+    return isset($lab_values[$field]) && $lab_values[$field] !== null ? (string) $lab_values[$field] : '';
+};
 
 $value = function ($field) use ($values) {
     return isset($values[$field]) && $values[$field] !== null ? (string) $values[$field] : '';
@@ -22,8 +34,10 @@ $format_angka = function ($value) {
 };
 
 // TFU dan DJJ dicatat di tab Tanda vital; di sini diambil dari observasi terbaru yang mengisinya.
+// Dipstick observasi terakhir ditampilkan di form lab agar hasil protein urin tidak saling bertentangan.
 $observasi_tfu = null;
 $observasi_djj = null;
+$observasi_protein = null;
 
 foreach ($observasi as $row) {
     if ($observasi_tfu === null && $row['tfu_cm'] !== null) {
@@ -32,6 +46,10 @@ foreach ($observasi as $row) {
 
     if ($observasi_djj === null && $row['djj_per_menit'] !== null) {
         $observasi_djj = $row;
+    }
+
+    if ($observasi_protein === null && $row['proteinuria'] !== null) {
+        $observasi_protein = $row;
     }
 }
 
@@ -198,6 +216,122 @@ $tampil = function ($parameter, $nilai) use ($format_angka) {
         <button type="submit" class="btn btn-primary px-4">Simpan pemeriksaan</button>
     </div>
 <?= form_close() ?>
+
+<div class="card-body border-top p-4" id="lab">
+    <?= form_open('web/rm/' . $id . '/save_lab', [
+        'id' => 'labForm',
+        'data-dirty-guard' => '1'
+    ]) ?>
+        <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-3">
+            <div>
+                <h2 class="h5 mb-1">Hasil pemeriksaan laboratorium <span class="badge text-bg-light border align-middle ms-1">Opsional</span></h2>
+                <p class="text-secondary small mb-0">
+                    Isi hanya hasil lab yang sudah diperiksa; boleh dikosongkan bila tidak dilakukan.
+                    Pemeriksaan ulang (contoh Hb setelah perdarahan) dicatat sebagai hasil baru.
+                </p>
+            </div>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-sm-6 col-lg-4">
+                <label class="form-label" for="waktu_lab">Tanggal / jam pemeriksaan lab</label>
+                <input class="form-control" type="datetime-local" id="waktu_lab" name="waktu_lab" value="<?= html_escape($lab_value('waktu_lab')) ?>" max="<?= date('Y-m-d\TH:i', time() + 300) ?>">
+            </div>
+            <div class="w-100 m-0"></div>
+
+            <?php foreach ($lab_rules as $field => $parameter): ?>
+                <div class="col-sm-6 col-lg-3">
+                    <label class="form-label" for="<?= $field ?>"><?= html_escape($parameter['label']) ?></label>
+                    <?php if ($parameter['tipe'] === 'pilihan'): ?>
+                        <select class="form-select" id="<?= $field ?>" name="<?= $field ?>">
+                            <option value="">— Tidak diperiksa —</option>
+                            <?php foreach ($parameter['pilihan'] as $key => $label_pilihan): ?>
+                                <option value="<?= html_escape($key) ?>" <?= $lab_value($field) === (string) $key ? 'selected' : '' ?>><?= html_escape($label_pilihan) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <?php if ($field === 'protein_urin'): ?>
+                            <div class="form-text">
+                                <?php if ($observasi_protein && isset($parameter['pilihan'][$observasi_protein['proteinuria']])): ?>
+                                    Dipstick di observasi <?= html_escape($format_waktu($observasi_protein['waktu_observasi'])) ?>:
+                                    <strong><?= html_escape($parameter['pilihan'][$observasi_protein['proteinuria']]) ?></strong>.
+                                    Pastikan tidak bertentangan.
+                                <?php else: ?>
+                                    Belum ada dipstick di observasi tanda vital.
+                                <?php endif; ?>
+                            </div>
+                        <?php endif; ?>
+                    <?php else: ?>
+                        <div class="input-group">
+                            <input class="form-control" type="number" id="<?= $field ?>" name="<?= $field ?>" value="<?= html_escape($lab_value($field)) ?>" min="<?= $parameter['min'] ?>" max="<?= $parameter['max'] ?>" step="<?= $parameter['step'] ?>" inputmode="decimal" placeholder="<?= html_escape($parameter['contoh']) ?>">
+                            <span class="input-group-text"><?= html_escape($parameter['satuan']) ?></span>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            <?php endforeach; ?>
+        </div>
+
+        <div class="d-flex justify-content-end mt-3">
+            <button type="submit" class="btn btn-outline-primary px-4">Simpan hasil lab</button>
+        </div>
+    <?= form_close() ?>
+
+    <h3 class="h6 mt-4 mb-2">Riwayat hasil lab <span class="badge text-bg-light border ms-1"><?= count($lab) ?></span></h3>
+    <?php if (!$lab): ?>
+        <p class="text-secondary small mb-0">Belum ada hasil laboratorium untuk kunjungan ini.</p>
+    <?php else: ?>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col">Waktu</th>
+                        <?php foreach ($lab_rules as $parameter): ?>
+                            <th scope="col">
+                                <?= html_escape($parameter['label']) ?>
+                                <?php if ($parameter['tipe'] === 'angka'): ?>
+                                    <span class="fw-normal text-lowercase">(<?= html_escape($parameter['satuan']) ?>)</span>
+                                <?php endif; ?>
+                            </th>
+                        <?php endforeach; ?>
+                        <th scope="col">Pemeriksa</th>
+                        <?php if ($boleh_edit): ?>
+                            <th scope="col"><span class="visually-hidden">Tindakan</span></th>
+                        <?php endif; ?>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($lab as $row): ?>
+                        <tr>
+                            <td class="text-nowrap"><?= html_escape($format_waktu($row['waktu_pemeriksaan'])) ?></td>
+                            <?php foreach ($lab_rules as $field => $parameter): ?>
+                                <td>
+                                    <?php if ($row[$field] === null): ?>
+                                        <span class="text-secondary">—</span>
+                                    <?php elseif ($parameter['tipe'] === 'pilihan'): ?>
+                                        <?= html_escape(isset($parameter['pilihan'][$row[$field]]) ? $parameter['pilihan'][$row[$field]] : $row[$field]) ?>
+                                    <?php else: ?>
+                                        <?= html_escape($format_angka($row[$field])) ?>
+                                    <?php endif; ?>
+                                </td>
+                            <?php endforeach; ?>
+                            <td class="text-secondary"><?= html_escape($row['nama_pemeriksa'] ?: '—') ?></td>
+                            <?php if ($boleh_edit): ?>
+                                <td class="text-end">
+                                    <?= form_open('web/rm/' . $id . '/delete_lab/' . (int) $row['id_lab'], [
+                                        'class' => 'd-inline',
+                                        'data-confirm-title' => 'Hapus hasil lab?',
+                                        'data-confirm' => html_escape('Hasil lab ' . $format_waktu($row['waktu_pemeriksaan']) . ' akan dihapus permanen.')
+                                    ]) ?>
+                                        <button class="btn btn-sm btn-outline-danger" type="submit">Hapus</button>
+                                    <?= form_close() ?>
+                                </td>
+                            <?php endif; ?>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
+</div>
 
 <div class="card-body border-top p-4">
     <h2 class="h5 mb-3">Riwayat pemeriksaan <span class="badge text-bg-light border ms-1"><?= count($pemeriksaan) ?></span></h2>

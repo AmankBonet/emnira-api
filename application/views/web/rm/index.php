@@ -22,6 +22,23 @@ $umur = function ($tgl_lahir) {
     return $lahir ? $lahir->diff(new DateTime('today'))->y . ' th' : null;
 };
 
+// Usia bayi dihitung dari jam lahir: jam untuk 2 hari pertama, selebihnya hari.
+$usia_bayi = function ($waktu_lahir) {
+    $lahir = $waktu_lahir ? DateTime::createFromFormat('Y-m-d H:i:s', $waktu_lahir) : false;
+
+    if (!$lahir) {
+        return null;
+    }
+
+    $jam = (int) floor((time() - $lahir->getTimestamp()) / 3600);
+
+    if ($jam < 0) {
+        return null;
+    }
+
+    return $jam < 48 ? $jam . ' jam' : intdiv($jam, 24) . ' hari';
+};
+
 $faskes_label = function (array $faskes) {
     $label = $faskes['nama_faskes'] ?: 'Faskes #' . $faskes['id_faskes'];
 
@@ -29,9 +46,10 @@ $faskes_label = function (array $faskes) {
 };
 
 // URL daftar dengan filter yang sedang aktif; parameter kosong tidak ditulis.
-$list_url = function (array $ubah = []) use ($search, $status_aktif) {
+$list_url = function (array $ubah = []) use ($search, $status_aktif, $jenis_aktif) {
     $query = array_filter(array_merge([
         'q' => $search,
+        'jenis' => $jenis_aktif,
         'status' => $status_aktif
     ], $ubah), function ($value) {
         return $value !== null && $value !== '' && $value !== 1;
@@ -40,10 +58,23 @@ $list_url = function (array $ubah = []) use ($search, $status_aktif) {
     return site_url('web/rm') . ($query ? '?' . http_build_query($query) : '');
 };
 
+// Zona akhir pemantauan bayi memakai warna yang sama dengan MEOWS.
+$zona_downes = [
+    'merah' => ['label' => 'Merah', 'class' => 'meows-merah'],
+    'kuning' => ['label' => 'Kuning', 'class' => 'meows-kuning'],
+    'hijau' => ['label' => 'Hijau', 'class' => 'meows-normal']
+];
+
 $zona_meows = [
     'merah' => ['label' => 'Merah', 'class' => 'meows-merah'],
     'kuning' => ['label' => 'Kuning', 'class' => 'meows-kuning'],
     'normal' => ['label' => 'Normal', 'class' => 'meows-normal']
+];
+
+$jenis_tabs = [
+    '' => ['Semua', array_sum($jumlah_jenis)],
+    'maternal' => ['Ibu', $jumlah_jenis['maternal']],
+    'neonatal' => ['Bayi', $jumlah_jenis['neonatal']]
 ];
 
 $tabs = ['' => 'Semua'];
@@ -55,13 +86,35 @@ foreach ($status_rujukan as $key => $definisi) {
     <div>
         <nav class="small text-secondary mb-1" aria-label="breadcrumb">Rekam medis / Identitas pasien</nav>
         <h1 class="h3 fw-bold mb-1">Identitas pasien</h1>
-        <p class="text-secondary mb-0">Kelola data identitas, kehamilan, dan status rujukan pasien.</p>
+        <p class="text-secondary mb-0">Kelola identitas ibu dan bayi baru lahir beserta status rujukannya.</p>
     </div>
-    <button type="button" class="btn btn-primary px-4" data-bs-toggle="modal" data-bs-target="#patientModal">+ Tambah pasien</button>
+    <div class="dropdown">
+        <button type="button" class="btn btn-primary px-4 dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">+ Tambah pasien</button>
+        <div class="dropdown-menu dropdown-menu-end data-menu">
+            <button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#patientModal">
+                <strong class="d-block">Ibu</strong>
+                <small class="text-secondary">Hamil, bersalin, atau nifas</small>
+            </button>
+            <button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#bayiModal">
+                <strong class="d-block">Bayi baru lahir</strong>
+                <small class="text-secondary">Neonatus, dapat ditautkan ke ibu</small>
+            </button>
+        </div>
+    </div>
 </div>
 
 <section class="card shadow-sm patient-list" aria-label="Daftar identitas pasien">
     <div class="data-toolbar">
+        <div class="d-flex flex-wrap align-items-center gap-3">
+        <nav class="data-segment" aria-label="Filter jenis pasien">
+            <?php foreach ($jenis_tabs as $key => list($label, $jumlah)): ?>
+                <?php $aktif = (string) $jenis_aktif === (string) $key; ?>
+                <a class="<?= $aktif ? 'active' : '' ?>" href="<?= html_escape($list_url(['jenis' => $key, 'status' => null, 'page' => null])) ?>" <?= $aktif ? 'aria-current="page"' : '' ?>>
+                    <?= html_escape($label) ?> <span><?= (int) $jumlah ?></span>
+                </a>
+            <?php endforeach; ?>
+        </nav>
+
         <nav class="data-tabs" aria-label="Filter status rujukan">
             <?php foreach ($tabs as $key => $label): ?>
                 <?php
@@ -76,8 +129,12 @@ foreach ($status_rujukan as $key => $definisi) {
                 </a>
             <?php endforeach; ?>
         </nav>
+        </div>
 
         <form method="get" action="<?= html_escape(site_url('web/rm')) ?>" class="data-search" role="search">
+            <?php if ($jenis_aktif !== null): ?>
+                <input type="hidden" name="jenis" value="<?= html_escape($jenis_aktif) ?>">
+            <?php endif; ?>
             <?php if ($status_aktif !== null): ?>
                 <input type="hidden" name="status" value="<?= html_escape($status_aktif) ?>">
             <?php endif; ?>
@@ -94,8 +151,8 @@ foreach ($status_rujukan as $key => $definisi) {
             <thead>
                 <tr>
                     <th scope="col">Pasien</th>
-                    <th scope="col">Kehamilan</th>
-                    <th scope="col">MEOWS terakhir</th>
+                    <th scope="col">Kehamilan / kelahiran</th>
+                    <th scope="col">MEOWS / Downes</th>
                     <th scope="col">Rujukan</th>
                     <th scope="col">Registrasi</th>
                     <th scope="col" class="text-end"><span class="visually-hidden">Tindakan</span></th>
@@ -105,22 +162,52 @@ foreach ($status_rujukan as $key => $definisi) {
             <?php foreach ($patients as $patient): ?>
                 <?php
                 $json = $patient;
-                unset($json['nama_faskes_perujuk'], $json['nama_faskes_tujuan'], $json['meows'], $json['can_edit'], $json['penolakan']);
+                unset($json['nama_faskes_perujuk'], $json['nama_faskes_tujuan'], $json['meows'], $json['downes'], $json['can_edit'], $json['penolakan']);
 
                 $url_rm = site_url('web/rm/' . (int) $patient['id_kunjungan']);
+                $is_bayi = $patient['jenis'] === 'neonatal';
+
+                // Data untuk modal edit bayi: jam lahir dalam format input datetime-local.
+                $json_bayi = null;
+                if ($is_bayi) {
+                    $json_bayi = [
+                        'id_kunjungan' => $patient['id_kunjungan'],
+                        'no_rm' => $patient['no_rm'],
+                        'nama' => $patient['nama'],
+                        'jenis_kelamin' => $patient['jenis_kelamin'],
+                        'waktu_lahir' => $patient['waktu_lahir'] ? str_replace(' ', 'T', substr($patient['waktu_lahir'], 0, 16)) : '',
+                        'alamat' => $patient['alamat'],
+                        'tgl_reg' => $patient['tgl_reg'],
+                        'lokasi' => $patient['lokasi'],
+                        'id_faskes_perujuk' => $patient['id_faskes_perujuk'],
+                        'id_faskes_tujuan' => $patient['id_faskes_tujuan'],
+                        'id_kunjungan_ibu' => $patient['id_kunjungan_ibu'],
+                        'nama_ibu' => $patient['nama_ibu'],
+                        'nik_ibu' => $patient['nik_ibu'],
+                        'nama_ayah' => $patient['nama_ayah'],
+                        'bayi_ke' => $patient['bayi_ke'],
+                        'jumlah_bayi' => $patient['jumlah_bayi']
+                    ];
+                }
                 $status = $status_rujukan[$patient['status_rujukan']];
                 $meows = $patient['meows'];
                 $zona = $meows && isset($zona_meows[$meows['meows_zona']]) ? $zona_meows[$meows['meows_zona']] : null;
-                $umur_pasien = $umur($patient['tgl_lahir']);
+                $umur_pasien = $is_bayi ? $usia_bayi($patient['waktu_lahir']) : $umur($patient['tgl_lahir']);
                 ?>
                 <tr>
                     <td>
                         <div class="d-flex gap-3 align-items-center">
-                            <span class="user-avatar" aria-hidden="true"><?= html_escape(mb_strtoupper(mb_substr((string) $patient['nama'], 0, 1))) ?></span>
+                            <span class="user-avatar <?= $is_bayi ? 'is-bayi' : '' ?>" aria-hidden="true"><?= html_escape(mb_strtoupper(mb_substr((string) $patient['nama'], 0, 1))) ?></span>
                             <div class="patient-identity">
                                 <a class="patient-name" href="<?= html_escape($url_rm) ?>"><?= html_escape($patient['nama'] ?: '—') ?></a>
+                                <?php if ($is_bayi): ?>
+                                    <span class="patient-type">Bayi</span>
+                                <?php endif; ?>
                                 <div class="patient-meta">
                                     <span>RM <?= html_escape($patient['no_rm'] ?: '—') ?></span>
+                                    <?php if ($is_bayi && $patient['jenis_kelamin']): ?>
+                                        <span><?= html_escape($patient['jenis_kelamin'] === 'ambigu' ? 'JK belum pasti' : $patient['jenis_kelamin']) ?></span>
+                                    <?php endif; ?>
                                     <?php if ($umur_pasien): ?>
                                         <span title="Lahir <?= html_escape($format_date($patient['tgl_lahir'])) ?>"><?= html_escape($umur_pasien) ?></span>
                                     <?php endif; ?>
@@ -131,6 +218,22 @@ foreach ($status_rujukan as $key => $definisi) {
                             </div>
                         </div>
                     </td>
+                    <?php if ($is_bayi): ?>
+                    <td>
+                        <div class="fw-semibold text-nowrap">Lahir <?= html_escape($format_waktu($patient['waktu_lahir'])) ?></div>
+                        <div class="data-sub">
+                            Ibu:
+                            <?php if ($patient['id_kunjungan_ibu']): ?>
+                                <a href="<?= html_escape(site_url('web/rm/' . (int) $patient['id_kunjungan_ibu'])) ?>"><?= html_escape($patient['nama_ibu_tertaut'] ?: $patient['nama_ibu']) ?></a>
+                            <?php else: ?>
+                                <?= html_escape($patient['nama_ibu'] ?: '—') ?>
+                            <?php endif; ?>
+                            <?php if ((int) $patient['jumlah_bayi'] > 1): ?>
+                                · bayi ke-<?= (int) $patient['bayi_ke'] ?> dari <?= (int) $patient['jumlah_bayi'] ?>
+                            <?php endif; ?>
+                        </div>
+                    </td>
+                    <?php else: ?>
                     <td>
                         <div class="d-flex align-items-center gap-2">
                             <?php if ($patient['status_obstetri']): ?>
@@ -149,8 +252,18 @@ foreach ($status_rujukan as $key => $definisi) {
                             <div class="data-sub">HPL <?= html_escape($format_date($patient['hpl'])) ?></div>
                         <?php endif; ?>
                     </td>
+                    <?php endif; ?>
                     <td>
-                        <?php if ($zona): ?>
+                        <?php if ($is_bayi && $patient['downes']): ?>
+                            <?php $zona_bayi = $zona_downes[$patient['downes']['zona']]; ?>
+                            <span class="meows-badge <?= $zona_bayi['class'] ?>">
+                                <strong><?= $patient['downes']['downes_skor'] !== null ? (int) $patient['downes']['downes_skor'] : '–' ?></strong>
+                                Downes · <?= html_escape($zona_bayi['label']) ?>
+                            </span>
+                            <div class="data-sub"><?= html_escape($format_waktu($patient['downes']['waktu_monitoring'])) ?></div>
+                        <?php elseif ($is_bayi): ?>
+                            <span class="data-sub">Belum ada pemantauan</span>
+                        <?php elseif ($zona): ?>
                             <span class="meows-badge <?= $zona['class'] ?>">
                                 <strong><?= (int) $meows['meows_skor'] ?></strong>
                                 <?= html_escape($zona['label']) ?>
@@ -186,7 +299,11 @@ foreach ($status_rujukan as $key => $definisi) {
                                     <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
                                 </button>
                                 <div class="dropdown-menu dropdown-menu-end data-menu">
-                                    <button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#patientModal" data-patient="<?= html_escape(json_encode($json, JSON_INVALID_UTF8_SUBSTITUTE)) ?>">Edit identitas</button>
+                                    <?php if ($is_bayi): ?>
+                                        <button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#bayiModal" data-bayi="<?= html_escape(json_encode($json_bayi, JSON_INVALID_UTF8_SUBSTITUTE)) ?>">Edit identitas bayi</button>
+                                    <?php else: ?>
+                                        <button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#patientModal" data-patient="<?= html_escape(json_encode($json, JSON_INVALID_UTF8_SUBSTITUTE)) ?>">Edit identitas</button>
+                                    <?php endif; ?>
                                     <?= form_open('web/rm/delete/' . $patient['id_kunjungan'], [
                                         'data-confirm-title' => 'Hapus identitas pasien?',
                                         'data-confirm' => html_escape('Data pasien ' . ($patient['nama'] ?? '') . ' akan dihapus secara permanen. Tindakan ini tidak dapat dibatalkan.')
@@ -204,9 +321,10 @@ foreach ($status_rujukan as $key => $definisi) {
             <?php if (!$patients): ?>
                 <tr>
                     <td colspan="6" class="text-center py-5">
-                        <h2 class="h5">Belum ada pasien<?= $search !== '' || $status_aktif !== null ? ' yang sesuai' : '' ?></h2>
+                        <?php $difilter = $search !== '' || $status_aktif !== null || $jenis_aktif !== null; ?>
+                        <h2 class="h5">Belum ada pasien<?= $difilter ? ' yang sesuai' : '' ?></h2>
                         <p class="text-secondary mb-0">
-                            <?= $search !== '' || $status_aktif !== null ? 'Coba kata pencarian atau filter status lain.' : 'Klik Tambah pasien untuk menambahkan data pertama.' ?>
+                            <?= $difilter ? 'Coba kata pencarian atau filter lain.' : 'Klik Tambah pasien untuk menambahkan data pertama.' ?>
                         </p>
                     </td>
                 </tr>
@@ -364,4 +482,148 @@ foreach ($status_rujukan as $key => $definisi) {
 
 <?php if ($form_state): ?>
     <script type="application/json" id="patientFormState"><?= json_encode($form_state, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
+<?php endif; ?>
+
+<div class="modal fade" id="bayiModal" tabindex="-1" aria-labelledby="bayiModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <?= form_open('web/rm/save_bayi', [
+            'class' => 'modal-content',
+            'id' => 'bayiForm'
+        ]) ?>
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="bayiModalTitle">Tambah bayi baru lahir</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="alert alert-danger d-none" id="bayiErrors" role="alert"></div>
+                <input type="hidden" name="id_kunjungan" value="0">
+
+                <h3 class="h6 text-secondary mb-3">Ibu</h3>
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label for="bayi_id_kunjungan_ibu" class="form-label">Tautkan ke pasien ibu di EMNIRA</label>
+                        <select class="form-select" id="bayi_id_kunjungan_ibu" name="id_kunjungan_ibu" aria-describedby="bayiIbuHelp">
+                            <option value="">— Ibu tidak tercatat di EMNIRA (isi manual) —</option>
+                            <?php foreach ($ibu_options as $ibu): ?>
+                                <option value="<?= (int) $ibu['id_kunjungan'] ?>" data-nama="<?= html_escape($ibu['nama']) ?>" data-alamat="<?= html_escape((string) $ibu['alamat']) ?>">
+                                    <?= html_escape($ibu['nama'] . ' · RM ' . $ibu['no_rm'] . ' · reg ' . $format_date($ibu['tgl_reg'])) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <div class="form-text" id="bayiIbuHelp">Bila ditautkan, nama ibu diambil dari rekam medis ibu dan data ibu dapat dipakai ulang di rekam medis bayi.</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="bayi_nama_ibu" class="form-label">Nama ibu <span class="text-danger" data-wajib-manual>*</span></label>
+                        <input class="form-control" id="bayi_nama_ibu" name="nama_ibu" maxlength="255" autocomplete="off" placeholder="Contoh: Ny. Sari">
+                    </div>
+                    <div class="col-md-6">
+                        <label for="bayi_nik_ibu" class="form-label">NIK ibu</label>
+                        <input class="form-control" id="bayi_nik_ibu" name="nik_ibu" maxlength="16" inputmode="numeric" pattern="[0-9]{16}" autocomplete="off" placeholder="16 digit">
+                    </div>
+                    <div class="col-md-6">
+                        <label for="bayi_nama_ayah" class="form-label">Nama ayah</label>
+                        <input class="form-control" id="bayi_nama_ayah" name="nama_ayah" maxlength="255" autocomplete="off" placeholder="Contoh: Tn. Budi">
+                    </div>
+                </div>
+
+                <h3 class="h6 text-secondary mt-4 mb-3">Identitas bayi</h3>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label for="bayi_no_rm" class="form-label">No. RM bayi <span class="text-danger">*</span></label>
+                        <input class="form-control" id="bayi_no_rm" name="no_rm" maxlength="255" required autocomplete="off">
+                    </div>
+                    <div class="col-md-8">
+                        <label for="bayi_nama" class="form-label">Nama bayi <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <input class="form-control" id="bayi_nama" name="nama" maxlength="255" required autocomplete="off" placeholder="By. Ny. … atau nama bayi" aria-describedby="bayiNamaHelp">
+                            <button class="btn btn-outline-secondary" type="button" id="bayiNamaIbu" title="Isi nama bayi dari nama ibu">By. Ny. …</button>
+                        </div>
+                        <div class="form-text" id="bayiNamaHelp">Gunakan nama bayi bila sudah ada; bila belum, tekan <strong>By. Ny. …</strong> untuk memakai nama ibu.</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="bayi_waktu_lahir" class="form-label">Tanggal &amp; jam lahir <span class="text-danger">*</span></label>
+                        <input type="datetime-local" class="form-control" id="bayi_waktu_lahir" name="waktu_lahir" required max="<?= date('Y-m-d\TH:i', time() + 300) ?>">
+                    </div>
+                    <div class="col-md-4">
+                        <label for="bayi_jenis_kelamin" class="form-label">Jenis kelamin</label>
+                        <select class="form-select" id="bayi_jenis_kelamin" name="jenis_kelamin">
+                            <option value="">— Pilih —</option>
+                            <?php foreach ($jenis_kelamin_options as $key => $label): ?>
+                                <option value="<?= html_escape($key) ?>"><?= html_escape($label) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <span class="form-label d-block">Kelahiran ganda</span>
+                        <div class="input-group">
+                            <span class="input-group-text">Bayi ke</span>
+                            <input type="number" class="form-control" id="bayi_bayi_ke" name="bayi_ke" min="1" max="<?= (int) $maks_bayi ?>" step="1" inputmode="numeric" aria-label="Bayi ke">
+                            <span class="input-group-text">dari</span>
+                            <input type="number" class="form-control" id="bayi_jumlah_bayi" name="jumlah_bayi" min="1" max="<?= (int) $maks_bayi ?>" step="1" inputmode="numeric" aria-label="Jumlah bayi">
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <label for="bayi_alamat" class="form-label">Alamat</label>
+                        <textarea class="form-control" id="bayi_alamat" name="alamat" rows="2"></textarea>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="bayi_tgl_reg" class="form-label">Tanggal registrasi <span class="text-danger">*</span></label>
+                        <input type="date" class="form-control" id="bayi_tgl_reg" name="tgl_reg" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="bayi_lokasi" class="form-label">Lokasi</label>
+                        <input class="form-control" id="bayi_lokasi" name="lokasi" maxlength="255" placeholder="Contoh: Ruang bersalin">
+                    </div>
+                </div>
+
+                <h3 class="h6 text-secondary mt-4 mb-3">Faskes</h3>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="<?= $faskes_user === null ? 'bayi_id_faskes_perujuk' : 'bayi_faskes_perujuk_tampil' ?>" class="form-label">Faskes perujuk</label>
+                        <?php if ($faskes_user === null): ?>
+                            <select class="form-select" id="bayi_id_faskes_perujuk" name="id_faskes_perujuk">
+                                <option value="">Tanpa faskes</option>
+                                <?php foreach ($faskes_options as $faskes): ?>
+                                    <option value="<?= (int) $faskes['id_faskes'] ?>"><?= html_escape($faskes_label($faskes)) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        <?php else: ?>
+                            <?php
+                            // Perujuk selalu faskes user; server juga memaksa nilai ini.
+                            $faskes_sendiri_bayi = array_values(array_filter($faskes_options, function ($faskes) use ($faskes_user) {
+                                return (int) $faskes['id_faskes'] === $faskes_user;
+                            }));
+                            ?>
+                            <input type="hidden" name="id_faskes_perujuk" value="<?= (int) $faskes_user ?>" data-locked="1">
+                            <input class="form-control" id="bayi_faskes_perujuk_tampil" value="<?= html_escape($faskes_sendiri_bayi ? $faskes_label($faskes_sendiri_bayi[0]) : '—') ?>" aria-label="Faskes perujuk" disabled>
+                            <div class="form-text">Otomatis sesuai faskes Anda.</div>
+                        <?php endif; ?>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="bayi_id_faskes_tujuan" class="form-label">Faskes tujuan</label>
+                        <select class="form-select" id="bayi_id_faskes_tujuan" name="id_faskes_tujuan">
+                            <option value="">Belum ditentukan</option>
+                            <?php foreach ($faskes_options as $faskes): ?>
+                                <?php if ((int) $faskes['id_faskes'] === $faskes_user) { continue; } ?>
+                                <option value="<?= (int) $faskes['id_faskes'] ?>"><?= html_escape($faskes_label($faskes)) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="alert alert-info small mt-4 mb-0">
+                    Data klinis bayi (persalinan, APGAR, resusitasi, skor Downes, stabilisasi) diisi di rekam medis bayi
+                    dan tersedia pada tahap berikutnya. Sampai saat itu, rujukan bayi belum dapat dikirim.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Batal</button>
+                <button type="submit" class="btn btn-primary">Simpan bayi</button>
+            </div>
+        <?= form_close() ?>
+    </div>
+</div>
+
+<?php if ($bayi_state): ?>
+    <script type="application/json" id="bayiFormState"><?= json_encode($bayi_state, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
 <?php endif; ?>

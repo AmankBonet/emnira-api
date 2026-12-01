@@ -1,6 +1,22 @@
 <?php defined('BASEPATH') or exit('No direct script access allowed'); ?>
 <?php
-$rows = [
+$rows = $is_bayi ? [
+    'No. RM' => $patient['no_rm'],
+    'Nama bayi' => $patient['nama'],
+    'Tanggal & jam lahir' => $patient['waktu_lahir'] ? date('d/m/Y H:i', strtotime($patient['waktu_lahir'])) . ' (' . $umur . ')' : null,
+    'Jenis kelamin' => $patient['jenis_kelamin'] ? $jenis_kelamin_label[$patient['jenis_kelamin']] : null,
+    'Kelahiran ganda' => (int) $patient['jumlah_bayi'] > 1
+        ? 'Bayi ke-' . (int) $patient['bayi_ke'] . ' dari ' . (int) $patient['jumlah_bayi']
+        : 'Tunggal',
+    'Nama ibu' => $patient['nama_ibu'],
+    'NIK ibu' => $patient['nik_ibu'],
+    'Nama ayah' => $patient['nama_ayah'],
+    'Alamat' => $patient['alamat'],
+    'Tanggal registrasi' => $format_date($patient['tgl_reg']),
+    'Lokasi' => $patient['lokasi'],
+    'Faskes perujuk' => $patient['nama_faskes_perujuk'],
+    'Faskes tujuan' => $patient['nama_faskes_tujuan']
+] : [
     'No. RM' => $patient['no_rm'],
     'Nama pasien' => $patient['nama'],
     'Alamat' => $patient['alamat'],
@@ -22,11 +38,11 @@ $rows = [
 <div class="card-body p-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div>
-            <h2 class="h5 mb-1">Identitas pasien</h2>
+            <h2 class="h5 mb-1"><?= $is_bayi ? 'Identitas bayi' : 'Identitas pasien' ?></h2>
             <p class="text-secondary small mb-0">Data kunjungan dari menu Identitas pasien.</p>
         </div>
         <?php if ($boleh_edit): ?>
-            <a class="btn btn-outline-secondary" href="<?= html_escape(site_url('web/rm') . '?' . http_build_query(['q' => $patient['no_rm']])) ?>">Ubah identitas</a>
+            <a class="btn btn-outline-secondary" href="<?= html_escape(site_url('web/rm') . '?' . http_build_query(array_filter(['q' => $patient['no_rm'], 'jenis' => $is_bayi ? 'neonatal' : null]))) ?>">Ubah identitas</a>
         <?php endif; ?>
     </div>
     <dl class="row mb-0">
@@ -35,6 +51,22 @@ $rows = [
             <dd class="col-sm-8 col-lg-9 mb-2"><?= html_escape($value !== null && $value !== '' ? $value : '—') ?></dd>
         <?php endforeach; ?>
     </dl>
+
+    <?php if ($is_bayi): ?>
+        <?php if ($patient['id_kunjungan_ibu']): ?>
+            <p class="small mt-3 mb-0">
+                Rekam medis ibu:
+                <a href="<?= html_escape(site_url('web/rm/' . (int) $patient['id_kunjungan_ibu'])) ?>">
+                    <?= html_escape(($patient['nama_ibu_tertaut'] ?: $patient['nama_ibu']) . ' · RM ' . $patient['no_rm_ibu']) ?>
+                </a>
+            </p>
+        <?php endif; ?>
+        <div class="alert alert-info small mt-3 mb-0">
+            Pemantauan skor Downes &amp; tanda vital sudah tersedia di tab <strong>Downes &amp; tanda vital</strong>.
+            Tab klinis lain (persalinan &amp; antropometri, APGAR, resusitasi, penyulit, diagnosis, stabilisasi, NIPS)
+            sedang disiapkan.
+        </div>
+    <?php endif; ?>
 </div>
 
 <?php
