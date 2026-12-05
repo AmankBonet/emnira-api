@@ -69,7 +69,11 @@ $config['master'] = [
         'kolom' => [
             'kode' => ['label' => 'Kode ICD-10', 'tipe' => 'teks', 'maks' => 30, 'wajib' => true, 'tampil' => true, 'lebar' => 4],
             'nama' => ['label' => 'Nama diagnosa', 'tipe' => 'teks', 'maks' => 255, 'wajib' => true, 'tampil' => true, 'lebar' => 8],
-            'id_active' => ['label' => 'Aktif', 'tipe' => 'ya_tidak', 'tampil' => true, 'bawaan' => 1, 'lebar' => 12]
+            'jenis' => ['label' => 'Jenis pasien', 'tipe' => 'pilihan', 'wajib' => true, 'tampil' => true, 'lebar' => 6, 'bawaan' => 'maternal', 'pilihan' => [
+                'maternal' => 'Maternal (ibu)',
+                'neonatal' => 'Neonatal (bayi)'
+            ]],
+            'id_active' => ['label' => 'Aktif', 'tipe' => 'ya_tidak', 'tampil' => true, 'bawaan' => 1, 'lebar' => 6]
         ],
         'dipakai' => [
             ['m_stabilisasi_item', 'id_diagnosis', 'butir protokol stabilisasi'],
@@ -95,8 +99,12 @@ $config['master'] = [
                 'oksigenasi_posisi' => 'A. Oksigenasi & posisi',
                 'akses_iv_cairan' => 'B. Akses IV & cairan',
                 'medikamentosa' => 'C. Medikamentosa',
-                'monitoring' => 'D. Monitoring',
-                'target_eskalasi' => 'E. Target & eskalasi'
+                'monitoring' => 'D. Monitoring (neonatal: E. Monitoring & komunikasi)',
+                'target_eskalasi' => 'E. Target & eskalasi',
+                'airway_breathing' => 'Neonatal A. Airway & breathing',
+                'termoregulasi' => 'Neonatal B. Termoregulasi',
+                'sirkulasi_glukosa' => 'Neonatal C. Sirkulasi, akses IV & glukosa',
+                'disposisi_esi' => 'Neonatal: kriteria disposisi ESI'
             ]],
             'urutan' => ['label' => 'Urutan', 'tipe' => 'angka', 'min' => 0, 'max' => 65535, 'bawaan' => 0, 'lebar' => 3],
             'jenis' => ['label' => 'Jenis', 'tipe' => 'pilihan', 'wajib' => true, 'lebar' => 3, 'bawaan' => 'tindakan', 'pilihan' => [
@@ -115,9 +123,30 @@ $config['master'] = [
             'dosis_ke' => ['label' => 'Dosis ke-', 'tipe' => 'angka', 'min' => 1, 'max' => 20, 'lebar' => 3, 'pasangan' => 'kelompok_dosis'],
             'jeda_menit' => ['label' => 'Jeda (menit)', 'tipe' => 'angka', 'min' => 0, 'max' => 1440, 'lebar' => 3],
             'target_menit' => ['label' => 'Target (menit)', 'tipe' => 'angka', 'min' => 0, 'max' => 1440, 'lebar' => 3],
+            'esi_level' => ['label' => 'Level ESI', 'tipe' => 'angka', 'min' => 1, 'max' => 5, 'lebar' => 3, 'wajib_jika' => ['komponen', 'disposisi_esi'], 'bantuan' => 'Hanya untuk kriteria disposisi ESI'],
+            // Aturan neonatal dinilai dari pemantauan, persalinan, APGAR, dan penyulit bayi.
             'kode_aturan' => ['label' => 'Penilaian otomatis', 'tipe' => 'pilihan', 'lebar' => 6, 'pilihan' => [
                 'td_berat' => 'TD ≥ 160/110 dari observasi',
-                'proteinuria_plus2' => 'Proteinuria ≥ +2 dari observasi'
+                'proteinuria_plus2' => 'Proteinuria ≥ +2 dari observasi',
+                'apgar_0_6' => 'Bayi: APGAR menit 1/5 ≤ 6',
+                'apgar_0_3' => 'Bayi: APGAR menit 1/5 ≤ 3',
+                'rr_60' => 'Bayi: napas > 60×/menit',
+                'ldj_100' => 'Bayi: LDJ < 100×/menit',
+                'downes_4' => 'Bayi: skor Downes ≥ 4',
+                'downes_6' => 'Bayi: skor Downes ≥ 6',
+                'rr60_downes4' => 'Bayi: napas > 60×/menit atau Downes ≥ 4',
+                'prematur_ibu_dm' => 'Bayi: gestasi < 37 minggu atau ibu DM',
+                'bb1500_uk32' => 'Bayi: BB < 1.500 g atau gestasi < 32 minggu',
+                'bb1500_downes4' => 'Bayi: BB < 1.500 g atau Downes ≥ 4',
+                'mekonium_demam_ibu' => 'Bayi: ketuban mekonium atau ibu demam',
+                'crt_3' => 'Bayi: CRT > 3 detik',
+                'gds_45' => 'Bayi: GDS < 45 mg/dL',
+                'gds_25' => 'Bayi: GDS ≤ 25 mg/dL',
+                'suhu_36' => 'Bayi: suhu < 36,0°C',
+                'suhu_38' => 'Bayi: suhu > 38,0°C',
+                'suhu_infeksi' => 'Bayi: suhu > 37,5°C atau < 36,5°C',
+                'syok_septik' => 'Bayi: CRT > 3 detik atau LDJ > 180×/menit',
+                'gds25_suhu355' => 'Bayi: GDS ≤ 25 mg/dL atau suhu < 35,5°C'
             ]],
             'kode_terapi_rm' => ['label' => 'Terapi formulir rujukan', 'tipe' => 'relasi', 'lebar' => 6, 'relasi' => ['m_rm_pilihan', 'kode', 'label', ['kelompok' => 'terapi']]],
             'masuk_sbar' => ['label' => 'Masuk SBAR', 'tipe' => 'ya_tidak', 'bawaan' => 1, 'lebar' => 6],

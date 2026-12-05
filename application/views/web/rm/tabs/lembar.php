@@ -27,10 +27,17 @@ $kelengkapan = [
         'tab' => 'apgar'
     ],
     [
+        // Tindakan dapat dicatat di checklist protokol atau di tabel tindakan umum tab Perawatan.
         'label' => 'Tindakan stabilisasi prarujukan',
-        'ada' => (bool) $tindakan_bayi,
+        'ada' => $tindakan_bayi || $pelaksanaan,
         'wajib' => false,
-        'tab' => 'perawatan'
+        'tab' => $diagnosis_kunjungan ? 'stabilisasi' : 'perawatan'
+    ],
+    [
+        'label' => 'Disposisi triase ESI',
+        'ada' => (bool) $disposisi_esi,
+        'wajib' => false,
+        'tab' => 'stabilisasi'
     ],
     [
         'label' => 'Pemantauan Downes & tanda vital',

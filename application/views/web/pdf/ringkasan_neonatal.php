@@ -297,6 +297,75 @@ $baris_kosong = max(3, 6 - count($monitoring));
     <div class="judul">LAMPIRAN: LEMBAR STABILISASI &amp; MONITORING NEONATUS (PRARUJUKAN &amp; TRANSPOR)</div>
 
     <h2>B. Tindakan stabilisasi yang telah diberikan di faskes perujuk</h2>
+    <?php if ($protokol): ?>
+        <?php
+        $status_label = function ($item, $status) use ($stabilisasi_status) {
+            if ($status === 'tidak_diperlukan') {
+                return $stabilisasi_status['tidak_diperlukan'];
+            }
+
+            return isset($stabilisasi_status[$item['jenis']][$status]) ? $stabilisasi_status[$item['jenis']][$status] : $status;
+        };
+
+        // Kelompokkan per protokol lalu per komponen, mengikuti urutan dari model.
+        $checklist = [];
+        foreach ($stabilisasi_items as $id_item => $item) {
+            $checklist[$item['id_diagnosis']][$item['komponen']][$id_item] = $item;
+        }
+        ?>
+        <table class="info">
+            <tr>
+                <td style="width: 22%;" class="tebal">Disposisi triase ESI</td>
+                <td>
+                    <?= $disposisi_esi
+                        ? $e($this->ringkasan_neonatal->label_esi($esi_neonatal, $disposisi_esi['esi_level']))
+                        : 'Belum ditetapkan' ?>
+                    <?php if ($disposisi_esi && $disposisi_esi['alasan_beda']): ?>
+                        — berbeda dari saran ESI <?= (int) $disposisi_esi['esi_level_saran'] ?>: <?= $e($disposisi_esi['alasan_beda']) ?>
+                    <?php endif; ?>
+                </td>
+                <td style="width: 22%;" class="tebal">Kelengkapan protokol</td>
+                <td style="width: 16%;">
+                    <?= $stabilisasi_ringkasan['persen'] === null ? '—' : (int) $stabilisasi_ringkasan['persen'] . '%' ?>
+                    (<?= (int) $stabilisasi_ringkasan['selesai'] ?>/<?= (int) $stabilisasi_ringkasan['total'] ?>)
+                </td>
+            </tr>
+        </table>
+
+        <?php foreach ($checklist as $id_diagnosis => $komponen_list): ?>
+            <table class="data">
+                <tr>
+                    <th class="kiri" colspan="4"><?= $e($protokol[$id_diagnosis]['kode'] . ' · ' . $protokol[$id_diagnosis]['nama']) ?></th>
+                </tr>
+                <tr>
+                    <th class="kiri">Butir protokol</th>
+                    <th style="width: 13%;">Status</th>
+                    <th class="kiri" style="width: 25%;">Detail / alasan</th>
+                    <th style="width: 9%;">Jam</th>
+                </tr>
+                <?php foreach ($komponen_list as $komponen => $komponen_items): ?>
+                    <tr>
+                        <td colspan="4" class="tebal" style="background: #f1f7f9;"><?= $e($stabilisasi_komponen[$komponen]) ?></td>
+                    </tr>
+                    <?php foreach ($komponen_items as $id_item => $item): ?>
+                        <?php
+                        $row = isset($pelaksanaan[$id_item]) ? $pelaksanaan[$id_item] : null;
+                        $status_item = $row ? $row['status'] : 'belum';
+                        $catatan = $row ? implode(' — ', array_filter([$row['detail_tindakan'], $row['alasan']])) : '';
+                        ?>
+                        <tr>
+                            <td><?= $e($item['teks_standar']) ?></td>
+                            <td class="tengah"><?= $e($status_label($item, $status_item)) ?></td>
+                            <td><?= $e($catatan) ?></td>
+                            <td class="tengah"><?= $row && $row['waktu_pelaksanaan'] ? $e($jam($row['waktu_pelaksanaan'])) : '—' ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                <?php endforeach; ?>
+            </table>
+        <?php endforeach; ?>
+
+        <p class="tebal" style="margin: 6px 0 2px;">Tindakan di luar protokol</p>
+    <?php endif; ?>
     <table class="data">
         <tr>
             <th class="kiri" style="width: 28%;">Jenis tindakan / terapi</th>

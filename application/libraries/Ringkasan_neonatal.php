@@ -15,6 +15,8 @@ class Ringkasan_neonatal
         $this->ci = &get_instance();
 
         $this->ci->config->load('rujukan_status');
+        $this->ci->config->load('stabilisasi');
+        $this->ci->load->model('web/Stabilisasi_model', 'stabilisasi');
         $this->ci->load->model('web/Neonatus_persalinan_model', 'persalinan_bayi');
         $this->ci->load->model('web/Neonatus_perawatan_model', 'perawatan_bayi');
         $this->ci->load->model('web/Neonatus_diagnosis_model', 'diagnosis_bayi');
@@ -60,10 +62,33 @@ class Ringkasan_neonatal
             $monitoring_kronologis[$index]['hasil'] = $ci->downes->hitung($row);
         }
 
+        // Checklist protokol stabilisasi dan disposisi ESI; saran otomatis memakai data bayi yang sama.
+        $protokol = $ci->stabilisasi->diagnosis_kunjungan($id);
+        $items = $ci->stabilisasi->items(array_keys($protokol));
+        $pelaksanaan = $ci->stabilisasi->pelaksanaan($id);
+        $stabilisasi_ringkasan = $ci->stabilisasi->ringkasan(
+            $items,
+            $pelaksanaan,
+            $ci->stabilisasi->trigger_merah($id, 'neonatal'),
+            time()
+        );
+
+        $konteks = $ci->stabilisasi->konteks_neonatal($monitoring, $persalinan, $apgar, $penyulit);
+        $aturan_otomatis = [];
+        foreach ($items as $id_item => $item) {
+            $aturan_otomatis[$id_item] = $ci->stabilisasi->evaluasi_aturan_neonatal($item['kode_aturan'], $konteks);
+        }
+
+        $esi_saran = $ci->stabilisasi->saran_esi($items, $pelaksanaan, $aturan_otomatis);
+        $disposisi_esi = $ci->stabilisasi->disposisi_esi($id);
+        $komponen = $ci->config->item('stabilisasi_komponen_neonatal');
+
         $flags = array_merge(
             $ci->downes->flags($monitoring_terakhir),
             $ci->persalinan_bayi->flags($persalinan, $apgar, $patient['waktu_lahir']),
-            $ci->perawatan_bayi->flags($perawatan)
+            $ci->perawatan_bayi->flags($perawatan),
+            $stabilisasi_ringkasan['peringatan'],
+            $ci->stabilisasi->flags_disposisi((bool) $protokol, $disposisi_esi, $esi_saran)
         );
 
         $data = [
@@ -82,6 +107,16 @@ class Ringkasan_neonatal
             'perawatan_rules' => $perawatan_rules,
             'tindakan' => $tindakan,
             'nips' => $nips,
+            'protokol' => $protokol,
+            'stabilisasi_items' => $items,
+            'pelaksanaan' => $pelaksanaan,
+            'stabilisasi_ringkasan' => $stabilisasi_ringkasan,
+            'stabilisasi_komponen' => $komponen,
+            'stabilisasi_status' => $ci->config->item('stabilisasi_status'),
+            'stabilisasi_sbar' => $ci->stabilisasi->pisah_sbar($items, $pelaksanaan, $komponen),
+            'esi_saran' => $esi_saran,
+            'disposisi_esi' => $disposisi_esi,
+            'esi_neonatal' => $ci->config->item('stabilisasi_esi_neonatal'),
             'monitoring' => $monitoring_kronologis,
             'monitoring_terakhir' => $monitoring_terakhir,
             'monitoring_terakhir_hasil' => $monitoring_terakhir ? $ci->downes->hitung($monitoring_terakhir) : null,
@@ -355,10 +390,50 @@ class Ringkasan_neonatal
             $a[] = 'Skor nyeri NIPS ' . $d['nips']['skor'] . '/7 (' . $this->awal_kecil($d['nips']['label']) . ')';
         }
 
+        // Protokol, red flag, dan disposisi ESI menentukan kesiapan layanan di faskes tujuan.
+        if ($d['protokol']) {
+            $a[] = 'Protokol stabilisasi: ' . implode('; ', array_map(function ($row) {
+                return $row['kode'] . ' ' . $row['nama'];
+            }, $d['protokol']));
+
+            // Disusun dari butir langsung (bukan pisah_sbar) agar titik akhir teks protokol dibuang
+            // sebelum temuan petugas ditambahkan.
+            $red_flag = [];
+            foreach ($d['stabilisasi_items'] as $id_item => $item) {
+                $row = isset($d['pelaksanaan'][$id_item]) ? $d['pelaksanaan'][$id_item] : null;
+
+                if ($item['komponen'] === 'red_flag' && $row && $row['status'] === 'terpenuhi') {
+                    $red_flag[] = $this->tanpa_titik($item['teks_standar'])
+                        . ($row['detail_tindakan'] ? ' (' . $row['detail_tindakan'] . ')' : '');
+                }
+            }
+
+            if ($red_flag) {
+                $a[] = 'Red flag terpenuhi: ' . implode('; ', $red_flag);
+            }
+
+            $a[] = $d['disposisi_esi']
+                ? 'Disposisi triase ' . $this->label_esi($d['esi_neonatal'], $d['disposisi_esi']['esi_level'])
+                : 'Disposisi triase ESI belum ditetapkan';
+        }
+
         // R — tindakan yang sudah diberikan dan permintaan ke faskes tujuan.
         $r = [];
         $diberikan = [];
         $tidak = [];
+
+        // Tindakan checklist protokol lebih dulu dan kronologis, lalu tindakan umum di luar protokol.
+        foreach ($d['stabilisasi_sbar']['dilakukan'] as $row) {
+            $diberikan[] = ($row['waktu'] ? 'pukul ' . substr($row['waktu'], 11, 5) . ' ' : '')
+                . $this->awal_kecil($this->tanpa_titik($row['teks']))
+                . ($row['proses'] ? ' [dalam proses]' : '');
+        }
+
+        foreach ($d['stabilisasi_sbar']['belum'] as $row) {
+            if ($row['status'] === 'tidak_dilakukan') {
+                $tidak[] = $this->awal_kecil($this->tanpa_titik($row['teks'])) . ($row['alasan'] ? ' (alasan: ' . $row['alasan'] . ')' : '');
+            }
+        }
 
         foreach ($d['perawatan_rules']['tindakan'] as $kode => $definisi) {
             if (!isset($d['tindakan'][$kode])) {
@@ -386,6 +461,12 @@ class Ringkasan_neonatal
             $r[] = 'Tidak diberikan: ' . implode(', ', $tidak);
         }
 
+        $ringkasan = $d['stabilisasi_ringkasan'];
+        if ($d['protokol'] && $ringkasan['persen'] !== null) {
+            $r[] = 'Kelengkapan protokol stabilisasi ' . $ringkasan['persen'] . '% ('
+                . $ringkasan['selesai'] . ' dari ' . $ringkasan['total'] . ' tindakan)';
+        }
+
         if ($terakhir && $d['monitoring_terakhir_hasil']['downes_tindakan'] && $d['monitoring_terakhir_hasil']['downes_zona'] !== 'hijau') {
             $r[] = 'Anjuran sesuai skor Downes: ' . $d['monitoring_terakhir_hasil']['downes_tindakan'];
         }
@@ -398,6 +479,28 @@ class Ringkasan_neonatal
             'A' => implode('. ', $a) . '.',
             'R' => implode('. ', $r) . '.'
         ];
+    }
+
+    /**
+     * Label level ESI bayi beserta target waktunya, contoh "ESI 2 — MERAH (Rujuk CITO < 2 jam)".
+     */
+    public function label_esi(array $esi_neonatal, $level)
+    {
+        $level = (int) $level;
+
+        if (!isset($esi_neonatal[$level])) {
+            return 'ESI ' . $level;
+        }
+
+        return $esi_neonatal[$level]['label'] . ' (' . $esi_neonatal[$level]['target'] . ')';
+    }
+
+    /**
+     * Teks protokol diakhiri titik; titik dibuang agar tidak ganda saat digabung menjadi kalimat SBAR.
+     */
+    public function tanpa_titik($teks)
+    {
+        return rtrim(trim($teks), '.');
     }
 
     /**

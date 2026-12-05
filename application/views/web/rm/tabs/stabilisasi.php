@@ -1,6 +1,14 @@
 <?php defined('BASEPATH') or exit('No direct script access allowed'); ?>
 <?php
-$state_items = $state_data ? $state_data['item'] : null;
+// Tab ini memiliki dua form (checklist dan disposisi ESI bayi); isian gagal validasi milik salah satunya.
+$state_items = isset($state_data['item']) ? $state_data['item'] : null;
+$state_disposisi = isset($state_data['disposisi']) ? $state_data['disposisi'] : null;
+
+// Sumber penilaian otomatis berbeda: observasi MEOWS (ibu) atau data klinis bayi.
+$sumber_otomatis = $is_bayi ? 'Data bayi' : 'Observasi terakhir';
+
+// Saran protokol dari ICD-10 dicentang otomatis hanya selama belum ada protokol yang diterapkan.
+$pakai_saran = $is_bayi && !$diagnosis_kunjungan && $saran_diagnosis;
 
 $to_input_time = function ($value) {
     $date = $value ? DateTime::createFromFormat('Y-m-d H:i:s', $value) : false;
@@ -64,26 +72,43 @@ $persen = $stabilisasi_ringkasan['persen'];
 $persen_class = $persen === null ? 'secondary' : ($persen >= 100 ? 'success' : ($persen >= 50 ? 'warning' : 'danger'));
 ?>
 <div class="card-body p-4 border-bottom">
-    <h2 class="h5 mb-1">Diagnosa kerja</h2>
-    <p class="text-secondary small mb-3">Panduan stabilisasi mengikuti diagnosa yang dipilih. Boleh lebih dari satu.</p>
+    <?php if ($is_bayi): ?>
+        <h2 class="h5 mb-1">Protokol stabilisasi neonatal</h2>
+        <p class="text-secondary small mb-3">Checklist mengikuti protokol yang dipilih. Boleh lebih dari satu (contoh: asfiksia dengan kejang).</p>
+        <?php if ($pakai_saran): ?>
+            <div class="alert alert-info small py-2" role="note">Protokol yang dicentang disarankan dari diagnosis ICD-10 bayi dan <strong>belum diterapkan</strong>. Periksa lalu klik Terapkan protokol.</div>
+        <?php elseif (!$diagnosis_bayi): ?>
+            <p class="small text-secondary">Isi diagnosis ICD-10 di tab Penyulit &amp; diagnosis untuk mendapatkan saran protokol.</p>
+        <?php endif; ?>
+    <?php else: ?>
+        <h2 class="h5 mb-1">Diagnosa kerja</h2>
+        <p class="text-secondary small mb-3">Panduan stabilisasi mengikuti diagnosa yang dipilih. Boleh lebih dari satu.</p>
+    <?php endif; ?>
     <?= form_open('web/rm/' . $id . '/save_diagnosis', ['class' => 'd-flex flex-wrap align-items-center gap-2']) ?>
         <?php foreach ($diagnosis_options as $option): ?>
-            <?php $checked = isset($diagnosis_kunjungan[$option['id_diagnosis']]); ?>
-            <input type="checkbox" class="btn-check" id="diagnosis_<?= (int) $option['id_diagnosis'] ?>" name="diagnosis[]" value="<?= (int) $option['id_diagnosis'] ?>" <?= $checked ? 'checked' : '' ?> autocomplete="off">
-            <label class="btn btn-sm btn-outline-primary" for="diagnosis_<?= (int) $option['id_diagnosis'] ?>">
+            <?php
+            $id_option = (int) $option['id_diagnosis'];
+            $pemicu = isset($saran_diagnosis[$id_option]) ? $saran_diagnosis[$id_option] : [];
+            $checked = $pakai_saran ? (bool) $pemicu : isset($diagnosis_kunjungan[$id_option]);
+            ?>
+            <input type="checkbox" class="btn-check" id="diagnosis_<?= $id_option ?>" name="diagnosis[]" value="<?= $id_option ?>" <?= $checked ? 'checked' : '' ?> autocomplete="off">
+            <label class="btn btn-sm btn-outline-primary text-start" for="diagnosis_<?= $id_option ?>">
                 <span class="font-monospace"><?= html_escape($option['kode']) ?></span>
                 <?= html_escape($option['nama']) ?>
                 <span class="badge text-bg-light border ms-1"><?= (int) $option['jumlah_item'] ? (int) $option['jumlah_item'] . ' butir' : 'protokol belum ada' ?></span>
+                <?php if ($pemicu): ?>
+                    <span class="badge text-bg-info ms-1">Saran dari <?= html_escape(implode(', ', $pemicu)) ?></span>
+                <?php endif; ?>
             </label>
         <?php endforeach; ?>
-        <button type="submit" class="btn btn-sm btn-primary ms-auto">Terapkan diagnosa</button>
+        <button type="submit" class="btn btn-sm btn-primary ms-auto"><?= $is_bayi ? 'Terapkan protokol' : 'Terapkan diagnosa' ?></button>
     <?= form_close() ?>
 </div>
 
 <?php if (!$diagnosis_kunjungan): ?>
     <div class="card-body p-5 text-center">
-        <h2 class="h5">Belum ada diagnosa kerja</h2>
-        <p class="text-secondary mb-0">Pilih diagnosa di atas untuk menampilkan checklist stabilisasi pra-rujukan.</p>
+        <h2 class="h5"><?= $is_bayi ? 'Belum ada protokol terpilih' : 'Belum ada diagnosa kerja' ?></h2>
+        <p class="text-secondary mb-0">Pilih <?= $is_bayi ? 'protokol' : 'diagnosa' ?> di atas untuk menampilkan checklist stabilisasi pra-rujukan.</p>
     </div>
 <?php elseif (!$stabilisasi_items): ?>
     <div class="card-body p-5 text-center">
@@ -105,9 +130,15 @@ $persen_class = $persen === null ? 'secondary' : ($persen >= 100 ? 'success' : (
             </div>
             <div class="col-md-6">
                 <div class="stab-stat">
-                    <span>Trigger merah MEOWS pertama</span>
+                    <span><?= $is_bayi ? 'Zona merah pemantauan bayi pertama' : 'Trigger merah MEOWS pertama' ?></span>
                     <strong class="<?= $trigger_merah ? 'text-danger' : '' ?>"><?= html_escape($format_waktu($trigger_merah)) ?></strong>
-                    <small><?= $trigger_merah ? 'Titik nol target waktu (contoh: evaluasi dokter < 10 menit).' : 'Belum ada observasi zona merah; target waktu belum berjalan.' ?></small>
+                    <small>
+                        <?php if ($trigger_merah): ?>
+                            Titik nol target waktu<?= $is_bayi ? '' : ' (contoh: evaluasi dokter < 10 menit)' ?>.
+                        <?php else: ?>
+                            Belum ada <?= $is_bayi ? 'pemantauan bayi' : 'observasi' ?> zona merah; target waktu belum berjalan.
+                        <?php endif; ?>
+                    </small>
                 </div>
             </div>
         </div>
@@ -148,6 +179,9 @@ $persen_class = $persen === null ? 'secondary' : ($persen >= 100 ? 'success' : (
                                         <?php if ($item['jenis'] === 'tindakan'): ?>
                                             <span class="badge <?= $sifat_badge[$item['sifat']][1] ?>"><?= $sifat_badge[$item['sifat']][0] ?></span>
                                         <?php endif; ?>
+                                        <?php if ($item['esi_level'] !== null): ?>
+                                            <span class="badge text-bg-<?= html_escape(isset($esi_neonatal[$item['esi_level']]) ? $esi_neonatal[$item['esi_level']]['warna'] : 'secondary') ?>">Bila terpenuhi → ESI <?= (int) $item['esi_level'] ?></span>
+                                        <?php endif; ?>
                                         <?php if ($item['dosis_ke']): ?>
                                             <span class="badge text-bg-light border">Dosis ke-<?= (int) $item['dosis_ke'] ?><?= $item['jeda_menit'] ? ' · jeda ≥ ' . (int) $item['jeda_menit'] . ' mnt' : '' ?></span>
                                         <?php endif; ?>
@@ -169,7 +203,7 @@ $persen_class = $persen === null ? 'secondary' : ($persen >= 100 ? 'success' : (
                                             : ($auto['terpenuhi'] ? 'syarat pemberian terpenuhi' : 'syarat pemberian tidak terpenuhi');
                                         ?>
                                         <div class="small mt-1 text-<?= $auto['terpenuhi'] ? 'danger' : 'success' ?>">
-                                            Observasi terakhir: <?= html_escape($auto['teks']) ?> → <?= $auto_teks ?>
+                                            <?= $sumber_otomatis ?>: <?= html_escape($auto['teks']) ?> → <?= $auto_teks ?>
                                             <?php if ($value['otomatis']): ?>(status diisi otomatis, simpan untuk mencatat)<?php endif; ?>
                                         </div>
                                     <?php endif; ?>
@@ -195,6 +229,85 @@ $persen_class = $persen === null ? 'secondary' : ($persen >= 100 ? 'success' : (
             <button type="submit" class="btn btn-primary px-4">Simpan tindakan</button>
         </div>
     <?= form_close() ?>
+
+    <?php if ($is_bayi): ?>
+        <?php
+        // Nilai awal pilihan: isian gagal validasi, lalu level tersimpan, lalu saran.
+        if ($state_disposisi) {
+            $esi_pilih = $state_disposisi['esi_level'];
+            $esi_alasan = $state_disposisi['alasan_beda'];
+        } elseif ($disposisi_esi) {
+            $esi_pilih = (string) $disposisi_esi['esi_level'];
+            $esi_alasan = (string) $disposisi_esi['alasan_beda'];
+        } else {
+            $esi_pilih = $esi_saran['level'] !== null ? (string) $esi_saran['level'] : '';
+            $esi_alasan = '';
+        }
+        ?>
+        <div class="card-body border-top p-4">
+            <h2 class="h5 mb-1">Disposisi triase ESI</h2>
+            <p class="small text-secondary mb-3">Saran dihitung dari kriteria disposisi pada checklist (status tersimpan, atau saran otomatis bila belum dinilai). Simpan checklist terlebih dahulu bila mengubah status kriteria.</p>
+
+            <div class="row g-3 mb-3">
+                <div class="col-md-6">
+                    <div class="stab-stat">
+                        <span>Saran disposisi</span>
+                        <?php if ($esi_saran['level'] !== null): ?>
+                            <?php $esi = $esi_neonatal[$esi_saran['level']]; ?>
+                            <strong class="text-<?= html_escape($esi['warna']) ?>"><?= html_escape($esi['label']) ?></strong>
+                            <small>
+                                <?= html_escape($esi['target']) ?>. Dasar:
+                                <?php foreach ($esi_saran['dasar'] as $id_item): ?>
+                                    <br>• <?= html_escape($stabilisasi_items[$id_item]['teks_standar']) ?>
+                                <?php endforeach; ?>
+                            </small>
+                        <?php else: ?>
+                            <strong>—</strong>
+                            <small>Belum ada kriteria disposisi yang terpenuhi.</small>
+                        <?php endif; ?>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="stab-stat">
+                        <span>Disposisi tersimpan</span>
+                        <?php if ($disposisi_esi): ?>
+                            <?php $esi = $esi_neonatal[(int) $disposisi_esi['esi_level']]; ?>
+                            <strong class="text-<?= html_escape($esi['warna']) ?>"><?= html_escape($esi['label']) ?></strong>
+                            <small>
+                                Ditetapkan <?= html_escape($format_waktu($disposisi_esi['updated_at'])) ?>
+                                <?php if ($disposisi_esi['alasan_beda']): ?>
+                                    <br>Alasan berbeda dari saran: <?= html_escape($disposisi_esi['alasan_beda']) ?>
+                                <?php endif; ?>
+                            </small>
+                        <?php else: ?>
+                            <strong>—</strong>
+                            <small>Belum ditetapkan.</small>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            </div>
+
+            <?= form_open('web/rm/' . $id . '/save_disposisi_esi', ['data-dirty-guard' => '1']) ?>
+                <fieldset>
+                    <legend class="form-label fw-semibold fs-6">Level ESI yang ditetapkan</legend>
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <?php foreach ($esi_neonatal as $level => $esi): ?>
+                            <input type="radio" class="btn-check" name="esi_level" id="esi_level_<?= (int) $level ?>" value="<?= (int) $level ?>" <?= $esi_pilih === (string) $level ? 'checked' : '' ?> autocomplete="off" required>
+                            <label class="btn btn-outline-<?= html_escape($esi['warna']) ?> text-start" for="esi_level_<?= (int) $level ?>">
+                                <span class="fw-semibold d-block"><?= html_escape($esi['label']) ?></span>
+                                <small><?= html_escape($esi['target']) ?></small>
+                            </label>
+                        <?php endforeach; ?>
+                    </div>
+                </fieldset>
+                <div class="mb-3">
+                    <label class="form-label" for="alasan_beda">Alasan bila berbeda dari saran</label>
+                    <input class="form-control" id="alasan_beda" name="alasan_beda" value="<?= html_escape($esi_alasan) ?>" maxlength="<?= (int) $this->config->item('stabilisasi_esi_alasan_maks') ?>" placeholder="Wajib bila level tidak sama dengan saran">
+                </div>
+                <button type="submit" class="btn btn-primary px-4">Simpan disposisi</button>
+            <?= form_close() ?>
+        </div>
+    <?php endif; ?>
 
     <?php
     // Ringkasan SBAR hanya dari data tersimpan, bukan isian yang belum disimpan.
@@ -229,6 +342,13 @@ $persen_class = $persen === null ? 'secondary' : ($persen >= 100 ? 'success' : (
         . ($sbar_assessment ? implode("\n", $sbar_assessment) : '- (belum ada)')
         . "\n\nR (Recommendation) - stabilisasi yang sudah dilakukan:\n"
         . ($sbar_tindakan ? implode("\n", $sbar_tindakan) : '- (belum ada)');
+
+    // Bayi: disposisi ESI menentukan urgensi penjemputan di RS tujuan.
+    if ($is_bayi) {
+        $sbar .= "\n\nDisposisi triase ESI:\n- " . ($disposisi_esi
+            ? $esi_neonatal[(int) $disposisi_esi['esi_level']]['label'] . ' (' . $esi_neonatal[(int) $disposisi_esi['esi_level']]['target'] . ')'
+            : '(belum ditetapkan)');
+    }
     ?>
     <div class="card-body border-top p-4">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">

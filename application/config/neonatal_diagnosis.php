@@ -177,6 +177,7 @@ $config['neonatal_diagnosis'] = [
             'P36.9' => 'Sepsis bakterial neonatus, tidak spesifik',
             'P38' => 'Omfalitis neonatus',
             'P39.1' => 'Konjungtivitis dan dakriosistitis neonatus',
+            'R57.2' => 'Syok septik',
             'A50.9' => 'Sifilis kongenital, tidak spesifik'
         ],
         'Metabolik & suhu' => [
@@ -188,11 +189,13 @@ $config['neonatal_diagnosis'] = [
         'Ikterus & hematologi' => [
             'P59.9' => 'Ikterus neonatorum, tidak spesifik',
             'P59.0' => 'Ikterus neonatus terkait kelahiran prematur',
+            'P57.9' => 'Kernikterus, tidak spesifik',
             'P55.1' => 'Inkompatibilitas ABO pada janin dan bayi baru lahir',
             'P53' => 'Penyakit perdarahan pada bayi baru lahir (defisiensi vitamin K)'
         ],
         'Neurologis & trauma lahir' => [
             'P90' => 'Kejang pada bayi baru lahir',
+            'P91.6' => 'Ensefalopati hipoksik-iskemik (HIE) bayi baru lahir',
             'P52.9' => 'Perdarahan intrakranial nontraumatik neonatus, tidak spesifik',
             'P15.9' => 'Trauma lahir, tidak spesifik'
         ],

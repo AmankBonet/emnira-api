@@ -84,79 +84,11 @@ class Ringkasan_rujukan
             'pelaksanaan' => $pelaksanaan,
             'stabilisasi_ringkasan' => $ringkasan,
             'stabilisasi_komponen' => $ci->config->item('stabilisasi_komponen'),
-            'sbar' => $this->pisah_stabilisasi($items, $pelaksanaan),
+            'sbar' => $ci->stabilisasi->pisah_sbar($items, $pelaksanaan, $ci->config->item('stabilisasi_komponen')),
             'flags' => $flags,
             'status_rujukan' => $ci->config->item('status_rujukan'),
             'kesiapan_rs' => $ci->config->item('kesiapan_rs'),
             'target_tiba_menit' => (int) $ci->config->item('target_tiba_menit')
-        ];
-    }
-
-    /**
-     * Memisahkan butir stabilisasi menjadi kriteria terpenuhi, tindakan terlaksana (kronologis),
-     * dan tindakan wajib/alternatif yang belum terlaksana.
-     */
-    private function pisah_stabilisasi(array $items, array $pelaksanaan)
-    {
-        $dilakukan = [];
-        $belum = [];
-        $kriteria = [];
-        $alternatif_tertangani = [];
-        $komponen = $this->ci->config->item('stabilisasi_komponen');
-
-        // Kelompok alternatif dianggap tertangani bila salah satu anggotanya dilakukan atau sedang berjalan.
-        foreach ($items as $id_item => $item) {
-            $row = isset($pelaksanaan[$id_item]) ? $pelaksanaan[$id_item] : null;
-            if ($item['sifat'] === 'alternatif' && $row && in_array($row['status'], ['dilakukan', 'dalam_proses'], true)) {
-                $alternatif_tertangani[$item['kelompok_alternatif']] = true;
-            }
-        }
-
-        foreach ($items as $id_item => $item) {
-            $row = isset($pelaksanaan[$id_item]) ? $pelaksanaan[$id_item] : null;
-            $status = $row ? $row['status'] : 'belum';
-
-            if ($item['jenis'] === 'kriteria') {
-                if ($status === 'terpenuhi') {
-                    $kriteria[] = $item['teks_standar'] . ($row['detail_tindakan'] ? ' (' . $row['detail_tindakan'] . ')' : '');
-                }
-
-                continue;
-            }
-
-            if (in_array($status, ['dilakukan', 'dalam_proses'], true)) {
-                // Detail isian petugas (contoh "3 lpm") baru bermakna bila disertai komponennya;
-                // teks protokol hanya dipakai bila petugas tidak menulis detail.
-                $dilakukan[] = [
-                    'waktu' => $row['waktu_pelaksanaan'],
-                    'komponen' => isset($komponen[$item['komponen']]) ? $komponen[$item['komponen']] : $item['komponen'],
-                    'teks' => $row['detail_tindakan'] ?: $item['teks_standar'],
-                    'proses' => $status === 'dalam_proses'
-                ];
-
-                continue;
-            }
-
-            $perlu = $item['sifat'] === 'wajib'
-                || ($item['sifat'] === 'alternatif' && empty($alternatif_tertangani[$item['kelompok_alternatif']]));
-
-            if ($perlu && $status !== 'tidak_diperlukan') {
-                $belum[] = [
-                    'teks' => $item['teks_standar'],
-                    'alasan' => $row ? $row['alasan'] : null,
-                    'status' => $status
-                ];
-            }
-        }
-
-        usort($dilakukan, function ($a, $b) {
-            return strcmp($a['waktu'] ?: '9999', $b['waktu'] ?: '9999');
-        });
-
-        return [
-            'dilakukan' => $dilakukan,
-            'belum' => $belum,
-            'kriteria' => $kriteria
         ];
     }
 

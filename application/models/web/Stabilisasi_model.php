@@ -4,13 +4,26 @@ defined('BASEPATH') or exit('No direct script access allowed');
 
 class Stabilisasi_model extends CI_Model
 {
-    public function diagnosis_options()
+    public function __construct()
+    {
+        parent::__construct();
+
+        $this->config->load('stabilisasi');
+    }
+
+    /**
+     * Pilihan diagnosa kerja; protokol ibu dan bayi dipisah agar checklist tidak tertukar.
+     *
+     * @param string $jenis maternal | neonatal
+     */
+    public function diagnosis_options($jenis = 'maternal')
     {
         return $this->db
             ->select('d.id_diagnosis, d.kode, d.nama')
             ->select('(SELECT COUNT(*) FROM m_stabilisasi_item i WHERE i.id_diagnosis = d.id_diagnosis AND i.id_active = 1) AS jumlah_item', false)
             ->from('m_diagnosis_ponek d')
             ->where('d.id_active', 1)
+            ->where('d.jenis', $jenis)
             ->order_by('d.nama', 'ASC')
             ->get()
             ->result_array();
@@ -36,12 +49,18 @@ class Stabilisasi_model extends CI_Model
             return [];
         }
 
-        // Kolom enum diurutkan MySQL berdasarkan urutan definisi: red flag lalu A-E.
+        // Komponen diurutkan dari config, bukan urutan enum, karena komponen neonatal
+        // ditambahkan di akhir enum.
+        $urutan_komponen = implode(', ', array_map(
+            [$this->db, 'escape'],
+            $this->config->item('stabilisasi_urutan_komponen')
+        ));
+
         $rows = $this->db
             ->where_in('id_diagnosis', $diagnosis_ids)
             ->where('id_active', 1)
             ->order_by('id_diagnosis', 'ASC')
-            ->order_by('komponen', 'ASC')
+            ->order_by('FIELD(komponen, ' . $urutan_komponen . ')', '', false)
             ->order_by('urutan', 'ASC')
             ->get('m_stabilisasi_item')
             ->result_array();
@@ -59,10 +78,24 @@ class Stabilisasi_model extends CI_Model
     }
 
     /**
-     * Waktu trigger merah MEOWS pertama; titik nol untuk target waktu (contoh: evaluasi < 10 menit).
+     * Titik nol target waktu (contoh: evaluasi < 10 menit).
+     * Maternal: trigger merah MEOWS pertama; neonatal: zona merah pemantauan bayi pertama.
+     *
+     * @param string $jenis maternal | neonatal
      */
-    public function trigger_merah($id_kunjungan)
+    public function trigger_merah($id_kunjungan, $jenis = 'maternal')
     {
+        if ($jenis === 'neonatal') {
+            $row = $this->db
+                ->select_min('waktu_monitoring', 'waktu')
+                ->where('id_kunjungan', $id_kunjungan)
+                ->where('zona', 'merah')
+                ->get('t_neonatus_monitoring')
+                ->row_array();
+
+            return $row ? $row['waktu'] : null;
+        }
+
         $row = $this->db
             ->select_min('waktu_observasi', 'waktu')
             ->where('id_kunjungan', $id_kunjungan)
@@ -166,6 +199,356 @@ class Stabilisasi_model extends CI_Model
         }
 
         return null;
+    }
+
+    /**
+     * Menyusun nilai klinis bayi untuk penilaian otomatis butir neonatal.
+     * Nilai pemantauan diambil dari baris terbaru yang mengisi parameter tersebut, karena
+     * tidak setiap pemantauan mengukur semua parameter (contoh: GDS).
+     *
+     * @param array $monitoring baris pemantauan bayi, terbaru lebih dulu
+     * @param array|null $persalinan baris t_neonatus_persalinan
+     * @param array $apgar [menit => baris t_neonatus_apgar]
+     * @param array|null $penyulit baris t_neonatus_penyulit
+     * @return array [nama nilai => ['nilai' => ..., 'waktu' => datetime|null]]; nilai null = belum diketahui
+     */
+    public function konteks_neonatal(array $monitoring, $persalinan, array $apgar, $penyulit)
+    {
+        $konteks = [];
+
+        foreach (['downes_skor', 'napas_per_menit', 'nadi_per_menit', 'suhu_celsius', 'gds_mgdl', 'crt_detik'] as $field) {
+            $konteks[$field] = ['nilai' => null, 'waktu' => null];
+
+            foreach ($monitoring as $row) {
+                if (isset($row[$field]) && $row[$field] !== '') {
+                    $konteks[$field] = [
+                        'nilai' => (float) $row[$field],
+                        'waktu' => $row['waktu_monitoring']
+                    ];
+
+                    break;
+                }
+            }
+        }
+
+        foreach (['bb_gram', 'usia_gestasi_minggu'] as $field) {
+            $konteks[$field] = [
+                'nilai' => $persalinan && $persalinan[$field] !== null ? (float) $persalinan[$field] : null,
+                'waktu' => null
+            ];
+        }
+
+        foreach ([1, 5] as $menit) {
+            $skor = isset($apgar[$menit]['skor']) ? $apgar[$menit]['skor'] : null;
+            $konteks['apgar_' . $menit] = [
+                'nilai' => $skor !== null ? (float) $skor : null,
+                'waktu' => null
+            ];
+        }
+
+        // Kolom penyulit bertipe SET; NULL berarti kategori belum diisi, bukan "tidak ada".
+        $pilihan = function ($kolom, $nilai) use ($penyulit) {
+            if (!$penyulit || $penyulit[$kolom] === null) {
+                return null;
+            }
+
+            return in_array($nilai, explode(',', $penyulit[$kolom]), true);
+        };
+
+        $konteks['ketuban_mekonium'] = ['nilai' => $pilihan('penyulit_ketuban', 'mekonium'), 'waktu' => null];
+        $konteks['ibu_demam'] = ['nilai' => $pilihan('penyulit_ketuban', 'ibu_demam'), 'waktu' => null];
+        $konteks['ibu_dm'] = ['nilai' => $pilihan('penyulit_ibu', 'dm'), 'waktu' => null];
+
+        return $konteks;
+    }
+
+    /**
+     * Menilai kode_aturan neonatal dari konteks_neonatal().
+     * Syarat dalam satu aturan digabung dengan "atau"; daftar aturan ada di config stabilisasi.
+     *
+     * @return array|null ['terpenuhi' => bool, 'teks' => string]; null bila belum dapat dinilai
+     */
+    public function evaluasi_aturan_neonatal($kode_aturan, array $konteks)
+    {
+        $aturan = $this->config->item('stabilisasi_aturan_neonatal');
+
+        if (!$kode_aturan || !isset($aturan[$kode_aturan])) {
+            return null;
+        }
+
+        $label = $this->config->item('stabilisasi_nilai_neonatal');
+        $terpenuhi = false;
+        $semua_terukur = true;
+        $teks = [];
+
+        foreach ($aturan[$kode_aturan] as $syarat) {
+            list($nama, $operator, $ambang) = $syarat;
+            $nilai = isset($konteks[$nama]) ? $konteks[$nama]['nilai'] : null;
+
+            if ($nilai === null) {
+                $semua_terukur = false;
+
+                continue;
+            }
+
+            if ($this->bandingkan($nilai, $operator, $ambang)) {
+                $terpenuhi = true;
+            }
+
+            $teks[$nama] = $this->teks_nilai($label[$nama], $nilai, $konteks[$nama]['waktu']);
+        }
+
+        // Tanpa syarat yang terpenuhi, hasil "tidak terpenuhi" baru sahih bila semua syarat terukur.
+        if (!$terpenuhi && !$semua_terukur) {
+            return null;
+        }
+
+        return [
+            'terpenuhi' => $terpenuhi,
+            // Kunci $teks = nama nilai, sehingga nilai yang dipakai dua syarat hanya tampil sekali.
+            'teks' => implode('; ', $teks)
+        ];
+    }
+
+    /**
+     * Saran level ESI bayi: level paling gawat dari kriteria disposisi yang terpenuhi.
+     * Status tersimpan petugas didahulukan; butir yang belum dinilai memakai saran otomatis.
+     *
+     * @param array $aturan_otomatis [id_item => hasil evaluasi_aturan_neonatal() atau null]
+     * @return array ['level' => int|null, 'dasar' => [id_item, ...]]
+     */
+    public function saran_esi(array $items, array $pelaksanaan, array $aturan_otomatis)
+    {
+        $level = null;
+        $dasar = [];
+
+        foreach ($items as $id_item => $item) {
+            if ($item['komponen'] !== 'disposisi_esi' || $item['esi_level'] === null) {
+                continue;
+            }
+
+            $status = isset($pelaksanaan[$id_item]) ? $pelaksanaan[$id_item]['status'] : 'belum';
+
+            if ($status === 'belum' && !empty($aturan_otomatis[$id_item])) {
+                $status = $aturan_otomatis[$id_item]['terpenuhi'] ? 'terpenuhi' : 'tidak_terpenuhi';
+            }
+
+            if ($status !== 'terpenuhi') {
+                continue;
+            }
+
+            $dasar[] = $id_item;
+            $level = $level === null ? (int) $item['esi_level'] : min($level, (int) $item['esi_level']);
+        }
+
+        return [
+            'level' => $level,
+            'dasar' => $dasar
+        ];
+    }
+
+    /**
+     * Saran protokol stabilisasi bayi dari diagnosis ICD-10 (utama dan penyerta).
+     *
+     * @param array $kode_icd10 [urutan => kode ICD-10]
+     * @return array [id_diagnosis => [kode ICD-10 pemicu, ...]]
+     */
+    public function saran_diagnosis_neonatal(array $kode_icd10)
+    {
+        $peta = $this->config->item('stabilisasi_protokol_icd10');
+        $pemicu = [];
+
+        foreach ($kode_icd10 as $kode) {
+            if (isset($peta[$kode])) {
+                $pemicu[$peta[$kode]][] = $kode;
+            }
+        }
+
+        if (!$pemicu) {
+            return [];
+        }
+
+        $rows = $this->db
+            ->select('id_diagnosis, kode')
+            ->where_in('kode', array_keys($pemicu))
+            ->where('jenis', 'neonatal')
+            ->where('id_active', 1)
+            ->get('m_diagnosis_ponek')
+            ->result_array();
+
+        $saran = [];
+        foreach ($rows as $row) {
+            $saran[(int) $row['id_diagnosis']] = $pemicu[$row['kode']];
+        }
+
+        return $saran;
+    }
+
+    /**
+     * Memisahkan butir stabilisasi menjadi kriteria terpenuhi, tindakan terlaksana (kronologis),
+     * dan tindakan wajib/alternatif yang belum terlaksana. Dipakai ringkasan rujukan ibu dan bayi.
+     * Kriteria disposisi ESI tidak masuk daftar kriteria karena dilaporkan sebagai disposisi.
+     *
+     * @param array $komponen label komponen (config stabilisasi_komponen atau _neonatal)
+     */
+    public function pisah_sbar(array $items, array $pelaksanaan, array $komponen)
+    {
+        $dilakukan = [];
+        $belum = [];
+        $kriteria = [];
+        $alternatif_tertangani = [];
+
+        // Kelompok alternatif dianggap tertangani bila salah satu anggotanya dilakukan atau sedang berjalan.
+        foreach ($items as $id_item => $item) {
+            $row = isset($pelaksanaan[$id_item]) ? $pelaksanaan[$id_item] : null;
+            if ($item['sifat'] === 'alternatif' && $row && in_array($row['status'], ['dilakukan', 'dalam_proses'], true)) {
+                $alternatif_tertangani[$item['kelompok_alternatif']] = true;
+            }
+        }
+
+        foreach ($items as $id_item => $item) {
+            $row = isset($pelaksanaan[$id_item]) ? $pelaksanaan[$id_item] : null;
+            $status = $row ? $row['status'] : 'belum';
+
+            if ($item['jenis'] === 'kriteria') {
+                if ($status === 'terpenuhi' && $item['komponen'] !== 'disposisi_esi') {
+                    $kriteria[] = $item['teks_standar'] . ($row['detail_tindakan'] ? ' (' . $row['detail_tindakan'] . ')' : '');
+                }
+
+                continue;
+            }
+
+            if (in_array($status, ['dilakukan', 'dalam_proses'], true)) {
+                // Detail isian petugas (contoh "3 lpm") baru bermakna bila disertai komponennya;
+                // teks protokol hanya dipakai bila petugas tidak menulis detail.
+                $dilakukan[] = [
+                    'waktu' => $row['waktu_pelaksanaan'],
+                    'komponen' => isset($komponen[$item['komponen']]) ? $komponen[$item['komponen']] : $item['komponen'],
+                    'teks' => $row['detail_tindakan'] ?: $item['teks_standar'],
+                    'proses' => $status === 'dalam_proses'
+                ];
+
+                continue;
+            }
+
+            $perlu = $item['sifat'] === 'wajib'
+                || ($item['sifat'] === 'alternatif' && empty($alternatif_tertangani[$item['kelompok_alternatif']]));
+
+            if ($perlu && $status !== 'tidak_diperlukan') {
+                $belum[] = [
+                    'teks' => $item['teks_standar'],
+                    'alasan' => $row ? $row['alasan'] : null,
+                    'status' => $status
+                ];
+            }
+        }
+
+        usort($dilakukan, function ($a, $b) {
+            return strcmp($a['waktu'] ?: '9999', $b['waktu'] ?: '9999');
+        });
+
+        return [
+            'dilakukan' => $dilakukan,
+            'belum' => $belum,
+            'kriteria' => $kriteria
+        ];
+    }
+
+    /**
+     * Penanda disposisi ESI bayi untuk header rekam medis dan lembar rujukan.
+     *
+     * @param bool $ada_protokol sudah ada protokol stabilisasi terpilih
+     * @param array|null $disposisi baris t_neonatus_disposisi_esi
+     * @param array $saran hasil saran_esi()
+     */
+    public function flags_disposisi($ada_protokol, $disposisi, array $saran)
+    {
+        $flags = [];
+
+        if ($ada_protokol && !$disposisi) {
+            $flags[] = [
+                'level' => 'data',
+                'text' => 'Disposisi triase ESI bayi belum ditetapkan di tab Stabilisasi & disposisi ESI.'
+            ];
+        }
+
+        // Kondisi bayi dapat memburuk setelah disposisi disimpan; saran yang lebih gawat harus terlihat.
+        if (
+            $disposisi
+            && $saran['level'] !== null
+            && $saran['level'] < (int) $disposisi['esi_level']
+        ) {
+            $flags[] = [
+                'level' => 'bahaya',
+                'text' => 'Saran disposisi kini ESI ' . $saran['level']
+                    . ', lebih gawat dari ESI ' . (int) $disposisi['esi_level'] . ' yang tersimpan.'
+            ];
+        }
+
+        return $flags;
+    }
+
+    public function disposisi_esi($id_kunjungan)
+    {
+        return $this->db
+            ->get_where('t_neonatus_disposisi_esi', ['id_kunjungan' => $id_kunjungan])
+            ->row_array();
+    }
+
+    /**
+     * @param array $data esi_level_saran, esi_level, alasan_beda, id_user
+     */
+    public function save_disposisi_esi($id_kunjungan, array $data)
+    {
+        return $this->transaction(function () use ($id_kunjungan, $data) {
+            if ($this->disposisi_esi($id_kunjungan)) {
+                $this->db
+                    ->where('id_kunjungan', $id_kunjungan)
+                    ->update('t_neonatus_disposisi_esi', $data);
+            } else {
+                $this->db->insert('t_neonatus_disposisi_esi', $data + ['id_kunjungan' => $id_kunjungan]);
+            }
+        });
+    }
+
+    private function bandingkan($nilai, $operator, $ambang)
+    {
+        switch ($operator) {
+            case '<':
+                return $nilai < $ambang;
+            case '<=':
+                return $nilai <= $ambang;
+            case '>':
+                return $nilai > $ambang;
+            case '>=':
+                return $nilai >= $ambang;
+            case '=':
+                return $nilai === $ambang;
+        }
+
+        return false;
+    }
+
+    private function teks_nilai(array $label, $nilai, $waktu)
+    {
+        list($nama, $satuan) = $label;
+
+        if ($satuan === null) {
+            return $nama . ': ' . ($nilai ? 'ya' : 'tidak');
+        }
+
+        // Angka bulat ditampilkan tanpa desimal; desimal memakai koma sesuai penulisan Indonesia.
+        $angka = floor($nilai) == $nilai
+            ? (string) (int) $nilai
+            : str_replace('.', ',', rtrim(rtrim(number_format($nilai, 2, '.', ''), '0'), '.'));
+        $teks = trim($nama . ' ' . $angka . ' ' . $satuan);
+
+        // Nilai pemantauan bisa berasal dari jam sebelumnya, jadi waktunya ikut ditampilkan.
+        if ($waktu) {
+            $teks .= ' (' . date('d/m H:i', strtotime($waktu)) . ')';
+        }
+
+        return $teks;
     }
 
     /**

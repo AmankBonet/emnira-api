@@ -95,6 +95,14 @@ $nips_js = [
 
         <section class="mb-4" aria-labelledby="judul-tindakan-bayi">
             <h3 class="h6 border-bottom pb-2 mb-3" id="judul-tindakan-bayi">Tindakan stabilisasi prarujukan yang telah diberikan</h3>
+            <?php // Bila protokol sudah dipilih, checklist protokol menjadi catatan utama agar tindakan tidak dicatat dua kali. ?>
+            <?php if (!empty($diagnosis_kunjungan)): ?>
+                <div class="alert alert-info small py-2" role="note">
+                    Protokol stabilisasi sudah dipilih. Catat tindakan pada checklist di tab
+                    <a href="<?= site_url('web/rm/' . $id . '?tab=stabilisasi') ?>">Stabilisasi &amp; disposisi ESI</a>;
+                    tabel ini hanya untuk tindakan di luar protokol.
+                </div>
+            <?php endif; ?>
             <div class="table-responsive">
                 <table class="table table-sm align-middle mb-0 neo-tindakan">
                     <thead>

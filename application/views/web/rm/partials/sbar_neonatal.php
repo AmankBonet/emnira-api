@@ -20,6 +20,29 @@ $sbar_judul = [
             </div>
         </div>
 
+        <?php // Disposisi ESI paling atas: RS tujuan membaca urgensi sebelum membaca narasi SBAR. ?>
+        <?php if ($sbar_data['protokol']): ?>
+            <?php
+            $disposisi = $sbar_data['disposisi_esi'];
+            $esi = $disposisi && isset($sbar_data['esi_neonatal'][(int) $disposisi['esi_level']])
+                ? $sbar_data['esi_neonatal'][(int) $disposisi['esi_level']]
+                : null;
+            $persen = $sbar_data['stabilisasi_ringkasan']['persen'];
+            ?>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-3 small">
+                <?php if ($esi): ?>
+                    <span class="badge text-bg-<?= html_escape($esi['warna']) ?> fs-6"><?= html_escape($esi['label']) ?></span>
+                    <span class="text-secondary"><?= html_escape($esi['target']) ?></span>
+                <?php else: ?>
+                    <span class="badge text-bg-light border">Disposisi ESI belum ditetapkan</span>
+                <?php endif; ?>
+                <span class="text-secondary ms-md-3">
+                    Protokol: <?= html_escape(implode(', ', array_column($sbar_data['protokol'], 'kode'))) ?>
+                    · kelengkapan <?= $persen === null ? '—' : (int) $persen . '%' ?>
+                </span>
+            </div>
+        <?php endif; ?>
+
         <dl class="sbar-neo mb-0">
             <?php foreach ($sbar_judul as $huruf => $judul): ?>
                 <dt><span class="sbar-neo-huruf"><?= $huruf ?></span> <?= html_escape($judul) ?></dt>
