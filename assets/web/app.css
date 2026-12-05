@@ -880,6 +880,44 @@ select.neo-vital[data-zona="merah"] { border-color: #f1aeb5; background-color: #
 .neo-zona[data-zona="merah"] { border-left-color: #dc3545; background: #fdf3f4; }
 
 .neo-table th { font-size: .68rem; }
+
+/* Tabel tindakan stabilisasi prarujukan bayi */
+.neo-tindakan th[scope="row"] { min-width: 12rem; font-size: .85rem; }
+.neo-tindakan .neo-tindakan-status { width: 10rem; }
+.neo-tindakan .neo-tindakan-waktu { width: 13rem; }
+.neo-tindakan input[type="datetime-local"]:disabled { background-color: #f4f6f8; }
+
+/* Persalinan, APGAR & resusitasi bayi */
+.neo-skrining { padding: .85rem 1rem; border: 1px solid #f1c6cb; border-radius: .75rem; background: #fdf6f7; }
+.neo-skrining .text-uppercase { color: #842029; letter-spacing: .04em; }
+.neo-durasi { display: flex; align-items: baseline; gap: .4rem; min-height: calc(1.5em + .75rem + 2px); padding: .375rem .75rem; border: 1px solid #dee2e6; border-radius: .375rem; background: #f8fafb; }
+.neo-durasi small { color: #617382; }
+.neo-durasi[data-zona="hijau"] { border-color: #a3cfbb; background: #f1f9f4; }
+.neo-durasi[data-zona="kuning"] { border-color: #f0cf73; background: #fffcf2; color: #664d03; }
+.neo-apgar th[scope="row"] { min-width: 13rem; font-size: .85rem; }
+.neo-apgar td { min-width: 7.5rem; }
+.neo-apgar tfoot th, .neo-apgar tfoot td { background: #f8fafb; }
+.neo-pilihan { display: flex; gap: .6rem; align-items: flex-start; padding: .6rem .75rem; border: 1px solid #dee2e6; border-radius: .6rem; font-size: .88rem; cursor: pointer; }
+.neo-pilihan:has(input:checked) { border-color: #198754; background: #f1f9f4; }
+.neo-text-hijau { color: #146c43; }
+.neo-pelengkap-angka { max-width: 8rem; }
+
+/* Lembar rujukan neonatus (SBAR) */
+.neo-lengkap { display: flex; gap: .6rem; align-items: flex-start; height: 100%; padding: .55rem .75rem; border: 1px solid #dee2e6; border-left-width: 4px; border-radius: .6rem; color: inherit; text-decoration: none; font-size: .88rem; }
+.neo-lengkap:hover { background: #f8fafb; }
+.neo-lengkap > span:first-child { font-weight: 700; }
+.neo-lengkap small { color: #617382; }
+.neo-lengkap.is-ok { border-left-color: #198754; }
+.neo-lengkap.is-ok > span:first-child { color: #198754; }
+.neo-lengkap.is-kurang { border-left-color: #e0a800; }
+.neo-lengkap.is-kurang > span:first-child { color: #8a6100; }
+.neo-lengkap.is-wajib { border-left-color: #dc3545; background: #fdf3f4; }
+.neo-lengkap.is-wajib > span:first-child, .neo-lengkap.is-wajib small { color: #b42318; }
+.sbar-neo { display: grid; grid-template-columns: minmax(0, 1fr); gap: .35rem; font-size: .9rem; }
+.sbar-neo dt { display: flex; align-items: center; gap: .5rem; margin-top: .5rem; font-weight: 700; }
+.sbar-neo dd { margin: 0 0 0 2.4rem; line-height: 1.5; }
+.sbar-neo-huruf { width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border-radius: .5rem; background: var(--app-primary); color: #fff; font-size: .9rem; }
+.neo-pratinjau { display: block; width: 100%; height: 75vh; min-height: 520px; border: 1px solid #dee2e6; border-radius: .6rem; background: #e9eef2; }
 .neo-table th .d-block { font-size: .66rem; color: #8395a3; letter-spacing: 0; }
 .neo-cell { display: inline-block; min-width: 2.6rem; padding: .15rem .4rem; border-radius: .35rem; border: 1px solid; font-variant-numeric: tabular-nums; text-align: center; }
 .neo-hijau { background: #f1f9f4; border-color: #a3cfbb; color: #0f5132; }
@@ -924,6 +962,27 @@ select.neo-vital[data-zona="merah"] { border-color: #f1aeb5; background-color: #
 [data-bs-theme="dark"] select.neo-vital[data-zona="kuning"] { background-color: var(--app-tint-warning); border-color: #8a6a12; }
 [data-bs-theme="dark"] .neo-vital[data-zona="merah"] .form-control,
 [data-bs-theme="dark"] select.neo-vital[data-zona="merah"] { background-color: var(--app-tint-danger); border-color: #8c2f39; color: #f8c4ca; }
+[data-bs-theme="dark"] .neo-tindakan input[type="datetime-local"]:disabled,
+[data-bs-theme="dark"] .neo-durasi,
+[data-bs-theme="dark"] .neo-apgar tfoot th,
+[data-bs-theme="dark"] .neo-apgar tfoot td { background-color: var(--bs-tertiary-bg); border-color: var(--bs-border-color); }
+[data-bs-theme="dark"] .neo-durasi small { color: var(--app-dark-muted); }
+[data-bs-theme="dark"] .neo-durasi[data-zona="hijau"] { background: var(--app-tint-success); border-color: #2e7d57; }
+[data-bs-theme="dark"] .neo-durasi[data-zona="kuning"] { background: var(--app-tint-warning); border-color: #8a6a12; color: #f3d27a; }
+[data-bs-theme="dark"] .neo-skrining { background: var(--app-tint-danger); border-color: #8c2f39; }
+[data-bs-theme="dark"] .neo-skrining .text-uppercase { color: #f1a7af; }
+[data-bs-theme="dark"] .neo-pilihan { border-color: var(--bs-border-color); }
+[data-bs-theme="dark"] .neo-pilihan:has(input:checked) { background: var(--app-tint-success); border-color: #2e7d57; }
+[data-bs-theme="dark"] .neo-text-hijau { color: #7fd3a5; }
+[data-bs-theme="dark"] .neo-lengkap,
+[data-bs-theme="dark"] .neo-pratinjau { border-top-color: var(--bs-border-color); border-right-color: var(--bs-border-color); border-bottom-color: var(--bs-border-color); }
+[data-bs-theme="dark"] .neo-lengkap:hover { background: var(--bs-tertiary-bg); }
+[data-bs-theme="dark"] .neo-lengkap small { color: var(--app-dark-muted); }
+[data-bs-theme="dark"] .neo-lengkap.is-ok > span:first-child { color: #7fd3a5; }
+[data-bs-theme="dark"] .neo-lengkap.is-kurang > span:first-child { color: #f3d27a; }
+[data-bs-theme="dark"] .neo-lengkap.is-wajib { background: var(--app-tint-danger); }
+[data-bs-theme="dark"] .neo-lengkap.is-wajib > span:first-child,
+[data-bs-theme="dark"] .neo-lengkap.is-wajib small { color: #f1a7af; }
 @media (max-width: 575.98px) {
     .neo-jadwal { justify-items: start; text-align: left; }
 }

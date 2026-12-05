@@ -62,9 +62,9 @@ $rows = $is_bayi ? [
             </p>
         <?php endif; ?>
         <div class="alert alert-info small mt-3 mb-0">
-            Pemantauan skor Downes &amp; tanda vital sudah tersedia di tab <strong>Downes &amp; tanda vital</strong>.
-            Tab klinis lain (persalinan &amp; antropometri, APGAR, resusitasi, penyulit, diagnosis, stabilisasi, NIPS)
-            sedang disiapkan.
+            Data klinis bayi diisi di tab <strong>Persalinan &amp; antropometri</strong>, <strong>APGAR &amp; resusitasi</strong>,
+            <strong>Penyulit &amp; diagnosis</strong>, <strong>Imunisasi, stabilisasi &amp; NIPS</strong>,
+            dan <strong>Downes &amp; tanda vital</strong>. Periksa <strong>Lembar rujukan (SBAR)</strong> sebelum mengirim.
         </div>
     <?php endif; ?>
 </div>

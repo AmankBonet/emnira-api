@@ -91,6 +91,20 @@ class Rujukan_masuk extends Web_Controller
         $this->load->library('ringkasan_rujukan');
         $data = $this->ringkasan_rujukan->build($patient);
 
+        // Bayi: isi utama diganti lembar SBAR neonatus; status, terima/tolak, dan umpan balik tetap sama.
+        $is_bayi = $patient['jenis'] === 'neonatal';
+        $data['is_bayi'] = $is_bayi;
+        $data['lembar_bayi'] = null;
+
+        if ($is_bayi) {
+            $this->load->library('ringkasan_neonatal');
+            $lembar = $this->ringkasan_neonatal->build($patient);
+            $data['lembar_bayi'] = $lembar;
+            $data['flags'] = $lembar['flags'];
+            $data['umur'] = $lembar['umur'];
+            $data['page_scripts'] = ['assets/web/sbar-salin.js'];
+        }
+
         $this->audit('lihat_rujukan', (int) $patient['id_kunjungan']);
 
         // Pilihan faskes pengganti bila rujukan dialihkan: semua faskes selain perujuk dan diri sendiri.

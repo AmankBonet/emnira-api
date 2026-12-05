@@ -55,7 +55,7 @@ $route['translate_uri_dashes'] = FALSE;
 
 // Halaman entri rekam medis per kunjungan pasien.
 $route['web/rm/(:num)'] = 'web/rm_detail/index/$1';
-$route['web/rm/(:num)/(save_gpa|save_riwayat|save_kondisi|save_vital|save_triase|save_pemeriksaan|save_lab|save_monitoring|save_diagnosis|save_stabilisasi|kirim|batal_kirim|berangkat|pdf)'] = 'web/rm_detail/$2/$1';
+$route['web/rm/(:num)/(save_gpa|save_riwayat|save_kondisi|save_vital|save_triase|save_pemeriksaan|save_lab|save_persalinan|save_apgar|save_penyulit|save_perawatan|save_monitoring|save_diagnosis|save_stabilisasi|kirim|batal_kirim|berangkat|pdf)'] = 'web/rm_detail/$2/$1';
 $route['web/rm/(:num)/delete_vital/(:num)'] = 'web/rm_detail/delete_vital/$1/$2';
 $route['web/rm/(:num)/delete_pemeriksaan/(:num)'] = 'web/rm_detail/delete_pemeriksaan/$1/$2';
 $route['web/rm/(:num)/delete_triase/(:num)'] = 'web/rm_detail/delete_triase/$1/$2';

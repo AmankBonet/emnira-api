@@ -48,6 +48,25 @@ $tab_status = [
     'stabilisasi' => $stabilisasi_ringkasan['persen'] !== null
         ? $stabilisasi_ringkasan['persen'] . '%'
         : null,
+    // Langkah persalinan ditandai dengan berat lahir bila sudah ada; resusitasi saja belum dihitung.
+    'persalinan' => $persalinan_bayi && $persalinan_bayi['bb_gram'] !== null
+        ? (int) $persalinan_bayi['bb_gram'] . ' g'
+        : ($persalinan_bayi && ($persalinan_bayi['cara_persalinan'] || $persalinan_bayi['usia_gestasi_minggu'] !== null) ? 'Terisi' : null),
+    'apgar' => isset($apgar_bayi[1], $apgar_bayi[5])
+        ? (int) $apgar_bayi[1]['skor'] . '/' . (int) $apgar_bayi[5]['skor']
+        : ($apgar_bayi ? count($apgar_bayi) . ' menit' : null),
+    // Langkah penyulit ditandai dengan kode diagnosis utama bila sudah ada.
+    'penyulit' => isset($diagnosis_bayi[0])
+        ? $diagnosis_bayi[0]
+        : ($penyulit_bayi ? 'Terisi' : null),
+    // Lembar rujukan siap bila syarat wajib kirim (faskes tujuan, diagnosis utama) terpenuhi.
+    'lembar' => $patient['id_faskes_tujuan'] && isset($diagnosis_bayi[0]) ? 'Siap' : null,
+    // Langkah bayi dianggap terisi bila ada checklist, tindakan, atau NIPS yang tersimpan.
+    'perawatan' => $nips_hasil
+        ? 'NIPS ' . (int) $nips_hasil['skor']
+        : ($tindakan_bayi
+            ? count($tindakan_bayi) . ' tindakan'
+            : ($perawatan_bayi && ($perawatan_bayi['imunisasi'] || $perawatan_bayi['perawatan_awal']) ? 'Terisi' : null)),
     'monitoring' => $monitoring_terakhir
         ? ($monitoring_terakhir['downes_skor'] !== null ? 'Downes ' . (int) $monitoring_terakhir['downes_skor'] : count($monitoring_bayi) . ' kali')
         : null
@@ -96,6 +115,18 @@ $fakta = $is_bayi
     ? [
         'Lahir' => $patient['waktu_lahir'] ? date('d/m/Y H:i', strtotime($patient['waktu_lahir'])) : '—',
         'Jenis kelamin' => $patient['jenis_kelamin'] ? $jenis_kelamin_label[$patient['jenis_kelamin']] : '—',
+        // Berat lahir dan usia gestasi paling menentukan tujuan dan cara rujukan bayi.
+        'BB lahir' => $persalinan_bayi && $persalinan_bayi['bb_gram'] !== null
+            ? number_format((int) $persalinan_bayi['bb_gram'], 0, ',', '.') . ' g'
+            : '—',
+        'Usia gestasi' => $persalinan_bayi && $persalinan_bayi['usia_gestasi_minggu'] !== null
+            ? (int) $persalinan_bayi['usia_gestasi_minggu'] . ' minggu'
+            : '—',
+        'Klasifikasi' => $this->diagnosis_bayi->label_klasifikasi($penyulit_bayi) ?: '—',
+        'Diagnosis' => isset($diagnosis_bayi[0]) ? $diagnosis_bayi[0] : '—',
+        'APGAR 1/5' => isset($apgar_bayi[1]) || isset($apgar_bayi[5])
+            ? (isset($apgar_bayi[1]) ? (int) $apgar_bayi[1]['skor'] : '–') . ' / ' . (isset($apgar_bayi[5]) ? (int) $apgar_bayi[5]['skor'] : '–')
+            : '—',
         'Ibu' => $patient['nama_ibu_tertaut'] ?: ($patient['nama_ibu'] ?: '—'),
         'Faskes perujuk' => $patient['nama_faskes_perujuk'] ?: '—',
         'Faskes tujuan' => $patient['nama_faskes_tujuan'] ?: '—'
@@ -188,11 +219,24 @@ $fakta = $is_bayi
         if (!$patient['id_faskes_tujuan']) {
             $kurang[] = 'faskes tujuan belum ditentukan';
         }
-        if (!$observasi_terakhir) {
-            $kurang[] = 'belum ada observasi MEOWS';
-        }
-        if (!$diagnosis_kunjungan) {
-            $kurang[] = 'diagnosa kerja belum dipilih';
+        if ($is_bayi) {
+            // Diagnosis utama bayi diperiksa ulang di server saat kirim; sisanya hanya pengingat.
+            if (!isset($diagnosis_bayi[0])) {
+                $kurang[] = 'diagnosis utama bayi belum diisi (wajib)';
+            }
+            if (!$persalinan_bayi || $persalinan_bayi['bb_gram'] === null) {
+                $kurang[] = 'berat lahir belum diisi';
+            }
+            if (!$monitoring_terakhir) {
+                $kurang[] = 'belum ada pemantauan Downes';
+            }
+        } else {
+            if (!$observasi_terakhir) {
+                $kurang[] = 'belum ada observasi MEOWS';
+            }
+            if (!$diagnosis_kunjungan) {
+                $kurang[] = 'diagnosa kerja belum dipilih';
+            }
         }
         ?>
         <section class="rm-status mb-3" aria-label="Status rujukan">
@@ -200,7 +244,9 @@ $fakta = $is_bayi
                 <span class="badge <?= $status['badge'] ?>"><?= html_escape($status['label']) ?></span>
                 <span class="small">
                     <?php if ($patient['status_rujukan'] === 'draf' && $is_bayi): ?>
-                        Rujukan bayi dapat dikirim setelah data klinis neonatal tersedia.
+                        <?= $akses_rm['edit']
+                            ? 'Lengkapi data bayi, periksa tab Lembar rujukan, lalu kirim ke faskes tujuan.'
+                            : 'Rujukan belum dikirim.' ?>
                     <?php elseif ($patient['status_rujukan'] === 'draf'): ?>
                         <?= $akses_rm['edit'] ? 'Lengkapi data lalu kirim rujukan ke faskes tujuan.' : 'Rujukan belum dikirim.' ?>
                     <?php else: ?>
@@ -251,9 +297,7 @@ $fakta = $is_bayi
                 <?php if ($akses_rm['peran'] === 'tujuan'): ?>
                     <a class="btn btn-sm btn-outline-primary" href="<?= html_escape(site_url('web/rujukan/' . $id)) ?>">Ringkasan SBAR</a>
                 <?php endif; ?>
-                <?php if (!$is_bayi): ?>
-                    <a class="btn btn-sm btn-outline-secondary" href="<?= html_escape(site_url('web/rm/' . $id . '/pdf')) ?>" target="_blank" rel="noopener" title="Buka ringkasan rujukan dalam PDF">PDF</a>
-                <?php endif; ?>
+                <a class="btn btn-sm btn-outline-secondary" href="<?= html_escape(site_url('web/rm/' . $id . '/pdf')) ?>" target="_blank" rel="noopener" title="Buka <?= $is_bayi ? 'lembar rujukan neonatus' : 'ringkasan rujukan' ?> dalam PDF">PDF</a>
             </div>
         </section>
 
@@ -348,9 +392,14 @@ $fakta = $is_bayi
             <?php
             // Form dinonaktifkan untuk mode baca; tab vital dan pemeriksaan tetap aktif selama
             // observasi masih boleh ditambah (termasuk saat pasien dalam perjalanan rujukan).
-            $form_aktif = in_array($tab, ['triase', 'vital', 'pemeriksaan', 'monitoring'], true)
-                ? $akses_rm['observasi']
-                : $akses_rm['edit'];
+            // Lembar rujukan tidak berisi form, dan tombol salin/PDF harus tetap aktif setelah dikirim.
+            if ($tab === 'lembar') {
+                $form_aktif = true;
+            } else {
+                $form_aktif = in_array($tab, ['triase', 'vital', 'pemeriksaan', 'monitoring'], true)
+                    ? $akses_rm['observasi']
+                    : $akses_rm['edit'];
+            }
             ?>
             <fieldset class="rm-fieldset <?= $form_aktif ? '' : 'is-readonly' ?>" <?= $form_aktif ? '' : 'disabled' ?>>
                 <?php $this->load->view('web/rm/tabs/' . $tab, [

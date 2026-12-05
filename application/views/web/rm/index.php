@@ -612,8 +612,8 @@ foreach ($status_rujukan as $key => $definisi) {
                 </div>
 
                 <div class="alert alert-info small mt-4 mb-0">
-                    Data klinis bayi (persalinan, APGAR, resusitasi, skor Downes, stabilisasi) diisi di rekam medis bayi
-                    dan tersedia pada tahap berikutnya. Sampai saat itu, rujukan bayi belum dapat dikirim.
+                    Data klinis bayi (persalinan, APGAR, penyulit, diagnosis, imunisasi, stabilisasi, NIPS, skor Downes)
+                    diisi di rekam medis bayi setelah bayi disimpan. Rujukan dapat dikirim setelah diagnosis utama diisi.
                 </div>
             </div>
             <div class="modal-footer">

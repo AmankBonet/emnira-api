@@ -93,6 +93,20 @@ $skor_maks = max(10, $tren ? max(array_map('intval', array_column($tren, 'meows_
             </div>
         </section>
 
+        <?php if ($is_bayi): ?>
+            <?php // Rujukan bayi: SBAR dan lembar rujukan neonatus dari libraries/Ringkasan_neonatal.php. ?>
+            <?php $this->load->view('web/rm/partials/sbar_neonatal', [
+                'sbar_data' => $lembar_bayi,
+                'id' => $id
+            ]); ?>
+
+            <section class="card shadow-sm mb-3">
+                <div class="card-body p-4">
+                    <h2 class="h6 fw-bold mb-2">Lembar rujukan neonatus</h2>
+                    <iframe class="neo-pratinjau" src="<?= html_escape(site_url('web/rm/' . $id . '/pdf') . '?html=1') ?>" title="Lembar rujukan neonatus" loading="lazy"></iframe>
+                </div>
+            </section>
+        <?php else: ?>
         <section class="card shadow-sm mb-3 sbar-section">
             <div class="card-body p-4">
                 <h2 class="sbar-title"><span>S</span> Situation</h2>
@@ -344,6 +358,7 @@ $skor_maks = max(10, $tren ? max(array_map('intval', array_column($tren, 'meows_
                 <?php endif; ?>
             </div>
         </section>
+        <?php endif; ?>
 
         <div class="d-flex flex-wrap gap-2">
             <a class="btn btn-sm btn-primary" href="<?= html_escape(site_url('web/rm/' . $id . '/pdf')) ?>" target="_blank" rel="noopener">Buka PDF</a>

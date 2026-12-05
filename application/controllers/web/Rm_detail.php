@@ -12,15 +12,28 @@ class Rm_detail extends Web_Controller
 {
     const MAX_GRAVIDA = 20;
 
-    // Tab rekam medis bayi; tab klinis lain (persalinan, APGAR, stabilisasi) menyusul.
+    // Tab rekam medis bayi, urut sesuai alur pengisian rujukan neonatal.
     private $tabs_bayi = [
         'identitas' => 'Identitas bayi',
-        'monitoring' => 'Downes & tanda vital'
+        'persalinan' => 'Persalinan & antropometri',
+        'apgar' => 'APGAR & resusitasi',
+        'penyulit' => 'Penyulit & diagnosis',
+        'perawatan' => 'Imunisasi, stabilisasi & NIPS',
+        'monitoring' => 'Downes & tanda vital',
+        'lembar' => 'Lembar rujukan (SBAR)'
     ];
 
-    // Aksi yang sudah berlaku untuk pasien bayi.
+    // Aksi yang berlaku untuk pasien bayi; aksi klinis maternal (GPA, MEOWS, dst.) tidak termasuk.
     private $aksi_bayi = [
         'index',
+        'pdf',
+        'kirim',
+        'batal_kirim',
+        'berangkat',
+        'save_persalinan',
+        'save_apgar',
+        'save_penyulit',
+        'save_perawatan',
         'save_monitoring',
         'delete_monitoring'
     ];
@@ -91,6 +104,9 @@ class Rm_detail extends Web_Controller
         $this->load->library('triase');
         $this->load->model('web/Neonatus_monitoring_model', 'monitoring_bayi');
         $this->load->library('downes');
+        $this->load->model('web/Neonatus_perawatan_model', 'perawatan_bayi');
+        $this->load->model('web/Neonatus_persalinan_model', 'persalinan_bayi');
+        $this->load->model('web/Neonatus_diagnosis_model', 'diagnosis_bayi');
     }
 
     public function index($id = '')
@@ -165,8 +181,43 @@ class Rm_detail extends Web_Controller
         $monitoring_bayi = $is_bayi ? $this->monitoring_bayi->listing($id) : [];
         $monitoring_terakhir = $monitoring_bayi ? $monitoring_bayi[0] : null;
 
+        // Imunisasi, tindakan stabilisasi, dan NIPS bayi.
+        $perawatan_bayi = $is_bayi ? $this->perawatan_bayi->find($id) : null;
+        $tindakan_bayi = $is_bayi ? $this->perawatan_bayi->tindakan($id) : [];
+
+        // Persalinan, antropometri, dan APGAR bayi; GPA ibu tertaut menjadi nilai awal status gravida.
+        $persalinan_bayi = $is_bayi ? $this->persalinan_bayi->find($id) : null;
+        $apgar_bayi = $is_bayi ? $this->persalinan_bayi->apgar($id) : [];
+        $gpa_ibu = $is_bayi && $patient['id_kunjungan_ibu']
+            ? $this->obstetri->find_gpa((int) $patient['id_kunjungan_ibu'])
+            : null;
+
+        // Penyulit, klasifikasi lahir, dan diagnosis ICD-10 bayi.
+        $penyulit_bayi = $is_bayi ? $this->diagnosis_bayi->find($id) : null;
+        $diagnosis_bayi = $is_bayi ? $this->diagnosis_bayi->diagnosis($id) : [];
+
         if ($is_bayi) {
-            $flags = array_merge($this->downes->flags($monitoring_terakhir), $flags);
+            $flags = array_merge(
+                $this->downes->flags($monitoring_terakhir),
+                $this->persalinan_bayi->flags($persalinan_bayi, $apgar_bayi, $patient['waktu_lahir']),
+                $this->perawatan_bayi->flags($perawatan_bayi),
+                $flags
+            );
+
+            // Diagnosis utama menjadi alasan rujukan, jadi kekosongannya perlu terlihat sejak awal.
+            if (!isset($diagnosis_bayi[0])) {
+                $flags[] = [
+                    'level' => 'data',
+                    'text' => 'Diagnosis utama bayi (ICD-10) belum diisi di tab Penyulit & diagnosis.'
+                ];
+            }
+        }
+
+        // Lembar rujukan bayi hanya disusun saat tabnya dibuka karena memuat seluruh data klinis.
+        $lembar_bayi = null;
+        if ($is_bayi && $tab === 'lembar') {
+            $this->load->library('ringkasan_neonatal');
+            $lembar_bayi = $this->ringkasan_neonatal->build($patient);
         }
 
         $aturan_otomatis = [];
@@ -194,8 +245,7 @@ class Rm_detail extends Web_Controller
                 'peran' => $peran,
                 'edit' => $this->akses->can_edit($patient),
                 'observasi' => $this->akses->can_add_observasi($patient),
-                // Rujukan bayi baru dapat dikirim setelah data klinis neonatal tersedia (tahap 2).
-                'kirim' => !$is_bayi && $this->akses->can_send($patient),
+                'kirim' => $this->akses->can_send($patient),
                 'batal_kirim' => $this->akses->can_cancel_send($patient)
             ],
             'status_rujukan' => $this->config->item('status_rujukan'),
@@ -207,6 +257,20 @@ class Rm_detail extends Web_Controller
             'monitoring_terakhir_hasil' => $monitoring_terakhir ? $this->downes->hitung($monitoring_terakhir) : null,
             'monitoring_jatuh_tempo' => $this->downes->jatuh_tempo($monitoring_terakhir),
             'downes_rules' => $this->downes->rules(),
+            'perawatan_bayi' => $perawatan_bayi,
+            'tindakan_bayi' => $tindakan_bayi,
+            'perawatan_rules' => $this->perawatan_bayi->rules(),
+            'nips_hasil' => $perawatan_bayi ? $this->perawatan_bayi->hitung_nips($perawatan_bayi) : null,
+            'persalinan_bayi' => $persalinan_bayi,
+            'apgar_bayi' => $apgar_bayi,
+            'persalinan_rules' => $this->persalinan_bayi->rules(),
+            'lama_ketuban_jam' => $this->persalinan_bayi->lama_ketuban_jam($persalinan_bayi, $patient['waktu_lahir']),
+            'kode_gpa_ibu' => $gpa_ibu ? $gpa_ibu['kode_gpa'] : null,
+            'penyulit_bayi' => $penyulit_bayi,
+            'diagnosis_bayi' => $diagnosis_bayi,
+            'diagnosis_rules' => $this->diagnosis_bayi->rules(),
+            'saran_klasifikasi' => $this->diagnosis_bayi->saran_klasifikasi($persalinan_bayi),
+            'lembar_bayi' => $lembar_bayi,
             'tab' => $tab,
             'gpa' => $gpa,
             'riwayat' => $riwayat,
@@ -251,7 +315,13 @@ class Rm_detail extends Web_Controller
             'penolakan' => $this->kunjungan->penolakan_aktif($id),
             'akses_berangkat' => $this->akses->can_record_departure($patient),
             'page_scripts' => $is_bayi
-                ? ['assets/web/rm-detail.js', 'assets/web/rm-neonatal.js']
+                ? [
+                    'assets/web/rm-detail.js',
+                    'assets/web/rm-neonatal.js',
+                    'assets/web/rm-persalinan.js',
+                    'assets/web/rm-perawatan.js',
+                    'assets/web/sbar-salin.js'
+                ]
                 : ['assets/web/rm-detail.js']
         ]);
     }
@@ -1235,6 +1305,14 @@ class Rm_detail extends Web_Controller
             return;
         }
 
+        // Diagnosis utama adalah alasan rujukan bayi; tanpa itu RS tujuan tidak dapat menyiapkan layanan.
+        if ($patient['jenis'] === 'neonatal' && !isset($this->diagnosis_bayi->diagnosis($id)[0])) {
+            $this->session->set_flashdata('error', 'Isi diagnosis utama bayi (ICD-10) sebelum mengirim rujukan.');
+            $this->redirect_tab($id, 'penyulit');
+
+            return;
+        }
+
         $berhasil = $this->kunjungan->ubah_status($id, 'draf', [
             'status_rujukan' => 'dikirim',
             'waktu_dikirim' => date('Y-m-d H:i:s'),
@@ -1262,13 +1340,38 @@ class Rm_detail extends Web_Controller
     public function pdf($id = '')
     {
         $patient = $this->load_patient($id);
+        $is_bayi = $patient['jenis'] === 'neonatal';
 
-        $this->load->library('ringkasan_rujukan');
-        $data = $this->ringkasan_rujukan->build($patient);
+        // Bayi memakai lembar rujukan neonatus; template yang sama juga menjadi pratinjau HTML.
+        if ($is_bayi) {
+            $this->load->library('ringkasan_neonatal');
+            $data = $this->ringkasan_neonatal->build($patient);
+            $view = 'web/pdf/ringkasan_neonatal';
+            $judul = 'Lembar rujukan neonatus ';
+        } else {
+            $this->load->library('ringkasan_rujukan');
+            $data = $this->ringkasan_rujukan->build($patient);
+            $view = 'web/pdf/ringkasan_rujukan';
+            $judul = 'Ringkasan rujukan ';
+        }
+
         $data['patient'] = $patient;
         $data['dicetak_oleh'] = $this->web_user['nama'] ?: $this->web_user['username'];
 
-        $html = $this->load->view('web/pdf/ringkasan_rujukan', $data, true);
+        // Pratinjau di tab Lembar rujukan: HTML biasa tanpa render PDF. Tidak diaudit tersendiri
+        // karena membuka tab rekam medis sudah tercatat sebagai lihat_rm.
+        if ($is_bayi && $this->input->get('html') === '1') {
+            $data['mode'] = 'html';
+            $this->output
+                ->set_content_type('text/html', 'UTF-8')
+                ->set_header('X-Frame-Options: SAMEORIGIN')
+                ->set_output($this->load->view($view, $data, true));
+
+            return;
+        }
+
+        $data['mode'] = 'pdf';
+        $html = $this->load->view($view, $data, true);
         $this->audit($this->input->get('unduh') === '1' ? 'unduh_pdf' : 'lihat_pdf', (int) $patient['id_kunjungan']);
 
         $cache = APPPATH . 'cache/dompdf';
@@ -1296,7 +1399,7 @@ class Rm_detail extends Web_Controller
 
             $canvas = $dompdf->getCanvas();
             $font = $dompdf->getFontMetrics()->getFont('DejaVu Sans');
-            $canvas->page_text(40, 815, 'EMNIRA · Ringkasan rujukan ' . $patient['nama'], $font, 7, [0.48, 0.55, 0.6]);
+            $canvas->page_text(40, 815, 'EMNIRA · ' . $judul . $patient['nama'], $font, 7, [0.48, 0.55, 0.6]);
             $canvas->page_text(500, 815, 'Halaman {PAGE_NUM} dari {PAGE_COUNT}', $font, 7, [0.48, 0.55, 0.6]);
 
             $pdf = $dompdf->output();
@@ -1305,7 +1408,7 @@ class Rm_detail extends Web_Controller
         }
 
         $slug = trim(preg_replace('/[^A-Za-z0-9]+/', '-', $patient['nama'] ?: 'pasien'), '-');
-        $nama_file = 'Rujukan-' . preg_replace('/[^A-Za-z0-9]+/', '', (string) $patient['no_rm']) . '-' . $slug . '-' . date('Ymd') . '.pdf';
+        $nama_file = ($is_bayi ? 'Rujukan-Neonatus-' : 'Rujukan-') . preg_replace('/[^A-Za-z0-9]+/', '', (string) $patient['no_rm']) . '-' . $slug . '-' . date('Ymd') . '.pdf';
         $disposisi = $this->input->get('unduh') === '1' ? 'attachment' : 'inline';
 
         $this->output
@@ -1410,6 +1513,579 @@ class Rm_detail extends Web_Controller
             $berhasil ? 'Waktu pasien berangkat tercatat.' : 'Waktu berangkat gagal dicatat; muat ulang halaman.'
         );
         $this->redirect_tab($id, 'identitas');
+    }
+
+    /**
+     * Riwayat persalinan dan antropometri bayi. Semua isian opsional; satu form untuk seluruh tab.
+     */
+    public function save_persalinan($id = '')
+    {
+        $this->require_post();
+        $patient = $this->load_patient($id, 'edit');
+        $id = (int) $patient['id_kunjungan'];
+
+        $rules = $this->persalinan_bayi->rules();
+        $lahir = $patient['waktu_lahir'] ? strtotime(substr($patient['waktu_lahir'], 0, 16)) : null;
+        $state = [];
+        $data = [];
+        $errors = [];
+
+        $teks = function ($field) {
+            $raw = $this->input->post($field);
+
+            return is_string($raw) ? trim($raw) : '';
+        };
+
+        // Status gravida ibu dengan format yang sama seperti rekam medis ibu (GxPxAx).
+        $gravida = strtoupper($teks('gravida_ibu'));
+        $state['gravida_ibu'] = $gravida;
+        $data['gravida_ibu'] = $gravida === '' ? null : $gravida;
+
+        if ($gravida !== '' && !preg_match('/^G[0-9]{1,2}P[0-9]{1,2}A[0-9]{1,2}$/D', $gravida)) {
+            $errors[] = 'Status gravida ibu harus berformat GxPxAx, contoh G2P1A0.';
+        }
+
+        foreach ($rules['pilihan'] as $field => $pilihan) {
+            $raw = $teks($field);
+            $state[$field] = $raw;
+            $data[$field] = $raw === '' ? null : $raw;
+
+            if ($raw !== '' && !isset($pilihan['opsi'][$raw])) {
+                $errors[] = $pilihan['label'] . ': pilihan tidak valid.';
+            }
+        }
+
+        foreach ($rules['skrining'] as $field => $skrining) {
+            $raw = $teks($field);
+            $state[$field] = $raw;
+            $data[$field] = $raw === '' ? null : $raw;
+
+            if ($raw !== '' && !isset($rules['skrining_hasil'][$raw])) {
+                $errors[] = 'Skrining ' . $skrining['label'] . ': pilihan tidak valid.';
+            }
+        }
+
+        $penyerta = $this->checklist('tindakan_penyerta', $rules['tindakan_penyerta'], null, 'tindakan penyerta', $errors);
+        $state['tindakan_penyerta'] = $penyerta;
+        $data['tindakan_penyerta'] = $penyerta ? implode(',', $penyerta) : null;
+
+        // Uraian "lainnya" hanya berarti bila pilihan Lainnya dicentang, dan sebaliknya.
+        $penyerta_lain = $teks('tindakan_penyerta_lain');
+        $state['tindakan_penyerta_lain'] = $penyerta_lain;
+        $data['tindakan_penyerta_lain'] = $penyerta_lain === '' ? null : $penyerta_lain;
+        $ada_lainnya = in_array('lainnya', $penyerta, true);
+
+        if ($ada_lainnya && $penyerta_lain === '') {
+            $errors[] = 'Tuliskan tindakan penyerta lainnya.';
+        } elseif (!$ada_lainnya && $penyerta_lain !== '') {
+            $errors[] = 'Centang "Lainnya" bila mengisi tindakan penyerta lain.';
+        } elseif (mb_strlen($penyerta_lain) > $rules['tindakan_penyerta_lain_maks']) {
+            $errors[] = 'Tindakan penyerta lainnya maksimal ' . $rules['tindakan_penyerta_lain_maks'] . ' karakter.';
+        }
+
+        // Ketuban pecah terjadi sebelum atau saat bayi lahir, sehingga tidak boleh setelah waktu lahir.
+        $ketuban = $teks('waktu_ketuban_pecah');
+        $state['waktu_ketuban_pecah'] = $ketuban;
+        $data['waktu_ketuban_pecah'] = null;
+
+        if ($ketuban !== '') {
+            $ketuban_obj = DateTime::createFromFormat('!Y-m-d\TH:i', $ketuban);
+
+            if (!$ketuban_obj || $ketuban_obj->format('Y-m-d\TH:i') !== $ketuban) {
+                $errors[] = 'Waktu ketuban pecah tidak valid.';
+            } elseif ($ketuban_obj->getTimestamp() > time() + self::TOLERANSI_WAKTU_DETIK) {
+                $errors[] = 'Waktu ketuban pecah tidak boleh melebihi waktu sekarang.';
+            } elseif ($lahir && $ketuban_obj->getTimestamp() > $lahir) {
+                $errors[] = 'Waktu ketuban pecah tidak boleh setelah bayi lahir.';
+            } else {
+                $data['waktu_ketuban_pecah'] = $ketuban_obj->format('Y-m-d H:i:00');
+            }
+        }
+
+        foreach ($rules['angka'] as $field => $parameter) {
+            $raw = str_replace(',', '.', $teks($field));
+            $state[$field] = $raw;
+            $data[$field] = null;
+
+            if ($raw === '') {
+                continue;
+            }
+
+            $bulat = $parameter['step'] >= 1;
+
+            if (
+                !$this->is_valid_number($raw, $parameter['min'], $parameter['max'])
+                || ($bulat && !ctype_digit($raw))
+            ) {
+                $errors[] = $parameter['label'] . ' harus angka ' . ($bulat ? 'bulat ' : '')
+                    . $parameter['min'] . '–' . $parameter['max'] . ' ' . $parameter['satuan'] . '.';
+
+                continue;
+            }
+
+            $data[$field] = round((float) $raw, $bulat ? 0 : 1);
+        }
+
+        if ($errors) {
+            $this->form_error($id, 'persalinan', $state, array_values(array_unique($errors)));
+
+            return;
+        }
+
+        $data['id_user_pencatat'] = (int) $this->web_user['id_user'];
+
+        if (!$this->persalinan_bayi->simpan($id, $data)) {
+            $this->form_error($id, 'persalinan', $state, ['Data persalinan bayi gagal disimpan. Coba lagi.']);
+
+            return;
+        }
+
+        $this->audit(
+            'ubah_persalinan_bayi',
+            $id,
+            $data['bb_gram'] !== null ? 'BB ' . (int) $data['bb_gram'] . ' g' : null
+        );
+        $this->session->set_flashdata('success', 'Data persalinan dan antropometri bayi berhasil disimpan.');
+        $this->redirect_tab($id, 'persalinan');
+    }
+
+    /**
+     * Skor APGAR per menit dan tahapan resusitasi saat lahir.
+     * Setiap menit diisi lengkap (lima kriteria) atau dikosongkan; menit kosong ikut terhapus.
+     */
+    public function save_apgar($id = '')
+    {
+        $this->require_post();
+        $patient = $this->load_patient($id, 'edit');
+        $id = (int) $patient['id_kunjungan'];
+
+        $rules = $this->persalinan_bayi->rules();
+        $state = [
+            'apgar' => []
+        ];
+        $rows = [];
+        $errors = [];
+
+        $input = $this->input->post('apgar');
+        $input = is_array($input) ? $input : [];
+
+        foreach ($rules['apgar_menit'] as $menit) {
+            $raw = isset($input[$menit]) && is_array($input[$menit]) ? $input[$menit] : [];
+            $row = [
+                'menit' => $menit
+            ];
+            $terisi = 0;
+
+            foreach ($rules['apgar'] as $field => $kriteria) {
+                $nilai = isset($raw[$field]) && is_string($raw[$field]) ? trim($raw[$field]) : '';
+                $state['apgar'][$menit][$field] = $nilai;
+
+                if ($nilai === '') {
+                    continue;
+                }
+
+                if (!in_array($nilai, ['0', '1', '2'], true)) {
+                    $errors[] = 'APGAR menit ke-' . $menit . ' ' . $kriteria['label'] . ': pilihan skor tidak valid.';
+
+                    continue;
+                }
+
+                $row[$field] = (int) $nilai;
+                $terisi++;
+            }
+
+            if ($terisi === 0) {
+                continue;
+            }
+
+            // Skor sebagian akan tampak lebih rendah dari kenyataan, jadi harus lengkap.
+            if ($terisi < count($rules['apgar'])) {
+                $errors[] = 'APGAR menit ke-' . $menit . ': lengkapi kelima kriteria atau kosongkan semuanya.';
+
+                continue;
+            }
+
+            $row['skor'] = $this->persalinan_bayi->hitung_apgar($row)['skor'];
+            $rows[] = $row;
+        }
+
+        $resusitasi = $this->checklist(
+            'resusitasi',
+            $rules['resusitasi'],
+            $rules['resusitasi_tunggal'],
+            'resusitasi',
+            $errors
+        );
+        $state['resusitasi'] = $resusitasi;
+
+        if ($errors) {
+            $this->form_error($id, 'apgar', $state, array_values(array_unique($errors)));
+
+            return;
+        }
+
+        $persalinan = [
+            'resusitasi' => $resusitasi ? implode(',', $resusitasi) : null,
+            'id_user_pencatat' => (int) $this->web_user['id_user']
+        ];
+
+        if (!$this->persalinan_bayi->simpan_apgar($id, $rows, $persalinan)) {
+            $this->form_error($id, 'apgar', $state, ['APGAR dan resusitasi gagal disimpan. Coba lagi.']);
+
+            return;
+        }
+
+        $ringkasan = array_map(function ($row) {
+            return 'menit ' . $row['menit'] . ': ' . $row['skor'];
+        }, $rows);
+
+        $this->audit('ubah_apgar_bayi', $id, $ringkasan ? 'APGAR ' . implode(', ', $ringkasan) : null);
+        $this->session->set_flashdata('success', 'APGAR dan resusitasi bayi berhasil disimpan.');
+        $this->redirect_tab($id, 'apgar');
+    }
+
+    /**
+     * Checklist penyulit kehamilan & persalinan, klasifikasi lahir, dan diagnosis rujukan ICD-10 bayi.
+     * Semua isian boleh disimpan bertahap; diagnosis utama baru diwajibkan saat rujukan dikirim.
+     */
+    public function save_penyulit($id = '')
+    {
+        $this->require_post();
+        $patient = $this->load_patient($id, 'edit');
+        $id = (int) $patient['id_kunjungan'];
+
+        $rules = $this->diagnosis_bayi->rules();
+        $state = [];
+        $data = [];
+        $errors = [];
+
+        $teks = function ($field) {
+            $raw = $this->input->post($field);
+
+            return is_string($raw) ? trim($raw) : '';
+        };
+
+        foreach ($rules['penyulit'] as $kategori => $definisi) {
+            $field = 'penyulit_' . $kategori;
+            $valid = $this->checklist($field, $definisi['opsi'], $definisi['tunggal'], mb_strtolower($definisi['label']), $errors);
+            $state[$field] = $valid;
+            $data[$field] = $valid ? implode(',', $valid) : null;
+        }
+
+        // Isian pelengkap hanya berarti bila pilihan pemicunya dicentang, dan sebaliknya wajib diisi.
+        foreach ($rules['pelengkap'] as $field => $pelengkap) {
+            $raw = $teks($field);
+            $state[$field] = $raw;
+            $data[$field] = null;
+
+            $label_opsi = $rules['penyulit'][$pelengkap['kategori']]['opsi'][$pelengkap['opsi']];
+            $dicentang = in_array($pelengkap['opsi'], $state['penyulit_' . $pelengkap['kategori']], true);
+
+            if (!$dicentang) {
+                if ($raw !== '') {
+                    $errors[] = 'Centang "' . $label_opsi . '" bila mengisi ' . mb_strtolower($pelengkap['label']) . '.';
+                }
+
+                continue;
+            }
+
+            if ($raw === '') {
+                $errors[] = $pelengkap['label'] . ' wajib diisi bila "' . $label_opsi . '" dicentang.';
+
+                continue;
+            }
+
+            if (isset($pelengkap['min'])) {
+                if (!ctype_digit($raw) || (int) $raw < $pelengkap['min'] || (int) $raw > $pelengkap['max']) {
+                    $errors[] = $pelengkap['label'] . ' harus angka ' . $pelengkap['min'] . '–' . $pelengkap['max'] . '.';
+
+                    continue;
+                }
+
+                $data[$field] = (int) $raw;
+
+                continue;
+            }
+
+            if (mb_strlen($raw) > $pelengkap['maks']) {
+                $errors[] = $pelengkap['label'] . ' maksimal ' . $pelengkap['maks'] . ' karakter.';
+
+                continue;
+            }
+
+            $data[$field] = $raw;
+        }
+
+        foreach ($rules['klasifikasi'] as $field => $klasifikasi) {
+            $raw = $teks($field);
+            $state[$field] = $raw;
+            $data[$field] = $raw === '' ? null : $raw;
+
+            if ($raw !== '' && !isset($klasifikasi['opsi'][$raw])) {
+                $errors[] = $klasifikasi['label'] . ': pilihan tidak valid.';
+            }
+        }
+
+        // Diagnosis: satu utama dan beberapa penyerta, tanpa kode ganda.
+        $utama = $teks('diagnosis_utama');
+        $penyerta = $this->input->post('diagnosis_penyerta');
+        $penyerta = is_array($penyerta) ? array_slice($penyerta, 0, $rules['diagnosis_penyerta_maks']) : [];
+        $penyerta = array_map(function ($kode) {
+            return is_string($kode) ? trim($kode) : '';
+        }, $penyerta);
+
+        $state['diagnosis_utama'] = $utama;
+        $state['diagnosis_penyerta'] = $penyerta;
+
+        $diagnosis = [];
+        foreach (array_merge([$utama], $penyerta) as $kode) {
+            if ($kode === '') {
+                continue;
+            }
+
+            if ($this->diagnosis_bayi->icd10_label($kode) === null) {
+                $errors[] = 'Kode diagnosis ' . $kode . ' tidak tersedia dalam daftar.';
+            } elseif (in_array($kode, $diagnosis, true)) {
+                $errors[] = 'Diagnosis ' . $kode . ' dipilih lebih dari sekali.';
+            } else {
+                $diagnosis[] = $kode;
+            }
+        }
+
+        if ($utama === '' && array_filter($penyerta, 'strlen')) {
+            $errors[] = 'Pilih diagnosis utama sebelum mengisi diagnosis penyerta.';
+        }
+
+        if ($errors) {
+            $this->form_error($id, 'penyulit', $state, array_values(array_unique($errors)));
+
+            return;
+        }
+
+        $data['id_user_pencatat'] = (int) $this->web_user['id_user'];
+
+        // Urutan 0 = diagnosis utama, 1 dst. = penyerta tanpa celah urutan.
+        if (!$this->diagnosis_bayi->simpan($id, $data, $diagnosis)) {
+            $this->form_error($id, 'penyulit', $state, ['Penyulit dan diagnosis bayi gagal disimpan. Coba lagi.']);
+
+            return;
+        }
+
+        $this->audit('ubah_penyulit_bayi', $id, $diagnosis ? 'Diagnosis ' . implode(', ', $diagnosis) : null);
+        $this->session->set_flashdata('success', 'Penyulit, klasifikasi lahir, dan diagnosis bayi berhasil disimpan.');
+        $this->redirect_tab($id, 'penyulit');
+    }
+
+    /**
+     * Membaca checklist (checkbox array) dan memvalidasinya terhadap daftar opsi.
+     * Opsi $tunggal ("belum diberikan", "tidak ada", dst.) tidak boleh dipilih bersama opsi lain.
+     *
+     * @return array kunci opsi yang dipilih, urut sesuai config
+     */
+    private function checklist($field, array $opsi, $tunggal, $label, array &$errors)
+    {
+        $raw = $this->input->post($field);
+        $raw = is_array($raw) ? array_values(array_unique(array_filter($raw, 'is_string'))) : [];
+        $valid = array_values(array_intersect(array_keys($opsi), $raw));
+
+        if (count($valid) !== count($raw)) {
+            $errors[] = 'Pilihan ' . $label . ' tidak valid.';
+        }
+
+        if ($tunggal !== null && in_array($tunggal, $valid, true) && count($valid) > 1) {
+            $label_tunggal = is_array($opsi[$tunggal]) ? $opsi[$tunggal]['label'] : $opsi[$tunggal];
+            $errors[] = '"' . $label_tunggal . '" tidak boleh dipilih bersama pilihan ' . $label . ' lain.';
+        }
+
+        return $valid;
+    }
+
+    /**
+     * Imunisasi & profilaksis, perawatan awal, tindakan stabilisasi prarujukan, dan NIPS bayi.
+     * Satu form untuk seluruh tab, sehingga isian yang dikosongkan ikut terhapus saat disimpan.
+     */
+    public function save_perawatan($id = '')
+    {
+        $this->require_post();
+        // Sama dengan stabilisasi ibu: dicatat dan dikunci sebelum rujukan dikirim.
+        $patient = $this->load_patient($id, 'edit');
+        $id = (int) $patient['id_kunjungan'];
+
+        $rules = $this->perawatan_bayi->rules();
+        $lahir = $patient['waktu_lahir'] ? strtotime(substr($patient['waktu_lahir'], 0, 16)) : null;
+        $state = [];
+        $errors = [];
+
+        // Checklist imunisasi dan perawatan awal, disimpan sebagai kolom SET.
+        $checklist = [];
+        $kelompok = [
+            'imunisasi' => 'imunisasi',
+            'perawatan_awal' => 'perawatan awal'
+        ];
+
+        foreach ($kelompok as $field => $label) {
+            $valid = $this->checklist($field, $rules[$field], $rules[$field . '_tunggal'], $label, $errors);
+            $state[$field] = $valid;
+            $checklist[$field] = $valid ? implode(',', $valid) : null;
+        }
+
+        // Tindakan stabilisasi: tindakan tanpa status dianggap belum dinilai dan tidak disimpan.
+        $input = $this->input->post('tindakan');
+        $input = is_array($input) ? $input : [];
+        $maks_keterangan = $rules['tindakan_keterangan_maks'];
+        $tindakan = [];
+
+        foreach ($rules['tindakan'] as $kode => $definisi) {
+            $raw = isset($input[$kode]) && is_array($input[$kode]) ? $input[$kode] : [];
+            $ambil = function ($key) use ($raw) {
+                return isset($raw[$key]) && is_string($raw[$key]) ? trim($raw[$key]) : '';
+            };
+
+            $baris = [
+                'status' => $ambil('status'),
+                'keterangan' => $ambil('keterangan'),
+                'waktu' => $ambil('waktu')
+            ];
+            $state['tindakan'][$kode] = $baris;
+            $label = $definisi['label'];
+
+            if ($baris['status'] === '') {
+                if ($baris['keterangan'] !== '' || $baris['waktu'] !== '') {
+                    $errors[] = $label . ': pilih status Ya / Tidak.';
+                }
+
+                continue;
+            }
+
+            if (!isset($rules['tindakan_status'][$baris['status']])) {
+                $errors[] = $label . ': status tidak valid.';
+
+                continue;
+            }
+
+            if (mb_strlen($baris['keterangan']) > $maks_keterangan) {
+                $errors[] = $label . ': keterangan maksimal ' . $maks_keterangan . ' karakter.';
+            }
+
+            $waktu = null;
+            if ($baris['waktu'] !== '') {
+                if ($baris['status'] !== 'ya') {
+                    $errors[] = $label . ': jam pemberian hanya diisi bila tindakan diberikan.';
+                } else {
+                    $waktu = $this->waktu_klinis($baris['waktu'], $label . ': jam pemberian', $lahir, $errors);
+                }
+            }
+
+            $tindakan[] = [
+                'kode' => $kode,
+                'status' => $baris['status'],
+                'keterangan' => $baris['keterangan'] === '' ? null : $baris['keterangan'],
+                'waktu' => $waktu ? $waktu->format('Y-m-d H:i:00') : null
+            ];
+        }
+
+        // NIPS: skor sebagian akan tampak lebih ringan dari kenyataan, jadi harus lengkap atau kosong.
+        $nips = [];
+        $nips_terisi = 0;
+
+        foreach ($rules['nips'] as $field => $item) {
+            $raw = $this->input->post($field);
+            $raw = is_string($raw) ? trim($raw) : '';
+            $state[$field] = $raw;
+            $nips[$field] = null;
+
+            if ($raw === '') {
+                continue;
+            }
+
+            if (!ctype_digit($raw) || !isset($item['skor'][(int) $raw])) {
+                $errors[] = 'NIPS ' . mb_strtolower($item['label']) . ': pilihan skor tidak valid.';
+
+                continue;
+            }
+
+            $nips[$field] = (int) $raw;
+            $nips_terisi++;
+        }
+
+        if ($nips_terisi > 0 && $nips_terisi < count($rules['nips'])) {
+            $errors[] = 'Lengkapi keenam item NIPS, atau kosongkan semuanya bila tidak dinilai.';
+        }
+
+        // Waktu asesmen hanya berarti bila NIPS diisi; form selalu mengisinya dengan waktu sekarang.
+        $nips_waktu_raw = $this->input->post('nips_waktu');
+        $nips_waktu_raw = is_string($nips_waktu_raw) ? trim($nips_waktu_raw) : '';
+        $state['nips_waktu'] = $nips_waktu_raw;
+        $nips_waktu = null;
+
+        if ($nips_terisi === count($rules['nips'])) {
+            if ($nips_waktu_raw === '') {
+                $errors[] = 'Waktu asesmen NIPS wajib diisi.';
+            } else {
+                $nips_waktu = $this->waktu_klinis($nips_waktu_raw, 'Waktu asesmen NIPS', $lahir, $errors);
+            }
+        }
+
+        if ($errors) {
+            $this->form_error($id, 'perawatan', $state, array_values(array_unique($errors)));
+
+            return;
+        }
+
+        $hasil_nips = $this->perawatan_bayi->hitung_nips($nips);
+
+        $perawatan = $checklist + $nips + [
+            'nips_waktu' => $hasil_nips ? $nips_waktu->format('Y-m-d H:i:00') : null,
+            'nips_skor' => $hasil_nips ? $hasil_nips['skor'] : null,
+            'nips_zona' => $hasil_nips ? $hasil_nips['zona'] : null,
+            'versi_aturan' => $hasil_nips ? $rules['versi'] : null,
+            'id_user_pencatat' => (int) $this->web_user['id_user']
+        ];
+
+        if (!$this->perawatan_bayi->simpan($id, $perawatan, $tindakan)) {
+            $this->form_error($id, 'perawatan', $state, ['Data perawatan bayi gagal disimpan. Coba lagi.']);
+
+            return;
+        }
+
+        $this->audit(
+            'ubah_perawatan_bayi',
+            $id,
+            count($tindakan) . ' tindakan' . ($hasil_nips ? ' · NIPS ' . $hasil_nips['skor'] : '')
+        );
+        $this->session->set_flashdata('success', 'Imunisasi, stabilisasi, dan NIPS bayi berhasil disimpan.');
+        $this->redirect_tab($id, 'perawatan');
+    }
+
+    /**
+     * Validasi waktu tindakan/asesmen bayi: format datetime-local, tidak di masa depan,
+     * dan tidak sebelum bayi lahir.
+     *
+     * @return DateTime|null null bila tidak valid (pesan ditambahkan ke $errors)
+     */
+    private function waktu_klinis($raw, $label, $lahir, array &$errors)
+    {
+        $waktu = DateTime::createFromFormat('!Y-m-d\TH:i', $raw);
+
+        if (!$waktu || $waktu->format('Y-m-d\TH:i') !== $raw) {
+            $errors[] = $label . ' tidak valid.';
+
+            return null;
+        }
+
+        if ($waktu->getTimestamp() > time() + self::TOLERANSI_WAKTU_DETIK) {
+            $errors[] = $label . ' tidak boleh melebihi waktu sekarang.';
+
+            return null;
+        }
+
+        if ($lahir && $waktu->getTimestamp() < $lahir) {
+            $errors[] = $label . ' tidak boleh sebelum bayi lahir.';
+
+            return null;
+        }
+
+        return $waktu;
     }
 
     /**
@@ -1601,9 +2277,9 @@ class Rm_detail extends Web_Controller
             show_404();
         }
 
-        // Aksi rekam medis maternal (GPA, MEOWS, kirim, dst.) tidak berlaku untuk bayi pada tahap ini.
+        // Aksi klinis maternal (GPA, MEOWS, Leopold, dst.) tidak berlaku untuk rekam medis bayi.
         if ($patient['jenis'] === 'neonatal' && !in_array($this->router->fetch_method(), $this->aksi_bayi, true)) {
-            $this->session->set_flashdata('error', 'Fitur ini belum tersedia untuk rekam medis bayi.');
+            $this->session->set_flashdata('error', 'Fitur ini tidak berlaku untuk rekam medis bayi.');
             $this->redirect_tab((int) $patient['id_kunjungan'], 'identitas');
         }
 
