@@ -45,19 +45,37 @@ class Ringkasan_rujukan
         $triase_terakhir = $triase ? $triase[0] : null;
 
         $diagnosis = $ci->stabilisasi->diagnosis_kunjungan($id);
-        $items = $ci->stabilisasi->items(array_keys($diagnosis));
+        $items = $ci->stabilisasi->items(array_keys($diagnosis), $id);
         $pelaksanaan = $ci->stabilisasi->pelaksanaan($id);
         $ringkasan = $ci->stabilisasi->ringkasan(
             $items,
             $pelaksanaan,
-            $ci->stabilisasi->trigger_merah($id),
+            $ci->stabilisasi->trigger_merah($id, 'maternal'),
             time()
         );
+
+        // Disposisi ESI per protokol; saran memakai observasi MEOWS yang sama dengan tab Stabilisasi.
+        $konteks = $ci->stabilisasi->konteks_maternal($observasi);
+        $aturan_otomatis = [];
+        foreach ($items as $id_item => $item) {
+            $aturan_otomatis[$id_item] = $ci->stabilisasi->evaluasi_aturan($item['kode_aturan'], $konteks, 'maternal');
+        }
+
+        $esi_saran = $ci->stabilisasi->saran_esi($items, $pelaksanaan, $aturan_otomatis);
+        $disposisi_esi = $ci->stabilisasi->disposisi_esi($id);
+        $ada_disposisi = $ci->stabilisasi->ada_kriteria_esi($items);
 
         $flags = array_merge(
             $ci->triase->flags($triase_terakhir),
             $ci->meows->flags($observasi_terakhir),
             $ringkasan['peringatan'],
+            $ci->stabilisasi->flags_disposisi(
+                $ada_disposisi,
+                $disposisi_esi,
+                $esi_saran,
+                'maternal',
+                $triase_terakhir ? (int) $triase_terakhir['level_akhir'] : null
+            ),
             $ci->obstetri->analisis($gpa, $riwayat, $kondisi_ibu, $pilihan_map, $patient['tgl_reg'])
         );
 
@@ -85,6 +103,10 @@ class Ringkasan_rujukan
             'stabilisasi_ringkasan' => $ringkasan,
             'stabilisasi_komponen' => $ci->config->item('stabilisasi_komponen'),
             'sbar' => $ci->stabilisasi->pisah_sbar($items, $pelaksanaan, $ci->config->item('stabilisasi_komponen')),
+            'esi_saran' => $esi_saran,
+            'disposisi_esi' => $disposisi_esi,
+            'ada_disposisi' => $ada_disposisi,
+            'esi_levels' => $ci->config->item('stabilisasi_esi_maternal'),
             'flags' => $flags,
             'status_rujukan' => $ci->config->item('status_rujukan'),
             'kesiapan_rs' => $ci->config->item('kesiapan_rs'),

@@ -38,7 +38,7 @@ class Audit_model extends CI_Model
         'hapus_lab' => 'Menghapus hasil laboratorium',
         'ubah_diagnosis' => 'Mengubah diagnosa kerja',
         'ubah_stabilisasi' => 'Mengubah tindakan stabilisasi',
-        'ubah_disposisi_esi' => 'Menetapkan disposisi ESI bayi',
+        'ubah_disposisi_esi' => 'Menetapkan disposisi ESI protokol stabilisasi',
         'kirim' => 'Mengirim rujukan',
         'batal_kirim' => 'Membatalkan pengiriman',
         'terima' => 'Menerima rujukan',

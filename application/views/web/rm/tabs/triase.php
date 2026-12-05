@@ -52,6 +52,28 @@ $warna_titik = [
             </p>
         </div>
 
+        <?php
+        // Disposisi per protokol stabilisasi melengkapi triase saat datang; ditampilkan sebagai
+        // pembanding agar perbedaan level terlihat sebelum triase ulang disimpan.
+        $level_protokol = $disposisi_esi ? (int) $disposisi_esi['esi_level'] : $esi_saran['level'];
+        $beda_protokol = $triase_terakhir
+            && $level_protokol !== null
+            && (int) $triase_terakhir['level_akhir'] !== $level_protokol;
+        ?>
+        <?php if ($ada_disposisi && $level_protokol !== null): ?>
+            <div class="alert <?= $beda_protokol ? 'alert-warning' : 'alert-light border' ?> small" role="note">
+                <?= $disposisi_esi ? 'Disposisi' : 'Saran disposisi' ?> protokol stabilisasi:
+                <strong><?= html_escape(isset($esi_levels[$level_protokol]) ? $esi_levels[$level_protokol]['label'] : 'ESI ' . $level_protokol) ?></strong>
+                <?php if (isset($esi_levels[$level_protokol])): ?>
+                    (<?= html_escape($esi_levels[$level_protokol]['target']) ?>)
+                <?php endif; ?>.
+                <?php if ($beda_protokol): ?>
+                    Berbeda dari triase terakhir (ESI <?= (int) $triase_terakhir['level_akhir'] ?>); periksa kembali keduanya.
+                <?php endif; ?>
+                <a href="<?= html_escape(site_url('web/rm/' . $id) . '?tab=stabilisasi') ?>">Buka tab Stabilisasi &amp; disposisi ESI</a>
+            </div>
+        <?php endif; ?>
+
         <div class="row g-3 mb-3">
             <div class="col-sm-6 col-lg-4">
                 <label class="form-label" for="waktu_triase">Waktu triase <span class="text-danger">*</span></label>

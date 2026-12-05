@@ -1,3 +1,6 @@
+-- DIGANTIKAN oleh database/stabilisasi_maternal.sql (protokol MAT-2). Jangan dijalankan lagi:
+-- upsert di bawah akan mengaktifkan kembali butir peb_* dan membuat ulang diagnosa O14.1.
+--
 -- Protokol stabilisasi pra-rujukan: Preeklampsia Berat (PEB) / Eklampsia.
 -- Sumber: dokumen STABILISASI, baris 2 "Preeklampsia Berat (PEB) / Eklampsia
 -- (Protokol MEOWS & PNPK HDK 2026)". Teks disalin dari dokumen; jangan diubah tanpa tim klinis.

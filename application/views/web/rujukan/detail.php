@@ -125,6 +125,25 @@ $skor_maks = max(10, $tren ? max(array_map('intval', array_column($tren, 'meows_
                             —
                         <?php endif; ?>
                     </dd>
+                    <?php if ($ada_disposisi): ?>
+                        <?php // Disposisi per protokol melengkapi triase saat datang; level yang lebih gawat menentukan urgensi. ?>
+                        <dt>Disposisi ESI (protokol)</dt>
+                        <dd>
+                            <?php if ($disposisi_esi): ?>
+                                <?php $level_esi = $esi_levels[(int) $disposisi_esi['esi_level']]; ?>
+                                <span class="badge text-bg-<?= html_escape($level_esi['warna']) ?>"><?= html_escape($level_esi['label']) ?></span>
+                                <span class="small text-secondary">· <?= html_escape($level_esi['target']) ?> · <?= html_escape($format_waktu($disposisi_esi['updated_at'])) ?></span>
+                                <?php if ($disposisi_esi['alasan_beda']): ?>
+                                    <div class="small text-secondary">Saran ESI <?= (int) $disposisi_esi['esi_level_saran'] ?>; alasan berbeda: <?= html_escape($disposisi_esi['alasan_beda']) ?></div>
+                                <?php endif; ?>
+                            <?php else: ?>
+                                <span class="text-secondary">Belum ditetapkan</span>
+                                <?php if ($esi_saran['level'] !== null): ?>
+                                    <span class="small text-secondary">(saran <?= html_escape($esi_levels[$esi_saran['level']]['label']) ?>)</span>
+                                <?php endif; ?>
+                            <?php endif; ?>
+                        </dd>
+                    <?php endif; ?>
                     <dt>Diagnosa kerja</dt>
                     <dd><?= $diagnosis ? html_escape(implode(', ', array_map(function ($d) { return $d['kode'] . ' ' . $d['nama']; }, $diagnosis))) : '—' ?></dd>
                     <dt>Usia kehamilan</dt>

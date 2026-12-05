@@ -50,7 +50,7 @@ class Rm_detail extends Web_Controller
         'kondisi' => 'Kondisi medis ibu',
         'vital' => 'Tanda vital & MEOWS',
         'pemeriksaan' => 'Pemeriksaan Leopold, VT & lab',
-        'stabilisasi' => 'Stabilisasi pra-rujukan'
+        'stabilisasi' => 'Stabilisasi & disposisi ESI'
     ];
 
     // Data obstetri pendukung pada observasi (di luar skor MEOWS): [label, min, max, desimal].
@@ -139,7 +139,7 @@ class Rm_detail extends Web_Controller
         $triase_terakhir = $triase ? $triase[0] : null;
 
         $diagnosis_kunjungan = $this->stabilisasi->diagnosis_kunjungan($id);
-        $stabilisasi_items = $this->stabilisasi->items(array_keys($diagnosis_kunjungan));
+        $stabilisasi_items = $this->stabilisasi->items(array_keys($diagnosis_kunjungan), $id);
         $pelaksanaan = $this->stabilisasi->pelaksanaan($id);
         $trigger_merah = $this->stabilisasi->trigger_merah($id, $jenis_pasien);
         $stabilisasi_ringkasan = $this->stabilisasi->ringkasan(
@@ -226,26 +226,27 @@ class Rm_detail extends Web_Controller
         }
 
         // Butir maternal dinilai dari observasi MEOWS; butir bayi dari pemantauan, persalinan, APGAR, dan penyulit.
-        $konteks_bayi = $is_bayi
+        $konteks_stabilisasi = $is_bayi
             ? $this->stabilisasi->konteks_neonatal($monitoring_bayi, $persalinan_bayi, $apgar_bayi, $penyulit_bayi)
-            : null;
-        $aturan_otomatis = $this->evaluasi_stabilisasi($stabilisasi_items, $observasi_terakhir, $konteks_bayi);
+            : $this->stabilisasi->konteks_maternal($observasi);
+        $aturan_otomatis = $this->evaluasi_stabilisasi($stabilisasi_items, $konteks_stabilisasi, $jenis_pasien);
 
-        // Saran protokol dari ICD-10 dan disposisi ESI hanya berlaku untuk bayi.
-        $saran_diagnosis = [];
-        $esi_saran = null;
-        $disposisi_esi = null;
+        // Saran protokol dari ICD-10 hanya untuk bayi; disposisi ESI per protokol berlaku untuk keduanya.
+        $saran_diagnosis = $is_bayi ? $this->stabilisasi->saran_diagnosis_neonatal($diagnosis_bayi) : [];
+        $esi_saran = $this->stabilisasi->saran_esi($stabilisasi_items, $pelaksanaan, $aturan_otomatis);
+        $disposisi_esi = $this->stabilisasi->disposisi_esi($id);
+        $ada_disposisi = $this->stabilisasi->ada_kriteria_esi($stabilisasi_items);
 
-        if ($is_bayi) {
-            $saran_diagnosis = $this->stabilisasi->saran_diagnosis_neonatal($diagnosis_bayi);
-            $esi_saran = $this->stabilisasi->saran_esi($stabilisasi_items, $pelaksanaan, $aturan_otomatis);
-            $disposisi_esi = $this->stabilisasi->disposisi_esi($id);
-
-            $flags = array_merge(
-                $flags,
-                $this->stabilisasi->flags_disposisi((bool) $diagnosis_kunjungan, $disposisi_esi, $esi_saran)
-            );
-        }
+        $flags = array_merge(
+            $flags,
+            $this->stabilisasi->flags_disposisi(
+                $ada_disposisi,
+                $disposisi_esi,
+                $esi_saran,
+                $jenis_pasien,
+                $triase_terakhir ? (int) $triase_terakhir['level_akhir'] : null
+            )
+        );
 
         $form_state = $this->session->flashdata('rm_detail_form');
         if (!$form_state || $form_state['tab'] !== $tab) {
@@ -326,7 +327,8 @@ class Rm_detail extends Web_Controller
             'saran_diagnosis' => $saran_diagnosis,
             'esi_saran' => $esi_saran,
             'disposisi_esi' => $disposisi_esi,
-            'esi_neonatal' => $this->config->item('stabilisasi_esi_neonatal'),
+            'ada_disposisi' => $ada_disposisi,
+            'esi_levels' => $this->config->item('stabilisasi_esi_' . $jenis_pasien),
             'stabilisasi_items' => $stabilisasi_items,
             'pelaksanaan' => $pelaksanaan,
             'trigger_merah' => $trigger_merah,
@@ -1176,7 +1178,7 @@ class Rm_detail extends Web_Controller
         $patient = $this->load_patient($id, 'edit');
         $id = (int) $patient['id_kunjungan'];
 
-        $items = $this->stabilisasi->items(array_keys($this->stabilisasi->diagnosis_kunjungan($id)));
+        $items = $this->stabilisasi->items(array_keys($this->stabilisasi->diagnosis_kunjungan($id)), $id);
         if (!$items) {
             $this->session->set_flashdata('error', 'Pilih diagnosa kerja terlebih dahulu.');
             $this->redirect_tab($id, 'stabilisasi');
@@ -1307,43 +1309,43 @@ class Rm_detail extends Web_Controller
     }
 
     /**
-     * Disposisi triase ESI bayi. Saran dihitung ulang di server dari checklist tersimpan
-     * agar tidak bergantung pada nilai yang dikirim browser.
+     * Disposisi triase ESI per protokol stabilisasi (ibu dan bayi). Saran dihitung ulang di server
+     * dari checklist tersimpan agar tidak bergantung pada nilai yang dikirim browser.
      */
     public function save_disposisi_esi($id = '')
     {
         $this->require_post();
         $patient = $this->load_patient($id, 'edit');
         $id = (int) $patient['id_kunjungan'];
+        $jenis = $patient['jenis'] === 'neonatal' ? 'neonatal' : 'maternal';
 
-        if ($patient['jenis'] !== 'neonatal') {
-            show_404();
-        }
-
-        $items = $this->stabilisasi->items(array_keys($this->stabilisasi->diagnosis_kunjungan($id)));
-        if (!$items) {
-            $this->session->set_flashdata('error', 'Pilih protokol stabilisasi terlebih dahulu.');
+        $items = $this->stabilisasi->items(array_keys($this->stabilisasi->diagnosis_kunjungan($id)), $id);
+        if (!$this->stabilisasi->ada_kriteria_esi($items)) {
+            $this->session->set_flashdata('error', 'Pilih protokol stabilisasi yang memiliki kriteria disposisi ESI terlebih dahulu.');
             $this->redirect_tab($id, 'stabilisasi');
 
             return;
         }
 
-        $konteks = $this->stabilisasi->konteks_neonatal(
-            $this->monitoring_bayi->listing($id),
-            $this->persalinan_bayi->find($id),
-            $this->persalinan_bayi->apgar($id),
-            $this->diagnosis_bayi->find($id)
-        );
+        // Konteks penilaian sama dengan yang ditampilkan di tab: data bayi atau observasi MEOWS ibu.
+        $konteks = $jenis === 'neonatal'
+            ? $this->stabilisasi->konteks_neonatal(
+                $this->monitoring_bayi->listing($id),
+                $this->persalinan_bayi->find($id),
+                $this->persalinan_bayi->apgar($id),
+                $this->diagnosis_bayi->find($id)
+            )
+            : $this->stabilisasi->konteks_maternal($this->observasi->listing($id));
         $saran = $this->stabilisasi->saran_esi(
             $items,
             $this->stabilisasi->pelaksanaan($id),
-            $this->evaluasi_stabilisasi($items, null, $konteks)
+            $this->evaluasi_stabilisasi($items, $konteks, $jenis)
         );
 
         $level = $this->input->post('esi_level');
         $alasan = $this->input->post('alasan_beda');
         $alasan = is_string($alasan) ? trim($alasan) : '';
-        $levels = $this->config->item('stabilisasi_esi_neonatal');
+        $levels = $this->config->item('stabilisasi_esi_' . $jenis);
         $alasan_maks = $this->config->item('stabilisasi_esi_alasan_maks');
 
         $state = [
@@ -1382,25 +1384,26 @@ class Rm_detail extends Web_Controller
         }
 
         $this->audit('ubah_disposisi_esi', $id, 'ESI ' . (int) $level);
-        $this->session->set_flashdata('success', 'Disposisi ESI bayi berhasil disimpan.');
+        $this->session->set_flashdata(
+            'success',
+            'Disposisi ESI ' . ($jenis === 'neonatal' ? 'bayi' : 'ibu') . ' berhasil disimpan.'
+        );
         $this->redirect_tab($id, 'stabilisasi');
     }
 
     /**
      * Penilaian otomatis butir stabilisasi.
      *
-     * @param array|null $observasi observasi MEOWS terakhir (maternal)
-     * @param array|null $konteks_bayi hasil konteks_neonatal(); null untuk pasien maternal
+     * @param array $konteks hasil konteks_maternal() atau konteks_neonatal()
+     * @param string $jenis maternal | neonatal
      * @return array [id_item => hasil penilaian atau null]
      */
-    private function evaluasi_stabilisasi(array $items, $observasi, $konteks_bayi)
+    private function evaluasi_stabilisasi(array $items, array $konteks, $jenis)
     {
         $hasil = [];
 
         foreach ($items as $id_item => $item) {
-            $hasil[$id_item] = $konteks_bayi !== null
-                ? $this->stabilisasi->evaluasi_aturan_neonatal($item['kode_aturan'], $konteks_bayi)
-                : $this->stabilisasi->evaluasi_aturan($item['kode_aturan'], $observasi);
+            $hasil[$id_item] = $this->stabilisasi->evaluasi_aturan($item['kode_aturan'], $konteks, $jenis);
         }
 
         return $hasil;

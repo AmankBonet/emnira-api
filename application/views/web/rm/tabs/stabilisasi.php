@@ -180,7 +180,7 @@ $persen_class = $persen === null ? 'secondary' : ($persen >= 100 ? 'success' : (
                                             <span class="badge <?= $sifat_badge[$item['sifat']][1] ?>"><?= $sifat_badge[$item['sifat']][0] ?></span>
                                         <?php endif; ?>
                                         <?php if ($item['esi_level'] !== null): ?>
-                                            <span class="badge text-bg-<?= html_escape(isset($esi_neonatal[$item['esi_level']]) ? $esi_neonatal[$item['esi_level']]['warna'] : 'secondary') ?>">Bila terpenuhi → ESI <?= (int) $item['esi_level'] ?></span>
+                                            <span class="badge text-bg-<?= html_escape(isset($esi_levels[$item['esi_level']]) ? $esi_levels[$item['esi_level']]['warna'] : 'secondary') ?>">Bila terpenuhi → ESI <?= (int) $item['esi_level'] ?></span>
                                         <?php endif; ?>
                                         <?php if ($item['dosis_ke']): ?>
                                             <span class="badge text-bg-light border">Dosis ke-<?= (int) $item['dosis_ke'] ?><?= $item['jeda_menit'] ? ' · jeda ≥ ' . (int) $item['jeda_menit'] . ' mnt' : '' ?></span>
@@ -230,7 +230,7 @@ $persen_class = $persen === null ? 'secondary' : ($persen >= 100 ? 'success' : (
         </div>
     <?= form_close() ?>
 
-    <?php if ($is_bayi): ?>
+    <?php if ($ada_disposisi): ?>
         <?php
         // Nilai awal pilihan: isian gagal validasi, lalu level tersimpan, lalu saran.
         if ($state_disposisi) {
@@ -246,14 +246,19 @@ $persen_class = $persen === null ? 'secondary' : ($persen >= 100 ? 'success' : (
         ?>
         <div class="card-body border-top p-4">
             <h2 class="h5 mb-1">Disposisi triase ESI</h2>
-            <p class="small text-secondary mb-3">Saran dihitung dari kriteria disposisi pada checklist (status tersimpan, atau saran otomatis bila belum dinilai). Simpan checklist terlebih dahulu bila mengubah status kriteria.</p>
+            <p class="small text-secondary mb-3">
+                Saran dihitung dari kriteria disposisi pada checklist (status tersimpan, atau saran otomatis bila belum dinilai). Simpan checklist terlebih dahulu bila mengubah status kriteria.
+                <?php if (!$is_bayi): ?>
+                    Disposisi ini melengkapi tab Triase ESI (penilaian saat datang)<?= $triase_terakhir ? ', yang terakhir menetapkan ESI ' . (int) $triase_terakhir['level_akhir'] : '' ?>.
+                <?php endif; ?>
+            </p>
 
             <div class="row g-3 mb-3">
                 <div class="col-md-6">
                     <div class="stab-stat">
                         <span>Saran disposisi</span>
                         <?php if ($esi_saran['level'] !== null): ?>
-                            <?php $esi = $esi_neonatal[$esi_saran['level']]; ?>
+                            <?php $esi = $esi_levels[$esi_saran['level']]; ?>
                             <strong class="text-<?= html_escape($esi['warna']) ?>"><?= html_escape($esi['label']) ?></strong>
                             <small>
                                 <?= html_escape($esi['target']) ?>. Dasar:
@@ -271,7 +276,7 @@ $persen_class = $persen === null ? 'secondary' : ($persen >= 100 ? 'success' : (
                     <div class="stab-stat">
                         <span>Disposisi tersimpan</span>
                         <?php if ($disposisi_esi): ?>
-                            <?php $esi = $esi_neonatal[(int) $disposisi_esi['esi_level']]; ?>
+                            <?php $esi = $esi_levels[(int) $disposisi_esi['esi_level']]; ?>
                             <strong class="text-<?= html_escape($esi['warna']) ?>"><?= html_escape($esi['label']) ?></strong>
                             <small>
                                 Ditetapkan <?= html_escape($format_waktu($disposisi_esi['updated_at'])) ?>
@@ -291,7 +296,7 @@ $persen_class = $persen === null ? 'secondary' : ($persen >= 100 ? 'success' : (
                 <fieldset>
                     <legend class="form-label fw-semibold fs-6">Level ESI yang ditetapkan</legend>
                     <div class="d-flex flex-wrap gap-2 mb-3">
-                        <?php foreach ($esi_neonatal as $level => $esi): ?>
+                        <?php foreach ($esi_levels as $level => $esi): ?>
                             <input type="radio" class="btn-check" name="esi_level" id="esi_level_<?= (int) $level ?>" value="<?= (int) $level ?>" <?= $esi_pilih === (string) $level ? 'checked' : '' ?> autocomplete="off" required>
                             <label class="btn btn-outline-<?= html_escape($esi['warna']) ?> text-start" for="esi_level_<?= (int) $level ?>">
                                 <span class="fw-semibold d-block"><?= html_escape($esi['label']) ?></span>
@@ -343,10 +348,10 @@ $persen_class = $persen === null ? 'secondary' : ($persen >= 100 ? 'success' : (
         . "\n\nR (Recommendation) - stabilisasi yang sudah dilakukan:\n"
         . ($sbar_tindakan ? implode("\n", $sbar_tindakan) : '- (belum ada)');
 
-    // Bayi: disposisi ESI menentukan urgensi penjemputan di RS tujuan.
-    if ($is_bayi) {
+    // Disposisi ESI menentukan urgensi penerimaan di RS tujuan.
+    if ($ada_disposisi) {
         $sbar .= "\n\nDisposisi triase ESI:\n- " . ($disposisi_esi
-            ? $esi_neonatal[(int) $disposisi_esi['esi_level']]['label'] . ' (' . $esi_neonatal[(int) $disposisi_esi['esi_level']]['target'] . ')'
+            ? $esi_levels[(int) $disposisi_esi['esi_level']]['label'] . ' (' . $esi_levels[(int) $disposisi_esi['esi_level']]['target'] . ')'
             : '(belum ditetapkan)');
     }
     ?>

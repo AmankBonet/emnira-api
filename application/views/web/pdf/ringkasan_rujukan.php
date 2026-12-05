@@ -215,6 +215,24 @@ $flag_warna = [
                 <?php endif; ?>
             </td>
         </tr>
+        <?php if ($ada_disposisi): ?>
+            <?php // Disposisi per protokol melengkapi triase saat datang; level yang lebih gawat menentukan urgensi. ?>
+            <tr>
+                <td class="label">Disposisi ESI (protokol stabilisasi)</td>
+                <td>
+                    <?php if ($disposisi_esi): ?>
+                        <?php $level_esi = $esi_levels[(int) $disposisi_esi['esi_level']]; ?>
+                        <strong><?= $e($level_esi['label']) ?></strong>
+                        <span class="muted">· <?= $e($level_esi['target']) ?> · <?= $e($waktu($disposisi_esi['updated_at'])) ?></span>
+                        <?php if ($disposisi_esi['alasan_beda']): ?>
+                            <div class="kecil muted">Saran ESI <?= (int) $disposisi_esi['esi_level_saran'] ?>; alasan berbeda: <?= $e($disposisi_esi['alasan_beda']) ?></div>
+                        <?php endif; ?>
+                    <?php else: ?>
+                        Belum ditetapkan<?= $esi_saran['level'] !== null ? ' (saran ' . $e($esi_levels[$esi_saran['level']]['label']) . ')' : '' ?>
+                    <?php endif; ?>
+                </td>
+            </tr>
+        <?php endif; ?>
         <tr>
             <td class="label">Diagnosa kerja</td>
             <td>

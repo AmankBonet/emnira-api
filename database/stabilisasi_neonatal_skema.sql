@@ -1,4 +1,5 @@
--- Perluasan skema checklist stabilisasi pra-rujukan untuk protokol neonatal dan disposisi triase ESI bayi.
+-- Perluasan skema checklist stabilisasi pra-rujukan untuk protokol neonatal dan disposisi triase ESI
+-- per protokol (ibu dan bayi; protokol maternal di database/stabilisasi_maternal.sql).
 -- Sumber: "Panduan Checklist Stabilisasi Pra-Rujukan Neonatal di FKTP / Puskesmas" (EMNIRA, Bagian II, 8 lembar).
 -- Jalankan setelah database/stabilisasi.sql dan database/neonatal_dasar.sql,
 -- lalu lanjutkan dengan database/stabilisasi_neonatal.sql.
@@ -53,11 +54,15 @@ ALTER TABLE `m_stabilisasi_item`
     );
 
 -- -----------------------------------------------------------------------------
--- 3. Disposisi triase ESI bayi: satu baris per kunjungan bayi (relasi 1:1).
+-- 3. Disposisi triase ESI per protokol: satu baris per kunjungan (relasi 1:1), untuk ibu dan bayi.
 -- Aplikasi menyarankan level paling gawat dari kriteria disposisi yang terpenuhi;
 -- petugas menetapkan level akhir dan wajib memberi alasan bila berbeda dari saran.
+--
+-- Server yang sudah menjalankan versi awal file ini memiliki tabel t_neonatus_disposisi_esi;
+-- ganti namanya sekali secara manual sebelum menjalankan ulang file ini:
+--   RENAME TABLE `t_neonatus_disposisi_esi` TO `t_kunjungan_disposisi_esi`;
 -- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS `t_neonatus_disposisi_esi` (
+CREATE TABLE IF NOT EXISTS `t_kunjungan_disposisi_esi` (
     `id_kunjungan` int(11) NOT NULL,
 
     -- Saran disimpan bersama keputusan agar perbedaan keduanya dapat diaudit.
@@ -69,13 +74,13 @@ CREATE TABLE IF NOT EXISTS `t_neonatus_disposisi_esi` (
     `created_at` datetime NOT NULL DEFAULT current_timestamp(),
     `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
     PRIMARY KEY (`id_kunjungan`),
-    CONSTRAINT `fk_neonatus_disposisi_kunjungan` FOREIGN KEY (`id_kunjungan`)
+    CONSTRAINT `fk_kunjungan_disposisi_kunjungan` FOREIGN KEY (`id_kunjungan`)
         REFERENCES `t_kunjungan` (`id_kunjungan`) ON DELETE CASCADE,
-    CONSTRAINT `chk_neonatus_disposisi_level` CHECK (
+    CONSTRAINT `chk_kunjungan_disposisi_level` CHECK (
         `esi_level` BETWEEN 1 AND 5
         AND (`esi_level_saran` IS NULL OR `esi_level_saran` BETWEEN 1 AND 5)
     ),
-    CONSTRAINT `chk_neonatus_disposisi_alasan` CHECK (
+    CONSTRAINT `chk_kunjungan_disposisi_alasan` CHECK (
         `esi_level_saran` IS NULL
         OR `esi_level` = `esi_level_saran`
         OR (`alasan_beda` IS NOT NULL AND `alasan_beda` <> '')

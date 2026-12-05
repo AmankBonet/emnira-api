@@ -64,7 +64,7 @@ class Ringkasan_neonatal
 
         // Checklist protokol stabilisasi dan disposisi ESI; saran otomatis memakai data bayi yang sama.
         $protokol = $ci->stabilisasi->diagnosis_kunjungan($id);
-        $items = $ci->stabilisasi->items(array_keys($protokol));
+        $items = $ci->stabilisasi->items(array_keys($protokol), $id);
         $pelaksanaan = $ci->stabilisasi->pelaksanaan($id);
         $stabilisasi_ringkasan = $ci->stabilisasi->ringkasan(
             $items,
@@ -76,7 +76,7 @@ class Ringkasan_neonatal
         $konteks = $ci->stabilisasi->konteks_neonatal($monitoring, $persalinan, $apgar, $penyulit);
         $aturan_otomatis = [];
         foreach ($items as $id_item => $item) {
-            $aturan_otomatis[$id_item] = $ci->stabilisasi->evaluasi_aturan_neonatal($item['kode_aturan'], $konteks);
+            $aturan_otomatis[$id_item] = $ci->stabilisasi->evaluasi_aturan($item['kode_aturan'], $konteks, 'neonatal');
         }
 
         $esi_saran = $ci->stabilisasi->saran_esi($items, $pelaksanaan, $aturan_otomatis);
@@ -88,7 +88,11 @@ class Ringkasan_neonatal
             $ci->persalinan_bayi->flags($persalinan, $apgar, $patient['waktu_lahir']),
             $ci->perawatan_bayi->flags($perawatan),
             $stabilisasi_ringkasan['peringatan'],
-            $ci->stabilisasi->flags_disposisi((bool) $protokol, $disposisi_esi, $esi_saran)
+            $ci->stabilisasi->flags_disposisi(
+                $ci->stabilisasi->ada_kriteria_esi($items),
+                $disposisi_esi,
+                $esi_saran
+            )
         );
 
         $data = [

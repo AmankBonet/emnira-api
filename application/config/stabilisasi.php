@@ -2,14 +2,17 @@
 
 defined('BASEPATH') or exit('No direct script access allowed');
 
-// Urutan kunci mengikuti enum m_stabilisasi_item.komponen.
+// Komponen protokol maternal (database/stabilisasi_maternal.sql), urut sesuai tampilan.
+// Monitoring digabung ke komponen C pada dokumen baru; label 'monitoring' tetap ada untuk
+// butir PEB versi lama yang masih tercatat di kunjungan sebelum migrasi.
 $config['stabilisasi_komponen'] = [
-    'red_flag' => 'Red flag / kriteria trigger',
+    'red_flag' => 'Red flag / kriteria trigger MEOWS',
     'oksigenasi_posisi' => 'A. Oksigenasi & posisi',
-    'akses_iv_cairan' => 'B. Akses IV & resusitasi cairan',
-    'medikamentosa' => 'C. Terapi medikamentosa spesifik',
-    'monitoring' => 'D. Monitoring & kateter urin',
-    'target_eskalasi' => 'E. Target waktu & eskalasi'
+    'akses_iv_cairan' => 'B. Resusitasi cairan & akses IV',
+    'medikamentosa' => 'C. Terapi medikamentosa spesifik & monitoring',
+    'monitoring' => 'Monitoring & kateter urin',
+    'target_eskalasi' => 'D. Target waktu & eskalasi',
+    'disposisi_esi' => 'D. Disposisi triase ESI'
 ];
 
 // Komponen protokol neonatal (database/stabilisasi_neonatal.sql), urut sesuai tampilan.
@@ -93,6 +96,34 @@ $config['stabilisasi_esi_neonatal'] = [
     ]
 ];
 
+/*
+ * Level disposisi ESI ibu sesuai dokumen protokol maternal (level 1-4).
+ * PERLU VALIDASI KLINIS: target ESI 2 di dokumen ini "≤ 5 menit", sedangkan config triase
+ * (tab Triase ESI) memakai "≤ 10 menit".
+ */
+$config['stabilisasi_esi_maternal'] = [
+    1 => [
+        'label' => 'ESI 1 — BIRU',
+        'warna' => 'primary',
+        'target' => 'Segera (0 menit) ke Resusitasi'
+    ],
+    2 => [
+        'label' => 'ESI 2 — MERAH',
+        'warna' => 'danger',
+        'target' => '≤ 5 menit ke Zona Merah/PONEK'
+    ],
+    3 => [
+        'label' => 'ESI 3 — KUNING',
+        'warna' => 'warning',
+        'target' => '≤ 30 menit ke Observasi'
+    ],
+    4 => [
+        'label' => 'ESI 4 — HIJAU',
+        'warna' => 'success',
+        'target' => 'Rujuk terencana (poli/rawat inap)'
+    ]
+];
+
 $config['stabilisasi_esi_alasan_maks'] = 255;
 
 /*
@@ -144,6 +175,138 @@ $config['stabilisasi_aturan_neonatal'] = [
     'suhu_infeksi' => [['suhu_celsius', '>', 37.5], ['suhu_celsius', '<', 36.5]],
     'syok_septik' => [['crt_detik', '>', 3], ['nadi_per_menit', '>', 180]],
     'gds25_suhu355' => [['gds_mgdl', '<=', 25], ['suhu_celsius', '<', 35.5]]
+];
+
+/*
+ * Nilai klinis ibu yang dipakai penilaian otomatis butir maternal.
+ * Sumber: observasi MEOWS (nilai terisi terakhir per parameter); nilai turunan dihitung
+ * dari satu baris observasi yang sama (lihat Stabilisasi_model::konteks_maternal()).
+ * [label, satuan]; satuan null = nilai ya/tidak, '+' = ditulis sebagai +n (proteinuria).
+ */
+$config['stabilisasi_nilai_maternal'] = [
+    'td_sistolik_mmhg' => ['TDS', 'mmHg'],
+    'td_diastolik_mmhg' => ['TDD', 'mmHg'],
+    'nadi_per_menit' => ['Nadi', '×/menit'],
+    'rr_per_menit' => ['RR', '×/menit'],
+    'suhu_celsius' => ['Suhu', '°C'],
+    'spo2_persen' => ['SpO2', '%'],
+    'nyeri_nrs' => ['Nyeri NRS', ''],
+    'djj_per_menit' => ['DJJ', '×/menit'],
+    'urin_ml_jam' => ['Urin', 'mL/jam'],
+    'meows_skor' => ['Skor MEOWS', ''],
+    'shock_index' => ['Shock Index', ''],
+    'proteinuria_plus' => ['Proteinuria', '+'],
+    'td_140_159' => ['TD 140–159/90–109 mmHg', null],
+    'meows_merah' => ['MEOWS zona merah', null],
+    'avpu_pu' => ['Respons nyeri/tidak sadar (AVPU P/U)', null],
+    'perdarahan_sedang' => ['Perdarahan sedang ke atas', null],
+    'perdarahan_banyak' => ['Perdarahan banyak/masif', null],
+    'perdarahan_masif' => ['Perdarahan masif', null],
+    'ketuban_berbau' => ['Ketuban berbau', null],
+    'ketuban_mekonium' => ['Ketuban keruh/mekonium', null],
+    'tb_kejang' => ['Tanda bahaya kejang/penurunan kesadaran', null],
+    'tb_sesak' => ['Tanda bahaya sesak berat', null],
+    'tb_syok' => ['Tanda bahaya syok', null],
+    'tb_impending' => ['Tanda bahaya impending eklampsia', null]
+];
+
+/*
+ * Aturan penilaian otomatis butir maternal; format dan cara penilaian sama dengan
+ * stabilisasi_aturan_neonatal. Ambang disalin dari dokumen protokol maternal
+ * (database/stabilisasi_maternal.sql); hasilnya hanya saran untuk petugas.
+ */
+$config['stabilisasi_aturan_maternal'] = [
+    'td_berat' => [
+        ['td_sistolik_mmhg', '>=', 160],
+        ['td_diastolik_mmhg', '>=', 110]
+    ],
+    'td_140_159' => [['td_140_159', '=', true]],
+    'proteinuria_plus2' => [['proteinuria_plus', '>=', 2]],
+    'impending_eklampsia' => [
+        ['tb_impending', '=', true],
+        ['tb_kejang', '=', true]
+    ],
+    'kejang_hipoksia' => [
+        ['tb_kejang', '=', true],
+        ['tb_sesak', '=', true],
+        ['spo2_persen', '<', 95]
+    ],
+    'meows_5_merah' => [
+        ['meows_skor', '>=', 5],
+        ['meows_merah', '=', true]
+    ],
+    'rr12_urin30' => [
+        ['rr_per_menit', '<', 12],
+        ['urin_ml_jam', '<', 30]
+    ],
+    'spo2_95' => [['spo2_persen', '<', 95]],
+    'tds_90' => [['td_sistolik_mmhg', '<', 90]],
+    'demam_38' => [['suhu_celsius', '>', 38.0]],
+    'suhu_38_36' => [
+        ['suhu_celsius', '>', 38.0],
+        ['suhu_celsius', '<', 36.0]
+    ],
+    'shock_index_09' => [['shock_index', '>', 0.9]],
+    'syok_si09' => [
+        ['nadi_per_menit', '>', 100],
+        ['rr_per_menit', '>', 20],
+        ['td_sistolik_mmhg', '<', 90],
+        ['shock_index', '>', 0.9]
+    ],
+    'syok_kesadaran' => [
+        ['td_sistolik_mmhg', '<', 90],
+        ['avpu_pu', '=', true],
+        ['tb_syok', '=', true],
+        ['tb_kejang', '=', true]
+    ],
+    'syok_masif' => [
+        ['td_sistolik_mmhg', '<', 90],
+        ['avpu_pu', '=', true],
+        ['tb_syok', '=', true],
+        ['tb_kejang', '=', true],
+        ['perdarahan_masif', '=', true]
+    ],
+    'perdarahan_sedang' => [['perdarahan_sedang', '=', true]],
+    'perdarahan_banyak' => [['perdarahan_banyak', '=', true]],
+    'perdarahan_si09' => [
+        ['perdarahan_sedang', '=', true],
+        ['shock_index', '>', 0.9]
+    ],
+    'perdarahan_nyeri7' => [
+        ['perdarahan_sedang', '=', true],
+        ['nyeri_nrs', '>=', 7]
+    ],
+    'sepsis_maternal' => [
+        ['rr_per_menit', '>', 20],
+        ['nadi_per_menit', '>', 100],
+        ['shock_index', '>', 0.9],
+        ['ketuban_berbau', '=', true]
+    ],
+    'syok_sepsis_120' => [
+        ['td_sistolik_mmhg', '<', 90],
+        ['nadi_per_menit', '>', 120],
+        ['shock_index', '>', 0.9],
+        ['suhu_celsius', '>', 38.0],
+        ['suhu_celsius', '<', 36.0],
+        ['ketuban_berbau', '=', true]
+    ],
+    'gawat_janin_ibu' => [
+        ['djj_per_menit', '<', 100],
+        ['djj_per_menit', '>', 180],
+        ['ketuban_mekonium', '=', true],
+        ['suhu_celsius', '>', 38.0],
+        ['nadi_per_menit', '>', 100]
+    ],
+    'djj_gawat' => [
+        ['djj_per_menit', '<', 100],
+        ['djj_per_menit', '>', 180]
+    ],
+    'iufd_komplikasi' => [
+        ['suhu_celsius', '>', 38.0],
+        ['ketuban_berbau', '=', true],
+        ['perdarahan_sedang', '=', true],
+        ['shock_index', '>', 0.9]
+    ]
 ];
 
 // Status yang boleh dipilih bergantung pada jenis dan sifat butir.

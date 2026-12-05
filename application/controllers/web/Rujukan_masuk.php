@@ -346,7 +346,11 @@ class Rujukan_masuk extends Web_Controller
 
     private function kepatuhan($id_kunjungan)
     {
-        $items = $this->stabilisasi->items(array_keys($this->stabilisasi->diagnosis_kunjungan($id_kunjungan)));
+        $items = $this->stabilisasi->items(
+            array_keys($this->stabilisasi->diagnosis_kunjungan($id_kunjungan)),
+            $id_kunjungan
+        );
+
         if (!$items) {
             return null;
         }
