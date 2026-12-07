@@ -47,9 +47,8 @@ $menu_buka = function ($key, $url) use ($active_menu) {
                 <?= $menu_buka('rujukan', 'web/rujukan') ?>
                     <?php $this->load->view('template/icon', ['icon' => 'inbox']); ?>
                     <span>Rujukan masuk</span>
-                    <?php if (!empty($rujukan_baru)): ?>
-                        <span class="sidebar-badge" title="Rujukan menunggu diterima"><?= (int) $rujukan_baru ?></span>
-                    <?php endif; ?>
+                    <?php // Elemen selalu ada agar angkanya dapat diperbarui notifikasi tanpa muat ulang. ?>
+                    <span class="sidebar-badge" title="Rujukan menunggu diterima" data-rujukan-badge <?= empty($rujukan_baru) ? 'hidden' : '' ?>><?= (int) $rujukan_baru ?></span>
                 </a>
             <?php endif; ?>
 

@@ -81,6 +81,25 @@ menahan submit sampai pengguna mengonfirmasi; CSRF tetap dikirim. Pesan ditampil
 sebagai teks, bukan HTML. Jika CDN gagal dimuat, pesan flash tetap terlihat dan
 konfirmasi memakai dialog browser. Validasi tambah/edit tetap tampil pada modal.
 
+## Notifikasi rujukan baru
+
+Petugas FKRTL yang membuka halaman web mana pun mendapat popup dan alarm saat ada
+rujukan berstatus `dikirim` ke faskesnya. Popup menutup setelah petugas menekan tombol
+atau setelah rujukan diterima, ditolak, atau dibatalkan.
+
+- Tanpa Pusher, browser memeriksa `/web/notifikasi/rujukan` setiap 30 detik.
+- Dengan Pusher, popup muncul seketika; pengecekan berkala tetap berjalan sebagai cadangan.
+- Pusher hanya menerima ID kunjungan. Rincian rujukan diambil dari server EMNIRA.
+- Pengecekan berkala memperpanjang sesi login selama halaman terbuka.
+
+Untuk mengaktifkan Pusher, salin `application/config/pusher.php` ke
+`application/config/development/` (atau `production/` sesuai `CI_ENV`), lalu isi
+kredensialnya di salinan tersebut. Folder itu diabaikan Git. Gunakan app Pusher
+terpisah untuk pengembangan dan produksi karena nama channel memakai ID faskes.
+
+Browser memblokir suara sebelum ada interaksi. Bila tombol lonceng di navbar bertuliskan
+"Aktifkan suara", klik sekali. Untuk layar IGD, izinkan suara situs di pengaturan browser.
+
 ## Aturan data pengguna
 
 - Nama, username, status, dan password untuk akun baru wajib diisi.

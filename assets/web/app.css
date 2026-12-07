@@ -520,6 +520,22 @@ a.landing-card:focus-visible { outline: 3px solid rgba(139, 44, 95, .35); outlin
 [data-bs-theme="dark"] .theme-icon-dark { display: none; }
 [data-bs-theme="dark"] .theme-icon-light { display: inline-flex; }
 
+/* Notifikasi rujukan baru */
+.notif-suara { width: auto; min-width: 38px; gap: .4rem; padding: 0 .55rem; font-size: .8rem; font-weight: 600; white-space: nowrap; }
+.notif-suara [data-notif-status]:empty { display: none; }
+.notif-suara.notif-suara-peringatan,
+[data-bs-theme="dark"] .notif-suara.notif-suara-peringatan { background: #ffc107; border-color: #d39e00; color: #3d2e00; }
+.notif-rujukan { width: min(560px, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 0; border: 0; border-radius: 1rem; background: var(--bs-body-bg); color: var(--bs-body-color); box-shadow: 0 1.5rem 4rem rgba(0, 0, 0, .45); }
+.notif-rujukan::backdrop { background: rgba(60, 5, 15, .65); }
+.notif-rujukan-head { display: flex; align-items: center; gap: .75rem; padding: 1.1rem 1.25rem; background: #b4232f; color: #fff; }
+.notif-rujukan-head svg { flex-shrink: 0; width: 28px; height: 28px; }
+.notif-rujukan-head h2 { margin: 0; font-size: 1.35rem; font-weight: 700; outline: 0; }
+.notif-rujukan-list { max-height: 50vh; overflow-y: auto; padding: 0 1.25rem; }
+.notif-rujukan-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: 1rem 0; border-bottom: 1px solid var(--bs-border-color); }
+.notif-rujukan-item > div { flex: 1 1 14rem; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.notif-rujukan-item span { font-size: .875rem; color: var(--bs-secondary-color); }
+.notif-rujukan-foot { display: flex; justify-content: flex-end; padding: 1rem 1.25rem; }
+
 /* =============================================================================
    Mode gelap. Bootstrap menangani komponennya sendiri lewat data-bs-theme;
    blok ini menimpa warna terang yang ditulis langsung pada komponen aplikasi.

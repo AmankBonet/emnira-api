@@ -235,6 +235,23 @@ class Kunjungan_model extends CI_Model
             ->result_array();
     }
 
+    /**
+     * Data minimum rujukan yang belum diterima, untuk notifikasi di layar faskes tujuan.
+     */
+    public function menunggu_diterima($faskes_id)
+    {
+        return $this->db
+            ->select('k.id_kunjungan, k.jenis, k.waktu_dikirim')
+            ->select('f.nama_faskes AS nama_faskes_perujuk')
+            ->from('t_kunjungan k')
+            ->join('m_faskes f', 'f.id_faskes = k.id_faskes_perujuk', 'left')
+            ->where('k.id_faskes_tujuan', $faskes_id)
+            ->where('k.status_rujukan', 'dikirim')
+            ->order_by('k.waktu_dikirim', 'DESC')
+            ->get()
+            ->result_array();
+    }
+
     public function count_masuk_belum_diterima($faskes_id)
     {
         if ($faskes_id !== null) {

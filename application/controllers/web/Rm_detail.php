@@ -1455,6 +1455,9 @@ class Rm_detail extends Web_Controller
             // Penolakan sebelumnya dianggap selesai ditindaklanjuti karena rujukan sudah dikirim ulang.
             $this->kunjungan->tutup_penolakan($id);
             $this->audit('kirim', $id, 'Ke ' . $patient['nama_faskes_tujuan']);
+
+            $this->load->library('notifikasi_rujukan');
+            $this->notifikasi_rujukan->kirim_baru($id, (int) $patient['id_faskes_tujuan']);
         }
 
         $this->session->set_flashdata(

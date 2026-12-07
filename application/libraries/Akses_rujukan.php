@@ -75,6 +75,17 @@ class Akses_rujukan
     }
 
     /**
+     * Notifikasi rujukan baru hanya untuk petugas rumah sakit tujuan. Administrator
+     * tidak menangani pasien, jadi tidak perlu terganggu alarm semua faskes.
+     */
+    public function terima_notifikasi()
+    {
+        return !$this->is_admin()
+            && $this->is_fkrtl()
+            && $this->faskes_id() > 0;
+    }
+
+    /**
      * Peran user terhadap kunjungan: admin, perujuk, tujuan, atau null bila tidak berhak.
      */
     public function peran(array $kunjungan)

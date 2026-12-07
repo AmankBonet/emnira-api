@@ -19,6 +19,13 @@ $role_user = $web_user['nama_role'] ?: 'Tanpa role';
             <span class="topbar-clock-date" data-clock-date>&nbsp;</span>
         </div>
 
+        <?php if ($notifikasi): ?>
+            <button class="topbar-icon-btn notif-suara" type="button" id="notifSuara" aria-label="Notifikasi rujukan">
+                <?php $this->load->view('template/icon', ['icon' => 'bell']); ?>
+                <span data-notif-status role="status"></span>
+            </button>
+        <?php endif; ?>
+
         <button class="topbar-icon-btn" type="button" id="themeToggle" aria-label="Aktifkan mode gelap" title="Mode gelap">
             <span class="theme-icon-dark"><?php $this->load->view('template/icon', ['icon' => 'moon']); ?></span>
             <span class="theme-icon-light"><?php $this->load->view('template/icon', ['icon' => 'sun']); ?></span>
