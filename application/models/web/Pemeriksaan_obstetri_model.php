@@ -3,7 +3,7 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 
 /**
- * Pemeriksaan Leopold dan vaginal toucher (VT) per kunjungan.
+ * Anamnesis keluhan & his, pemeriksaan Leopold, dan vaginal toucher (VT) per kunjungan.
  */
 class Pemeriksaan_obstetri_model extends CI_Model
 {

@@ -3,13 +3,16 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 
 /*
- * Pemeriksaan Leopold dan Vaginal Toucher (VT).
+ * Anamnesis keluhan & his, pemeriksaan Leopold, dan Vaginal Toucher (VT).
  * Satu-satunya sumber daftar isian: dipakai untuk render form, validasi server, dan ringkasan.
  * Kunci pilihan harus sama dengan enum di database/pemeriksaan_obstetri.sql.
+ * Interpretasi otomatis his belum dibuat; menunggu daftar lengkap dari tim klinis.
  *
  * Struktur per field:
  *   tipe 'pilihan' : 'pilihan' => [kunci => label]
  *   tipe 'angka'   : 'min', 'max', 'step', 'satuan' (step >= 1 berarti bilangan bulat)
+ *   tipe 'teks'    : 'maks' (jumlah karakter)
+ *   tipe 'waktu'   : tanggal dan jam, tidak boleh melewati waktu pemeriksaan
  *   'tampil_bila'  : [field_acuan => [nilai, ...]] — field hanya berlaku bila acuan bernilai salah satunya;
  *                    di luar itu nilainya dikosongkan server.
  *   'wajib_bila_tampil' : true bila field wajib diisi saat kondisi tampil_bila terpenuhi.
@@ -19,6 +22,80 @@ defined('BASEPATH') or exit('No direct script access allowed');
  *   - Bau cairan ketuban dipisah dari warna (spesifikasi: "..., tidak berbau")
  */
 $config['pemeriksaan_obstetri'] = [
+    'anamnesis' => [
+        'judul' => 'Anamnesis keluhan & his',
+        'kelompok' => [
+            'Keluhan' => [
+                'keluhan_utama' => [
+                    'label' => 'Keluhan',
+                    'tipe' => 'teks',
+                    'maks' => 500
+                ],
+                'keluhan_sejak' => [
+                    'label' => 'Sejak (tanggal / jam)',
+                    'tipe' => 'waktu'
+                ]
+            ],
+            'Kenceng-kenceng / his' => [
+                'his_status' => [
+                    'label' => 'Kenceng-kenceng / mules',
+                    'tipe' => 'pilihan',
+                    'pilihan' => [
+                        'tidak_ada' => 'Tidak ada',
+                        'jarang' => 'Ada, jarang',
+                        'teratur' => 'Ada, teratur makin sering',
+                        'berkurang' => 'Ada, berkurang'
+                    ]
+                ],
+                'his_frekuensi' => [
+                    'label' => 'Frekuensi his',
+                    'tipe' => 'pilihan',
+                    'pilihan' => [
+                        '1' => '1 kali / 10 menit',
+                        '2' => '2 kali / 10 menit',
+                        '3' => '3 kali / 10 menit',
+                        '4' => '4 kali / 10 menit',
+                        '5' => '5 kali / 10 menit',
+                        'gt_5' => '> 5 kali / 10 menit'
+                    ],
+                    'tampil_bila' => ['his_status' => ['jarang', 'teratur', 'berkurang']]
+                ],
+                'his_frekuensi_jumlah' => [
+                    'label' => 'Jumlah his (bila > 5 kali)',
+                    'tipe' => 'angka',
+                    'min' => 6,
+                    'max' => 20,
+                    'step' => 1,
+                    'satuan' => 'kali / 10 menit',
+                    'tampil_bila' => [
+                        'his_status' => ['jarang', 'teratur', 'berkurang'],
+                        'his_frekuensi' => ['gt_5']
+                    ]
+                ],
+                'his_durasi' => [
+                    'label' => 'Lamanya his (durasi kontraksi)',
+                    'tipe' => 'pilihan',
+                    'pilihan' => [
+                        'lt_20' => '< 20 detik',
+                        '20_40' => '20–40 detik',
+                        'gt_40' => '> 40 detik'
+                    ],
+                    'tampil_bila' => ['his_status' => ['jarang', 'teratur', 'berkurang']]
+                ],
+                'his_intensitas' => [
+                    'label' => 'Intensitas his',
+                    'tipe' => 'pilihan',
+                    'pilihan' => [
+                        'lemah' => 'Lemah',
+                        'sedang' => 'Sedang',
+                        'kuat' => 'Kuat'
+                    ],
+                    'tampil_bila' => ['his_status' => ['jarang', 'teratur', 'berkurang']]
+                ]
+            ]
+        ]
+    ],
+
     'leopold' => [
         'judul' => 'Pemeriksaan Leopold',
         'kelompok' => [

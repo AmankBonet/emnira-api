@@ -41,6 +41,8 @@ class Ringkasan_rujukan
         $observasi = $ci->observasi->listing($id);
         $observasi_terakhir = $observasi ? $observasi[0] : null;
         $pemeriksaan = $ci->pemeriksaan->listing($id);
+        $pemeriksaan_terakhir = $this->pemeriksaan_terakhir($pemeriksaan);
+        $judul_anamnesis = $ci->config->item('pemeriksaan_obstetri')['anamnesis']['judul'];
         $triase = $ci->triase_m->listing($id, 1);
         $triase_terakhir = $triase ? $triase[0] : null;
 
@@ -94,7 +96,10 @@ class Ringkasan_rujukan
             'triase_terakhir' => $triase_terakhir,
             'triase_rules' => $ci->triase->rules(),
             'pemeriksaan_field' => $this->pemeriksaan_field(),
-            'pemeriksaan_terakhir' => $this->pemeriksaan_terakhir($pemeriksaan),
+            'pemeriksaan_terakhir' => $pemeriksaan_terakhir,
+            'anamnesis_terakhir' => isset($pemeriksaan_terakhir[$judul_anamnesis])
+                ? $pemeriksaan_terakhir[$judul_anamnesis]
+                : [],
             'lab' => $ci->lab->listing($id),
             'lab_rules' => $ci->config->item('pemeriksaan_lab'),
             'diagnosis' => $diagnosis,
@@ -115,7 +120,7 @@ class Ringkasan_rujukan
     }
 
     /**
-     * Temuan Leopold & VT terakhir per kelompok (Leopold I, VT selaput ketuban, dst.).
+     * Anamnesis serta temuan Leopold & VT terakhir per kelompok (his, Leopold I, VT selaput ketuban, dst.).
      * Satu kelompok selalu diambil utuh dari satu pemeriksaan agar temuan yang saling terkait
      * (contoh status dan warna ketuban) tidak tercampur dari waktu yang berbeda.
      *
@@ -154,7 +159,7 @@ class Ringkasan_rujukan
     }
 
     /**
-     * Definisi field Leopold & VT tanpa pengelompokan, untuk mengambil label pilihan per field.
+     * Definisi field anamnesis, Leopold & VT tanpa pengelompokan, untuk mengambil label pilihan per field.
      */
     private function pemeriksaan_field()
     {
@@ -173,6 +178,14 @@ class Ringkasan_rujukan
     {
         if ($parameter['tipe'] === 'pilihan') {
             return isset($parameter['pilihan'][$nilai]) ? $parameter['pilihan'][$nilai] : $nilai;
+        }
+
+        if ($parameter['tipe'] === 'teks') {
+            return $nilai;
+        }
+
+        if ($parameter['tipe'] === 'waktu') {
+            return date('d/m/Y H:i', strtotime($nilai));
         }
 
         $angka = (float) $nilai;

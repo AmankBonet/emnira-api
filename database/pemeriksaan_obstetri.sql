@@ -1,4 +1,4 @@
--- Tab "Pemeriksaan Leopold & VT": pemeriksaan Leopold I–IV dan vaginal toucher (VT).
+-- Tab "Pemeriksaan his, Leopold, VT & lab": anamnesis keluhan & his, pemeriksaan Leopold I–IV dan vaginal toucher (VT).
 -- Satu baris = satu kali pemeriksaan, karena VT diulang untuk memantau kemajuan persalinan.
 -- Jalankan setelah database/observasi_meows.sql. Aman dijalankan ulang (CREATE TABLE IF NOT EXISTS).
 -- Dibutuhkan MariaDB 10.2+ (CHECK constraint).
@@ -12,6 +12,15 @@ CREATE TABLE IF NOT EXISTS `t_kunjungan_pemeriksaan_obstetri` (
     `id_kunjungan` int(11) NOT NULL,
     `waktu_pemeriksaan` datetime NOT NULL,
     `id_user_pemeriksa` int(11) DEFAULT NULL,
+
+    -- Anamnesis keluhan dan his; rincian his hanya diisi bila kenceng-kenceng ada.
+    `keluhan_utama` varchar(500) DEFAULT NULL,
+    `keluhan_sejak` datetime DEFAULT NULL,
+    `his_status` enum('tidak_ada','jarang','teratur','berkurang') DEFAULT NULL COMMENT 'Kenceng-kenceng / mules',
+    `his_frekuensi` enum('1','2','3','4','5','gt_5') DEFAULT NULL COMMENT 'Kali per 10 menit',
+    `his_frekuensi_jumlah` tinyint unsigned DEFAULT NULL COMMENT 'Jumlah pasti bila his_frekuensi = gt_5',
+    `his_durasi` enum('lt_20','20_40','gt_40') DEFAULT NULL COMMENT 'Detik',
+    `his_intensitas` enum('lemah','sedang','kuat') DEFAULT NULL,
 
     -- Leopold I–IV.
     `leopold1_fundus` enum('bokong','kepala') DEFAULT NULL,
@@ -61,6 +70,7 @@ CREATE TABLE IF NOT EXISTS `t_kunjungan_pemeriksaan_obstetri` (
         REFERENCES `t_kunjungan` (`id_kunjungan`) ON DELETE CASCADE,
 
     -- Batas nilai sama dengan config; menolak data di luar rentang walau tidak lewat aplikasi.
+    CONSTRAINT `chk_pemeriksaan_his_jumlah` CHECK (`his_frekuensi_jumlah` IS NULL OR `his_frekuensi_jumlah` BETWEEN 6 AND 20),
     CONSTRAINT `chk_pemeriksaan_perlimaan` CHECK (`leopold4_perlimaan` IS NULL OR `leopold4_perlimaan` BETWEEN 0 AND 5),
     CONSTRAINT `chk_pemeriksaan_penipisan` CHECK (`vt_penipisan_persen` IS NULL OR `vt_penipisan_persen` BETWEEN 0 AND 100),
     CONSTRAINT `chk_pemeriksaan_pembukaan` CHECK (`vt_pembukaan_cm` IS NULL OR `vt_pembukaan_cm` BETWEEN 0 AND 10),

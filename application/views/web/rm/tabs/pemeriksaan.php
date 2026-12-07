@@ -4,7 +4,7 @@
 $state_lab = $state_data && isset($state_data['_form']) && $state_data['_form'] === 'lab' ? $state_data : null;
 $state_pemeriksaan = $state_lab ? null : $state_data;
 
-// Leopold dan VT tidak diisi ulang dari pemeriksaan sebelumnya: setiap catatan harus hasil periksa saat itu.
+// Anamnesis, Leopold, dan VT tidak diisi ulang dari pemeriksaan sebelumnya: setiap catatan harus hasil periksa saat itu.
 $values = $state_pemeriksaan ?: [
     'waktu_pemeriksaan' => date('Y-m-d\TH:i')
 ];
@@ -61,7 +61,31 @@ $hodge_romawi = [
 ];
 
 // Ringkasan singkat satu pemeriksaan untuk daftar riwayat.
-$ringkasan = function ($row) use ($format_angka, $hodge_romawi) {
+$ringkasan = function ($row) use ($format_waktu, $hodge_romawi, $pemeriksaan_rules) {
+    $keluhan = [];
+
+    if ($row['keluhan_utama'] !== null) {
+        $keluhan[] = $row['keluhan_utama'];
+    }
+
+    if ($row['keluhan_sejak'] !== null) {
+        $keluhan[] = 'sejak ' . $format_waktu($row['keluhan_sejak']);
+    }
+
+    $his = [];
+    $his_rules = $pemeriksaan_rules['anamnesis']['kelompok']['Kenceng-kenceng / his'];
+
+    foreach (['his_status', 'his_frekuensi', 'his_durasi', 'his_intensitas'] as $field) {
+        if ($row[$field] === null) {
+            continue;
+        }
+
+        // Jumlah pasti menggantikan label "> 5 kali" bila dicatat.
+        $his[] = $field === 'his_frekuensi' && $row['his_frekuensi_jumlah'] !== null
+            ? (int) $row['his_frekuensi_jumlah'] . ' kali / 10 menit'
+            : $his_rules[$field]['pilihan'][$row[$field]];
+    }
+
     $leopold = [];
 
     if ($row['leopold2_kanan'] === 'punggung') {
@@ -101,16 +125,26 @@ $ringkasan = function ($row) use ($format_angka, $hodge_romawi) {
         $vt[] = 'Panggul ' . str_replace('_', ' ', $row['pel_kesan']);
     }
 
-    return [
-        'leopold' => $leopold,
-        'vt' => $vt
-    ];
+    return array_filter([
+        'Keluhan' => $keluhan,
+        'His' => $his,
+        'Leopold' => $leopold,
+        'VT' => $vt
+    ]);
 };
 
 // Nilai tampilan satu field pada rincian riwayat.
-$tampil = function ($parameter, $nilai) use ($format_angka) {
+$tampil = function ($parameter, $nilai) use ($format_angka, $format_waktu) {
     if ($parameter['tipe'] === 'pilihan') {
         return isset($parameter['pilihan'][$nilai]) ? $parameter['pilihan'][$nilai] : $nilai;
+    }
+
+    if ($parameter['tipe'] === 'teks') {
+        return $nilai;
+    }
+
+    if ($parameter['tipe'] === 'waktu') {
+        return $format_waktu($nilai);
     }
 
     return $format_angka($nilai) . ' ' . $parameter['satuan'];
@@ -122,9 +156,9 @@ $tampil = function ($parameter, $nilai) use ($format_angka) {
 ]) ?>
     <div class="card-body p-4">
         <div class="mb-4">
-            <h2 class="h5 mb-1">Input pemeriksaan Leopold &amp; VT</h2>
+            <h2 class="h5 mb-1">Input keluhan, his, Leopold &amp; VT</h2>
             <p class="text-secondary small mb-0">
-                Isi bagian yang diperiksa saja. VT dapat dicatat berulang untuk memantau kemajuan persalinan.
+                Isi bagian yang diperiksa saja. His dan VT dapat dicatat berulang untuk memantau kemajuan persalinan.
             </p>
         </div>
 
@@ -170,6 +204,10 @@ $tampil = function ($parameter, $nilai) use ($format_angka) {
                                                 <option value="<?= html_escape($key) ?>" <?= $value($field) === (string) $key ? 'selected' : '' ?>><?= html_escape($label_pilihan) ?></option>
                                             <?php endforeach; ?>
                                         </select>
+                                    <?php elseif ($parameter['tipe'] === 'teks'): ?>
+                                        <textarea class="form-control" id="<?= $field ?>" name="<?= $field ?>" rows="2" maxlength="<?= (int) $parameter['maks'] ?>"><?= html_escape($value($field)) ?></textarea>
+                                    <?php elseif ($parameter['tipe'] === 'waktu'): ?>
+                                        <input class="form-control" type="datetime-local" id="<?= $field ?>" name="<?= $field ?>" value="<?= html_escape($value($field)) ?>" max="<?= date('Y-m-d\TH:i', time() + 300) ?>">
                                     <?php else: ?>
                                         <div class="input-group">
                                             <input class="form-control" type="number" id="<?= $field ?>" name="<?= $field ?>" value="<?= html_escape($value($field)) ?>" min="<?= $parameter['min'] ?>" max="<?= $parameter['max'] ?>" step="<?= $parameter['step'] ?>" inputmode="decimal">
@@ -336,7 +374,7 @@ $tampil = function ($parameter, $nilai) use ($format_angka) {
 <div class="card-body border-top p-4">
     <h2 class="h5 mb-3">Riwayat pemeriksaan <span class="badge text-bg-light border ms-1"><?= count($pemeriksaan) ?></span></h2>
     <?php if (!$pemeriksaan): ?>
-        <p class="text-secondary mb-0">Belum ada pemeriksaan Leopold atau VT untuk kunjungan ini.</p>
+        <p class="text-secondary mb-0">Belum ada catatan keluhan, his, Leopold, atau VT untuk kunjungan ini.</p>
     <?php else: ?>
         <div class="d-flex flex-column gap-2">
             <?php foreach ($pemeriksaan as $row): ?>
@@ -349,13 +387,9 @@ $tampil = function ($parameter, $nilai) use ($format_angka) {
                                 <span class="small text-secondary fw-normal">· <?= html_escape($row['nama_pemeriksa'] ?: '—') ?></span>
                             </div>
                             <div class="small mt-1">
-                                <?php if ($singkat['leopold']): ?>
-                                    <span class="text-secondary">Leopold:</span> <?= html_escape(implode(' · ', $singkat['leopold'])) ?>
-                                <?php endif; ?>
-                                <?php if ($singkat['leopold'] && $singkat['vt']): ?><br><?php endif; ?>
-                                <?php if ($singkat['vt']): ?>
-                                    <span class="text-secondary">VT:</span> <?= html_escape(implode(' · ', $singkat['vt'])) ?>
-                                <?php endif; ?>
+                                <?php foreach ($singkat as $judul_singkat => $isi_singkat): ?>
+                                    <div><span class="text-secondary"><?= $judul_singkat ?>:</span> <?= html_escape(implode(' · ', $isi_singkat)) ?></div>
+                                <?php endforeach; ?>
                             </div>
                             <?php // Temuan yang menuntut tindakan segera ditonjolkan agar tidak tertimbun di rincian. ?>
                             <?php if ($row['vt_menumbung'] === 'tali_pusat'): ?>

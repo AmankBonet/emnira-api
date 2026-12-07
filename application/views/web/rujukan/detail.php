@@ -144,6 +144,15 @@ $skor_maks = max(10, $tren ? max(array_map('intval', array_column($tren, 'meows_
                             <?php endif; ?>
                         </dd>
                     <?php endif; ?>
+                    <?php foreach ($anamnesis_terakhir as $judul_anamnesis => $anamnesis): ?>
+                        <dt><?= html_escape($judul_anamnesis) ?></dt>
+                        <dd>
+                            <?php foreach ($anamnesis['isi'] as $label_anamnesis => $nilai_anamnesis): ?>
+                                <div><span class="text-secondary"><?= html_escape($label_anamnesis) ?>:</span> <?= html_escape($nilai_anamnesis) ?></div>
+                            <?php endforeach; ?>
+                            <div class="small text-secondary">Diperiksa <?= html_escape($format_waktu($anamnesis['waktu'])) ?></div>
+                        </dd>
+                    <?php endforeach; ?>
                     <dt>Diagnosa kerja</dt>
                     <dd><?= $diagnosis ? html_escape(implode(', ', array_map(function ($d) { return $d['kode'] . ' ' . $d['nama']; }, $diagnosis))) : '—' ?></dd>
                     <dt>Usia kehamilan</dt>

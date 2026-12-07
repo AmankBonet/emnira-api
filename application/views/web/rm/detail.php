@@ -41,7 +41,7 @@ $tab_status = [
     'vital' => $observasi_terakhir && $observasi_terakhir['meows_zona'] !== null
         ? 'MEOWS ' . (int) $observasi_terakhir['meows_skor']
         : null,
-    // Langkah dianggap terisi bila ada pemeriksaan Leopold/VT atau hasil lab.
+    // Langkah dianggap terisi bila ada pemeriksaan his/Leopold/VT atau hasil lab.
     'pemeriksaan' => $pemeriksaan || $lab
         ? trim(($pemeriksaan ? count($pemeriksaan) . ' kali' : '') . ($lab ? ($pemeriksaan ? ' · ' : '') . 'lab' : ''))
         : null,

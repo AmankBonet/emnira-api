@@ -49,7 +49,7 @@ class Rm_detail extends Web_Controller
         'riwayat' => 'Riwayat kehamilan',
         'kondisi' => 'Kondisi medis ibu',
         'vital' => 'Tanda vital & MEOWS',
-        'pemeriksaan' => 'Pemeriksaan Leopold, VT & lab',
+        'pemeriksaan' => 'Pemeriksaan his, Leopold, VT & lab',
         'stabilisasi' => 'Stabilisasi & disposisi ESI'
     ];
 
@@ -896,7 +896,7 @@ class Rm_detail extends Web_Controller
 
         foreach ($fields as $field => $parameter) {
             $raw = $this->input->post($field);
-            $raw = is_string($raw) ? trim(str_replace(',', '.', $raw)) : '';
+            $raw = is_string($raw) ? trim($raw) : '';
             $data[$field] = $raw === '' ? null : $raw;
 
             if ($raw === '') {
@@ -911,11 +911,35 @@ class Rm_detail extends Web_Controller
                 continue;
             }
 
+            if ($parameter['tipe'] === 'teks') {
+                // Browser mengirim baris baru sebagai CRLF, padahal maxlength menghitungnya satu karakter.
+                $data[$field] = str_replace("\r\n", "\n", $raw);
+
+                if (mb_strlen($data[$field]) > $parameter['maks']) {
+                    $errors[] = $parameter['label'] . ' maksimal ' . $parameter['maks'] . ' karakter.';
+                }
+
+                continue;
+            }
+
+            if ($parameter['tipe'] === 'waktu') {
+                $isian_obj = DateTime::createFromFormat('!Y-m-d\TH:i', $raw);
+
+                if (!$isian_obj || $isian_obj->format('Y-m-d\TH:i') !== $raw) {
+                    $errors[] = $parameter['label'] . ' tidak valid.';
+                } elseif ($waktu_obj && $isian_obj > $waktu_obj) {
+                    $errors[] = $parameter['label'] . ' tidak boleh melewati waktu pemeriksaan.';
+                }
+
+                continue;
+            }
+
+            $angka = str_replace(',', '.', $raw);
             $bulat = $parameter['step'] >= 1;
 
             if (
-                !$this->is_valid_number($raw, $parameter['min'], $parameter['max'])
-                || ($bulat && !ctype_digit($raw))
+                !$this->is_valid_number($angka, $parameter['min'], $parameter['max'])
+                || ($bulat && !ctype_digit($angka))
             ) {
                 $errors[] = $parameter['label'] . ' harus angka ' . ($bulat ? 'bulat ' : '')
                     . $parameter['min'] . '–' . $parameter['max'] . '.';
@@ -923,7 +947,7 @@ class Rm_detail extends Web_Controller
                 continue;
             }
 
-            $data[$field] = round((float) $raw, $bulat ? 0 : 1);
+            $data[$field] = round((float) $angka, $bulat ? 0 : 1);
         }
 
         // Tahap 2: isian bersyarat, contoh warna ketuban hanya berlaku bila ketuban sudah pecah.
@@ -947,10 +971,7 @@ class Rm_detail extends Web_Controller
         }
 
         // Tahap 3: kelengkapan dan konsistensi temuan klinis.
-        $terisi = [
-            'leopold' => 0,
-            'vt' => 0
-        ];
+        $terisi = array_fill_keys(array_keys($rules), 0);
 
         foreach ($fields as $field => $parameter) {
             if ($data[$field] !== null && $field !== 'vt_indikasi') {
@@ -958,8 +979,12 @@ class Rm_detail extends Web_Controller
             }
         }
 
-        if ($terisi['leopold'] === 0 && $terisi['vt'] === 0) {
-            $errors[] = 'Isi minimal satu hasil pemeriksaan Leopold atau VT.';
+        if (array_sum($terisi) === 0) {
+            $errors[] = 'Isi minimal satu data keluhan, his, Leopold, atau VT.';
+        }
+
+        if ($data['keluhan_sejak'] !== null && $data['keluhan_utama'] === null) {
+            $errors[] = 'Keluhan wajib diisi bila waktu mulai keluhan dicatat.';
         }
 
         // Indikasi wajib dicatat karena VT adalah tindakan invasif.
@@ -995,7 +1020,7 @@ class Rm_detail extends Web_Controller
         }
 
         $this->audit('tambah_pemeriksaan', $id);
-        $this->session->set_flashdata('success', 'Pemeriksaan Leopold & VT berhasil disimpan.');
+        $this->session->set_flashdata('success', 'Pemeriksaan berhasil disimpan.');
         $this->redirect_tab($id, 'pemeriksaan');
     }
 

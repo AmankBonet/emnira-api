@@ -393,9 +393,9 @@ $flag_warna = [
         </table>
     <?php endif; ?>
 
-    <h3>Pemeriksaan Leopold &amp; VT terakhir</h3>
+    <h3>Keluhan, his, Leopold &amp; VT terakhir</h3>
     <?php if (!$pemeriksaan_terakhir): ?>
-        <p class="muted">Belum ada pemeriksaan Leopold atau VT.</p>
+        <p class="muted">Belum ada catatan keluhan, his, Leopold, atau VT.</p>
     <?php endif; ?>
     <?php foreach ($pemeriksaan_terakhir as $judul_bagian => $kelompok_list): ?>
         <table class="info tidak-pecah" style="margin-bottom: 4px;">

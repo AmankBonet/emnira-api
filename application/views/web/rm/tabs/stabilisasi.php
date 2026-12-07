@@ -72,6 +72,7 @@ $persen = $stabilisasi_ringkasan['persen'];
 $persen_class = $persen === null ? 'secondary' : ($persen >= 100 ? 'success' : ($persen >= 50 ? 'warning' : 'danger'));
 ?>
 <div class="card-body p-4 border-bottom">
+    <h2 class="h4 fw-bold border-bottom pb-3 mb-4">TINDAKAN STABILISASI PRA RUJUKAN</h2>
     <?php if ($is_bayi): ?>
         <h2 class="h5 mb-1">Protokol stabilisasi neonatal</h2>
         <p class="text-secondary small mb-3">Checklist mengikuti protokol yang dipilih. Boleh lebih dari satu (contoh: asfiksia dengan kejang).</p>
