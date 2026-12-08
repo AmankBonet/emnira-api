@@ -433,11 +433,28 @@ $fakta = $is_bayi
 
                     <h3 class="h6 text-secondary mt-4 mb-2">Petugas pendamping di ambulans</h3>
                     <div class="row g-3">
-                        <div class="col-md-7">
+                        <?php if ($petugas_options): ?>
+                            <div class="col-12">
+                                <label class="form-label" for="pilih_pendamping">Pilih dari data pengguna</label>
+                                <?php // Tanpa atribut name: pilihan hanya mengisi kolom di bawahnya. ?>
+                                <select class="form-select" id="pilih_pendamping" autocomplete="off">
+                                    <option value="">Isi manual</option>
+                                    <?php foreach ($petugas_options as $petugas): ?>
+                                        <option value="<?= (int) $petugas['id_user'] ?>" data-nama="<?= html_escape($petugas['nama'] ?? '') ?>" data-str="<?= html_escape($petugas['no_str'] ?? '') ?>" data-sip="<?= html_escape($petugas['no_sip'] ?? '') ?>"><?= html_escape($petugas['nama'] ?: 'Pengguna #' . $petugas['id_user']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <div class="form-text">Nama, SIP, dan STR terisi otomatis dan tetap dapat diubah.</div>
+                            </div>
+                        <?php endif; ?>
+                        <div class="col-12">
                             <label class="form-label" for="pendamping_petugas">Nama &amp; gelar</label>
                             <input class="form-control" id="pendamping_petugas" name="pendamping_petugas" maxlength="255" placeholder="Contoh: Siti, A.Md.Keb">
                         </div>
-                        <div class="col-md-5">
+                        <div class="col-md-6">
+                            <label class="form-label" for="pendamping_petugas_sip">No. SIP</label>
+                            <input class="form-control" id="pendamping_petugas_sip" name="pendamping_petugas_sip" maxlength="100">
+                        </div>
+                        <div class="col-md-6">
                             <label class="form-label" for="pendamping_petugas_nip">NIP / No. STR</label>
                             <input class="form-control" id="pendamping_petugas_nip" name="pendamping_petugas_nip" maxlength="50">
                         </div>

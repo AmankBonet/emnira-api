@@ -101,7 +101,7 @@ $baris_kosong = max(3, 6 - count($monitoring));
         .sbar td { padding: 4px 6px; border: 1px solid #b9cbd3; vertical-align: top; }
         .sbar .huruf { width: 21%; font-weight: bold; }
         .sbar .huruf small { display: block; font-weight: normal; color: #6b7d89; }
-        .ttd td { border: 1px solid #b9cbd3; padding: 4px 6px; text-align: center; vertical-align: bottom; height: 62px; }
+        .ttd td { border: 1px solid #b9cbd3; padding: 4px 6px; text-align: center; vertical-align: bottom; height: 74px; }
         .ttd th { background: #d9f2ef; color: #12505f; border: 1px solid #b9cbd3; padding: 3px; }
         tr { page-break-inside: avoid; }
         .pisah-halaman { page-break-before: always; }
@@ -481,11 +481,14 @@ $baris_kosong = max(3, 6 - count($monitoring));
         <tr>
             <td>
                 ( <?= $patient['pendamping_petugas'] ? $e($patient['pendamping_petugas']) : str_repeat('.', 40) ?> )<br>
+                SIP: <?= $patient['pendamping_petugas_sip'] ? $e($patient['pendamping_petugas_sip']) : str_repeat('.', 30) ?><br>
                 NIP/STR: <?= $patient['pendamping_petugas_nip'] ? $e($patient['pendamping_petugas_nip']) : str_repeat('.', 30) ?>
             </td>
             <td>
-                ( <?= str_repeat('.', 40) ?> )<br>
-                NIP/STR: <?= str_repeat('.', 30) ?>
+                <?php // Petugas RS yang mencatat kedatangan adalah penerima serah terima pasien. ?>
+                ( <?= $patient['nama_pencatat_tiba'] ? $e($patient['nama_pencatat_tiba']) : str_repeat('.', 40) ?> )<br>
+                SIP: <?= $patient['sip_pencatat_tiba'] ? $e($patient['sip_pencatat_tiba']) : str_repeat('.', 30) ?><br>
+                NIP/STR: <?= $patient['str_pencatat_tiba'] ? $e($patient['str_pencatat_tiba']) : str_repeat('.', 30) ?>
             </td>
             <td>
                 ( <?= $patient['pendamping_keluarga'] ? $e($patient['pendamping_keluarga']) : str_repeat('.', 40) ?> )<br>

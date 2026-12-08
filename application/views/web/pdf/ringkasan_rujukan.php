@@ -156,6 +156,9 @@ $flag_warna = [
                     <?php if ($patient['pendamping_petugas_nip']): ?>
                         <div class="kecil muted">NIP/STR <?= $e($patient['pendamping_petugas_nip']) ?></div>
                     <?php endif; ?>
+                    <?php if ($patient['pendamping_petugas_sip']): ?>
+                        <div class="kecil muted">SIP <?= $e($patient['pendamping_petugas_sip']) ?></div>
+                    <?php endif; ?>
                 </td>
                 <td class="label">Keluarga pendamping</td>
                 <td>

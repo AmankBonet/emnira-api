@@ -22,6 +22,20 @@ class User_model extends CI_Model
             ->result_array();
     }
 
+    /**
+     * Petugas aktif satu faskes beserta SIP/STR, untuk pilihan pendamping rujukan.
+     */
+    public function petugas_options($id_faskes)
+    {
+        return $this->db
+            ->select('id_user, nama, no_sip, no_str')
+            ->where('id_faskes', $id_faskes)
+            ->where('id_active', 1)
+            ->order_by('nama', 'ASC')
+            ->get('m_user')
+            ->result_array();
+    }
+
     public function role_exists($id)
     {
         return $this->db
@@ -45,7 +59,7 @@ class User_model extends CI_Model
         $this->filter_aktif($aktif);
 
         return $this->db
-            ->select('u.id_user, u.nama, u.username, u.id_faskes, u.id_role, u.id_active')
+            ->select('u.id_user, u.nama, u.username, u.no_sip, u.no_str, u.id_faskes, u.id_role, u.id_active')
             ->select('f.nama_faskes, f.kategori AS kategori_faskes, r.nama_role')
             ->select(
                 "(SELECT MAX(a.waktu) FROM t_audit_log a WHERE a.id_user = u.id_user AND a.aksi = 'login') AS login_terakhir",
@@ -113,7 +127,7 @@ class User_model extends CI_Model
     public function find($id)
     {
         return $this->db
-            ->select('id_user, nama, username, id_faskes, id_role, id_active')
+            ->select('id_user, nama, username, no_sip, no_str, id_faskes, id_role, id_active')
             ->get_where('m_user', ['id_user' => $id])
             ->row_array();
     }

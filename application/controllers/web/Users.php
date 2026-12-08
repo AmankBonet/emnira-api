@@ -68,7 +68,17 @@ class Users extends Web_Controller
         }
 
         $data = [];
-        foreach (['nama', 'username', 'id_faskes', 'id_role', 'id_active', 'password'] as $field) {
+        $fields = [
+            'nama',
+            'username',
+            'no_sip',
+            'no_str',
+            'id_faskes',
+            'id_role',
+            'id_active',
+            'password'
+        ];
+        foreach ($fields as $field) {
             $value = $this->input->post($field);
             if ($value !== null && !is_string($value)) {
                 show_error('Format data tidak valid.', 400);
@@ -79,6 +89,8 @@ class Users extends Web_Controller
         $this->form_validation->set_data($data);
         $this->form_validation->set_rules('nama', 'Nama', 'required|max_length[255]');
         $this->form_validation->set_rules('username', 'Username', 'required|max_length[255]');
+        $this->form_validation->set_rules('no_sip', 'Nomor SIP', 'max_length[100]');
+        $this->form_validation->set_rules('no_str', 'Nomor STR', 'max_length[50]');
         $this->form_validation->set_rules('id_faskes', 'ID faskes', 'integer|greater_than[0]|less_than_equal_to[2147483647]');
         $this->form_validation->set_rules('id_role', 'ID role', 'integer|greater_than[0]|less_than_equal_to[2147483647]');
         $this->form_validation->set_rules('id_active', 'Status', 'required|in_list[0,1]');
@@ -117,6 +129,8 @@ class Users extends Web_Controller
 
         $password = $data['password'];
         unset($data['password']);
+        $data['no_sip'] = $data['no_sip'] === '' ? null : $data['no_sip'];
+        $data['no_str'] = $data['no_str'] === '' ? null : $data['no_str'];
         $data['id_faskes'] = $data['id_faskes'] === '' ? null : (int) $data['id_faskes'];
         $data['id_role'] = $data['id_role'] === '' ? null : (int) $data['id_role'];
         $data['id_active'] = (int) $data['id_active'];

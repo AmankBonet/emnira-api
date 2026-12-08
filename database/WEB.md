@@ -109,6 +109,10 @@ Browser memblokir suara sebelum ada interaksi. Bila tombol lonceng di navbar ber
 - Faskes dan role berupa dropdown dari `m_faskes` dan `m_role`, diurutkan berdasarkan
   nama. Nama faskes disertai kategori FKTP/FKRTL. Keduanya opsional; kosong disimpan
   sebagai NULL. ID yang tidak ada pada tabel master ditolak oleh server.
+- Nomor SIP (maks. 100) dan STR (maks. 50 karakter) opsional; jalankan
+  `database/user_sip_str.sql` sebelum memasang kode. Form catat pasien berangkat menyalin
+  nama, SIP, dan STR dari pengguna aktif faskes perujuk ke kunjungan. Kolom tanda tangan
+  petugas RS pada lembar neonatus memakai SIP/STR pengguna yang mencatat kedatangan.
 - Password disimpan melalui `password_hash()`. Edit dengan password kosong
   mempertahankan password lama. Hash tidak dimuat pada daftar atau modal.
 - Login API menerima hash baru dan tetap mendukung password teks akun lama,

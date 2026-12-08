@@ -433,6 +433,7 @@ $skor_maks = max(10, $tren ? max(array_map('intval', array_column($tren, 'meows_
                                 <small>
                                     Pendamping: <?= html_escape($patient['pendamping_petugas']) ?>
                                     <?= $patient['pendamping_petugas_nip'] ? '(' . html_escape($patient['pendamping_petugas_nip']) . ')' : '' ?>
+                                    <?= $patient['pendamping_petugas_sip'] ? '· SIP ' . html_escape($patient['pendamping_petugas_sip']) : '' ?>
                                 </small>
                             <?php endif; ?>
                             <?php if ($patient['pendamping_keluarga']): ?>

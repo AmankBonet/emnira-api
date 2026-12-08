@@ -67,6 +67,7 @@ class Rm_detail extends Web_Controller
     private $pendamping_fields = [
         'pendamping_petugas' => ['Nama petugas pendamping', 255],
         'pendamping_petugas_nip' => ['NIP / No. STR petugas pendamping', 50],
+        'pendamping_petugas_sip' => ['No. SIP petugas pendamping', 100],
         'pendamping_keluarga' => ['Nama keluarga pendamping', 255],
         'pendamping_keluarga_hubungan' => ['Hubungan keluarga', 50]
     ];
@@ -148,6 +149,14 @@ class Rm_detail extends Web_Controller
             $trigger_merah,
             time()
         );
+
+        // Pilihan pendamping hanya diperlukan selama keberangkatan masih dapat dicatat.
+        $akses_berangkat = $this->akses->can_record_departure($patient);
+        $petugas_options = [];
+        if ($akses_berangkat) {
+            $this->load->model('web/User_model', 'web_users');
+            $petugas_options = $this->web_users->petugas_options((int) $patient['id_faskes_perujuk']);
+        }
 
         // Riwayat akses hanya dimuat di tab identitas agar tab lain tidak menanggung query tambahan.
         $akses = [
@@ -341,7 +350,8 @@ class Rm_detail extends Web_Controller
             'riwayat_akses' => $akses['rows'],
             'akses' => $akses,
             'penolakan' => $this->kunjungan->penolakan_aktif($id),
-            'akses_berangkat' => $this->akses->can_record_departure($patient),
+            'akses_berangkat' => $akses_berangkat,
+            'petugas_options' => $petugas_options,
             'page_scripts' => $is_bayi
                 ? [
                     'assets/web/rm-detail.js',

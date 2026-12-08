@@ -615,6 +615,24 @@
         refresh();
     };
 
+    // Identitas pendamping disalin dari master pengguna; petugas di luar daftar tetap diisi manual.
+    const initPendamping = () => {
+        const pilihan = document.getElementById('pilih_pendamping');
+        if (!pilihan) {
+            return;
+        }
+
+        pilihan.addEventListener('change', () => {
+            const { nama = '', str = '', sip = '' } = pilihan.selectedOptions[0].dataset;
+            const { elements } = pilihan.form;
+
+            // Semua kolom ditimpa agar nomor petugas sebelumnya tidak tertinggal.
+            elements.pendamping_petugas.value = nama;
+            elements.pendamping_petugas_nip.value = str;
+            elements.pendamping_petugas_sip.value = sip;
+        });
+    };
+
     // Di layar sempit navigasi langkah digulir menyamping; pastikan langkah aktif terlihat.
     const revealActiveStep = () => {
         const steps = document.querySelector('.rm-steps');
@@ -634,4 +652,5 @@
     initGpa();
     initRiwayat();
     initKondisi();
+    initPendamping();
 })();

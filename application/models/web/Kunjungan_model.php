@@ -35,6 +35,7 @@ class Kunjungan_model extends CI_Model
         'k.waktu_berangkat',
         'k.pendamping_petugas',
         'k.pendamping_petugas_nip',
+        'k.pendamping_petugas_sip',
         'k.pendamping_keluarga',
         'k.pendamping_keluarga_hubungan',
         'k.waktu_tiba',
@@ -327,7 +328,7 @@ class Kunjungan_model extends CI_Model
         return $this->with_faskes()
             ->select('up.nama AS nama_pengirim')
             ->select('ut.nama AS nama_penerima')
-            ->select('uk.nama AS nama_pencatat_tiba')
+            ->select('uk.nama AS nama_pencatat_tiba, uk.no_sip AS sip_pencatat_tiba, uk.no_str AS str_pencatat_tiba')
             ->select('ub.nama AS nama_pencatat_berangkat')
             ->select('uu.nama AS nama_pengisi_umpan_balik')
             ->join('m_user up', 'up.id_user = k.id_user_pengirim', 'left')

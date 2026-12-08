@@ -13,7 +13,7 @@
         pendingState = null;
         const data = state ? state.data : (event.relatedTarget?.dataset.user ? JSON.parse(event.relatedTarget.dataset.user) : {});
         const editing = Number(data.id_user || 0) > 0;
-        for (const field of ['id_user', 'nama', 'username', 'id_faskes', 'id_role', 'id_active']) {
+        for (const field of ['id_user', 'nama', 'username', 'no_sip', 'no_str', 'id_faskes', 'id_role', 'id_active']) {
             form.elements[field].value = data[field] ?? (field === 'id_user' ? '0' : (field === 'id_active' ? '1' : ''));
         }
         form.elements.password.value = '';

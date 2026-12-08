@@ -62,6 +62,7 @@ $tabs = [
             <thead>
                 <tr>
                     <th scope="col">Pengguna</th>
+                    <th scope="col">SIP / STR</th>
                     <th scope="col">Faskes</th>
                     <th scope="col">Role</th>
                     <th scope="col">Login terakhir</th>
@@ -73,7 +74,16 @@ $tabs = [
             <?php foreach ($users as $user): ?>
                 <?php
                 // Hanya kolom form yang dikirim ke modal edit.
-                $json = array_intersect_key($user, array_flip(['id_user', 'nama', 'username', 'id_faskes', 'id_role', 'id_active']));
+                $json = array_intersect_key($user, array_flip([
+                    'id_user',
+                    'nama',
+                    'username',
+                    'no_sip',
+                    'no_str',
+                    'id_faskes',
+                    'id_role',
+                    'id_active'
+                ]));
                 $aktif_user = (int) $user['id_active'] === 1;
                 $login = $format_waktu($user['login_terakhir']);
                 ?>
@@ -86,6 +96,14 @@ $tabs = [
                                 <div class="data-sub">@<?= html_escape($user['username'] ?: '—') ?></div>
                             </div>
                         </div>
+                    </td>
+                    <td>
+                        <?php if ($user['no_sip'] || $user['no_str']): ?>
+                            <div class="data-sub">SIP: <?= html_escape($user['no_sip'] ?: '—') ?></div>
+                            <div class="data-sub">STR: <?= html_escape($user['no_str'] ?: '—') ?></div>
+                        <?php else: ?>
+                            <span class="data-sub">Belum diisi</span>
+                        <?php endif; ?>
                     </td>
                     <td>
                         <?php if ($user['nama_faskes']): ?>
@@ -130,7 +148,7 @@ $tabs = [
             <?php endforeach; ?>
             <?php if (!$users): ?>
                 <tr>
-                    <td colspan="6" class="text-center py-5">
+                    <td colspan="7" class="text-center py-5">
                         <h2 class="h5">Belum ada pengguna<?= $search !== '' || $status_aktif !== null ? ' yang sesuai' : '' ?></h2>
                         <p class="text-secondary mb-0">
                             <?= $search !== '' || $status_aktif !== null ? 'Coba kata pencarian atau filter status lain.' : 'Klik Tambah pengguna untuk membuat akun pertama.' ?>
@@ -168,6 +186,15 @@ $tabs = [
                     <div class="col-md-6"><label for="nama" class="form-label">Nama <span class="text-danger">*</span></label><input class="form-control" id="nama" name="nama" maxlength="255" required autocomplete="name"></div>
                     <div class="col-md-6"><label for="username" class="form-label">Username <span class="text-danger">*</span></label><input class="form-control" id="username" name="username" maxlength="255" required autocomplete="off"></div>
                     <div class="col-12"><label for="password" class="form-label">Password <span id="passwordRequired" class="text-danger">*</span></label><input type="password" class="form-control" id="password" name="password" maxlength="72" autocomplete="new-password" aria-describedby="passwordHelp" required><div class="form-text" id="passwordHelp">Wajib untuk pengguna baru. Maksimal 72 byte.</div></div>
+                    <div class="col-md-6">
+                        <label for="no_sip" class="form-label">Nomor SIP</label>
+                        <input class="form-control" id="no_sip" name="no_sip" maxlength="100" autocomplete="off" aria-describedby="sipStrHelp">
+                    </div>
+                    <div class="col-md-6">
+                        <label for="no_str" class="form-label">Nomor STR</label>
+                        <input class="form-control" id="no_str" name="no_str" maxlength="50" autocomplete="off" aria-describedby="sipStrHelp">
+                    </div>
+                    <div class="col-12 form-text mt-1" id="sipStrHelp">Opsional. Dipakai pada form catat pasien berangkat dan kolom tanda tangan lembar rujukan.</div>
                     <div class="col-md-6">
                         <label for="id_faskes" class="form-label">Fasilitas kesehatan</label>
                         <select class="form-select" id="id_faskes" name="id_faskes" aria-describedby="faskesHelp">

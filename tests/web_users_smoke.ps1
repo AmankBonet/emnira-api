@@ -82,6 +82,8 @@ try {
         id_user = '0'
         nama = 'Pengguna pengujian'
         username = $username
+        no_sip = '503/001/SIP/TEST'
+        no_str = 'STR-TEST-001'
         password = 'Test-only-password-123!'
         id_faskes = $faskesId
         id_role = $roleId
@@ -93,6 +95,7 @@ try {
     Assert-True ($null -ne $user) 'Tambah pengguna berhasil'
     $createdId = $user.id_user
     Assert-True ($user.id_role -eq $roleId -and $user.id_faskes -eq $faskesId) 'Pilihan role dan faskes tersimpan'
+    Assert-True ($user.no_sip -eq $body.no_sip -and $user.no_str -eq $body.no_str) 'Nomor SIP dan STR tersimpan'
 
     $body.csrf_test_name = Get-Token $page
     $page = Invoke-WebRequest -Uri "$base/web/users/save" -Method POST -Body $body -WebSession $session -UseBasicParsing
