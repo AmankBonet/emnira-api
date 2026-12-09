@@ -18,7 +18,9 @@
                     <a class="mn-kartu" href="<?= html_escape(site_url('algoritma/lihat/' . $kode)) ?>">
                         <span class="mn-kartu-atas">
                             <span class="mn-ikon"><?php $this->load->view('template/icon', ['icon' => 'algoritma']); ?></span>
-                            <span class="mn-nomor"><?= (int) $item['tahun'] ?></span>
+                            <?php if (!empty($item['tahun'])): ?>
+                                <span class="mn-nomor"><?= (int) $item['tahun'] ?></span>
+                            <?php endif; ?>
                         </span>
                         <strong><?= html_escape($item['judul']) ?></strong>
                         <span><?= html_escape($item['keterangan']) ?></span>

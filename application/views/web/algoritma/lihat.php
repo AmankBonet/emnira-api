@@ -4,9 +4,16 @@
 <div class="mn-judul mn-tema-<?= html_escape($item['kelompok']) ?>">
     <div>
         <h1><?= html_escape($item['judul']) ?></h1>
-        <p>Sumber: <?= html_escape($item['sumber']) ?>, <?= (int) $item['tahun'] ?></p>
+        <p>
+            Sumber: <?= html_escape($item['sumber']) ?><?php if (!empty($item['tahun'])): ?>, <?= (int) $item['tahun'] ?><?php endif; ?>
+        </p>
     </div>
-    <a class="mn-tombol" href="<?= html_escape(asset_url('assets/algoritma/' . $kode . '.pdf')) ?>" target="_blank" rel="noopener">Buka PDF asli</a>
+    <?php if (!empty($item['pdf'])): ?>
+        <a class="mn-tombol" href="<?= html_escape(asset_url('assets/algoritma/' . $kode . '.pdf')) ?>" target="_blank" rel="noopener">Buka PDF asli</a>
+    <?php else: ?>
+        <?php // Tanpa PDF dari penerbit, gambar asli dibuka di tab baru untuk diunduh atau dicetak. ?>
+        <a class="mn-tombol" href="<?= html_escape(asset_url('assets/algoritma/' . $kode . '.webp')) ?>" target="_blank" rel="noopener">Buka gambar</a>
+    <?php endif; ?>
 </div>
 
 <div class="bagan">
@@ -23,7 +30,7 @@
             src="<?= html_escape(asset_url('assets/algoritma/' . $kode . '.webp')) ?>"
             width="<?= (int) $item['lebar'] ?>"
             height="<?= (int) $item['tinggi'] ?>"
-            alt="Bagan <?= html_escape($item['judul']) ?>. Teks lengkap tersedia pada PDF asli."
+            alt="Bagan <?= html_escape($item['judul']) ?>.<?= !empty($item['pdf']) ? ' Teks lengkap tersedia pada PDF asli.' : '' ?>"
             draggable="false">
     </div>
 </div>

@@ -35,8 +35,9 @@ diperlukan untuk memuat CSS dan JavaScript Bootstrap.
 ## Algoritma tatalaksana (publik)
 
 `/algoritma` terbuka tanpa login. Untuk menambah bagan, simpan
-`<kode>.pdf` dan `<kode>.webp` (lebar sekitar 2400 piksel) di `assets/algoritma/`,
-lalu daftarkan kodenya di `application/config/algoritma.php`.
+`<kode>.webp` (lebar idealnya sekitar 2400 piksel) dan, bila ada, `<kode>.pdf` di
+`assets/algoritma/`, lalu daftarkan kodenya di `application/config/algoritma.php`
+(`'pdf' => false` bila penerbit hanya memberikan gambar).
 
 ## Menambah halaman
 
