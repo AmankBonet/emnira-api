@@ -22,6 +22,16 @@ Password hash dan password teks akun lama didukung sesuai kompatibilitas API.
 Bootstrap 5.3.8 dimuat melalui CDN jsDelivr dengan integrity hash. Koneksi internet
 diperlukan untuk memuat CSS dan JavaScript Bootstrap.
 
+## Smart MatNeo (publik)
+
+`/matneo` terbuka tanpa login karena tidak membaca atau menyimpan data pasien.
+
+- `application/controllers/Matneo.php` dan `application/views/web/matneo/`: halaman publik.
+- `application/config/matneo.php`: kartu, isian, dan tabel ambang 18 kalkulator.
+- `assets/web/matneo-rumus.js`: rumus; uji dengan `node tests/matneo_rumus.js`.
+- MEOWS dan APGAR memakai config rekam medis; Smart Decision memakai protokol maternal
+  aktif di `m_diagnosis_ponek` dan `m_stabilisasi_item`.
+
 ## Menambah halaman
 
 Buat controller di `application/controllers/web`, gunakan nama class yang tidak

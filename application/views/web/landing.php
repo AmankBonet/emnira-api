@@ -1,6 +1,7 @@
 <?php defined('BASEPATH') or exit('No direct script access allowed'); ?>
 <?php
-// Hanya E-Referral yang sudah tersedia; modul lain tampil sebagai "Segera hadir".
+// Modul dengan url null belum tersedia dan tampil sebagai "Segera hadir".
+// Smart MatNeo terbuka tanpa login karena tidak memakai data pasien.
 $layanan = [
     [
         'judul' => 'Cek Ketersediaan Pelayanan',
@@ -17,7 +18,7 @@ $layanan = [
     [
         'judul' => 'Smart MatNeo',
         'deskripsi' => 'Rumus klinis maternal neonatal cepat & akurat',
-        'url' => null,
+        'url' => site_url('matneo'),
         'ikon' => '<rect x="4" y="2" width="14" height="20" rx="2"/><path d="M7 6h8"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h.01M11 14h.01"/><path d="M19 13.5a2.5 2.5 0 0 0-4-2 2.5 2.5 0 0 0-4 2c0 2.5 4 5 4 5s4-2.5 4-5z"/>'
     ],
     [
