@@ -145,7 +145,10 @@ $baris_kosong = max(3, 6 - count($monitoring));
         </tr>
         <tr>
             <td><span class="lbl">Nama ibu / ayah:</span> <?= $e($patient['nama_ibu_tertaut'] ?: $patient['nama_ibu']) ?> / <?= $e($patient['nama_ayah']) ?></td>
-            <td><span class="lbl">NIK ibu:</span> <?= $e($patient['nik_ibu']) ?></td>
+            <td><span class="lbl">NIK ibu:</span> <?= $e($patient['nik_ibu']) ?> · <span class="lbl">NIK bayi:</span> <?= $e($patient['nik']) ?></td>
+        </tr>
+        <tr>
+            <td colspan="2"><span class="lbl">Penjamin:</span> <?= $e(Kunjungan_model::label_penjamin($patient)) ?></td>
         </tr>
         <tr>
             <td><span class="lbl">Tgl/jam lahir:</span> <?= $e($waktu($patient['waktu_lahir'])) ?> · <span class="lbl">Usia dirujuk:</span> <?= $e($umur_dirujuk) ?></td>

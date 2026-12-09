@@ -3,6 +3,8 @@
 $rows = $is_bayi ? [
     'No. RM' => $patient['no_rm'],
     'Nama bayi' => $patient['nama'],
+    'NIK bayi' => $patient['nik'],
+    'Penjamin' => Kunjungan_model::label_penjamin($patient),
     'Tanggal & jam lahir' => $patient['waktu_lahir'] ? date('d/m/Y H:i', strtotime($patient['waktu_lahir'])) . ' (' . $umur . ')' : null,
     'Jenis kelamin' => $patient['jenis_kelamin'] ? $jenis_kelamin_label[$patient['jenis_kelamin']] : null,
     'Kelahiran ganda' => (int) $patient['jumlah_bayi'] > 1

@@ -174,6 +174,9 @@ foreach ($status_rujukan as $key => $definisi) {
                         'id_kunjungan' => $patient['id_kunjungan'],
                         'no_rm' => $patient['no_rm'],
                         'nama' => $patient['nama'],
+                        'nik' => $patient['nik'],
+                        'penjamin' => $patient['penjamin'],
+                        'penjamin_keterangan' => $patient['penjamin_keterangan'],
                         'jenis_kelamin' => $patient['jenis_kelamin'],
                         'waktu_lahir' => $patient['waktu_lahir'] ? str_replace(' ', 'T', substr($patient['waktu_lahir'], 0, 16)) : '',
                         'alamat' => $patient['alamat'],
@@ -522,7 +525,7 @@ foreach ($status_rujukan as $key => $definisi) {
                         <select class="form-select" id="bayi_id_kunjungan_ibu" name="id_kunjungan_ibu" aria-describedby="bayiIbuHelp">
                             <option value="">— Ibu tidak tercatat di EMNIRA (isi manual) —</option>
                             <?php foreach ($ibu_options as $ibu): ?>
-                                <option value="<?= (int) $ibu['id_kunjungan'] ?>" data-nama="<?= html_escape($ibu['nama']) ?>" data-alamat="<?= html_escape((string) $ibu['alamat']) ?>">
+                                <option value="<?= (int) $ibu['id_kunjungan'] ?>" data-nama="<?= html_escape($ibu['nama']) ?>" data-alamat="<?= html_escape((string) $ibu['alamat']) ?>" data-nik="<?= html_escape((string) $ibu['nik']) ?>" data-penjamin="<?= html_escape((string) $ibu['penjamin']) ?>" data-penjamin-keterangan="<?= html_escape((string) $ibu['penjamin_keterangan']) ?>">
                                     <?= html_escape($ibu['nama'] . ' · RM ' . $ibu['no_rm'] . ' · reg ' . $format_date($ibu['tgl_reg'])) ?>
                                 </option>
                             <?php endforeach; ?>
@@ -578,6 +581,24 @@ foreach ($status_rujukan as $key => $definisi) {
                             <span class="input-group-text">dari</span>
                             <input type="number" class="form-control" id="bayi_jumlah_bayi" name="jumlah_bayi" min="1" max="<?= (int) $maks_bayi ?>" step="1" inputmode="numeric" aria-label="Jumlah bayi">
                         </div>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="bayi_nik" class="form-label">NIK bayi</label>
+                        <input class="form-control" id="bayi_nik" name="nik" maxlength="16" inputmode="numeric" pattern="[0-9]{16}" autocomplete="off" placeholder="Kosongkan bila belum ada">
+                    </div>
+                    <div class="col-md-4">
+                        <label for="bayi_penjamin" class="form-label">Penjamin <span class="text-danger">*</span></label>
+                        <select class="form-select" id="bayi_penjamin" name="penjamin" required aria-describedby="bayiPenjaminHelp">
+                            <option value="">Pilih penjamin</option>
+                            <?php foreach ($penjamin_options as $kode => $label): ?>
+                                <option value="<?= html_escape($kode) ?>"><?= html_escape($label) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <div class="form-text" id="bayiPenjaminHelp">Terisi dari penjamin ibu bila ibu ditautkan.</div>
+                    </div>
+                    <div class="col-md-4 d-none" id="bayiPenjaminKeteranganGroup">
+                        <label for="bayi_penjamin_keterangan" class="form-label">Nama penjamin <span class="text-danger">*</span></label>
+                        <input class="form-control" id="bayi_penjamin_keterangan" name="penjamin_keterangan" maxlength="100" autocomplete="off" placeholder="Contoh: Jampersal">
                     </div>
                     <div class="col-12">
                         <label for="bayi_alamat" class="form-label">Alamat</label>

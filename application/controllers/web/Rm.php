@@ -30,6 +30,9 @@ class Rm extends Web_Controller
     private $bayi_fields = [
         'no_rm',
         'nama',
+        'nik',
+        'penjamin',
+        'penjamin_keterangan',
         'jenis_kelamin',
         'waktu_lahir',
         'alamat',
@@ -351,6 +354,8 @@ class Rm extends Web_Controller
         $this->form_validation->set_data($data);
         $this->form_validation->set_rules('no_rm', 'No. RM bayi', 'required|max_length[255]');
         $this->form_validation->set_rules('nama', 'Nama bayi', 'required|max_length[255]');
+        $this->form_validation->set_rules('penjamin', 'Penjamin', 'required');
+        $this->form_validation->set_rules('penjamin_keterangan', 'Nama penjamin', 'max_length[100]');
         $this->form_validation->set_rules('waktu_lahir', 'Tanggal & jam lahir', 'required');
         $this->form_validation->set_rules('tgl_reg', 'Tanggal registrasi', 'required');
         $this->form_validation->set_rules('alamat', 'Alamat', 'max_length[65535]');
@@ -368,6 +373,8 @@ class Rm extends Web_Controller
 
         $valid = $this->form_validation->run();
         $errors = array_values($this->form_validation->error_array());
+
+        $errors = array_merge($errors, $this->validate_penjamin($data));
 
         if ($data['jenis_kelamin'] !== '' && !isset(self::JENIS_KELAMIN[$data['jenis_kelamin']])) {
             $errors[] = 'Jenis kelamin tidak valid.';
@@ -443,6 +450,10 @@ class Rm extends Web_Controller
         $kunjungan = [
             'no_rm' => $data['no_rm'],
             'nama' => $data['nama'],
+            'nik' => $kosong($data['nik']),
+            'penjamin' => $data['penjamin'],
+            // Nama penjamin hanya bermakna untuk penjamin "lainnya".
+            'penjamin_keterangan' => $data['penjamin'] === 'lainnya' ? $data['penjamin_keterangan'] : null,
             'alamat' => $kosong($data['alamat']),
             'tgl_lahir' => $lahir->format('Y-m-d'),
             'tgl_reg' => $data['tgl_reg'],
@@ -551,8 +562,8 @@ class Rm extends Web_Controller
     }
 
     /**
-     * NIK boleh kosong (pasien gawat darurat sering datang tanpa KTP),
-     * tetapi bila diisi harus 16 digit seperti NIK ibu pada form bayi.
+     * Dipakai form ibu dan bayi. NIK boleh kosong (ibu gawat darurat sering datang tanpa KTP,
+     * bayi baru lahir umumnya belum memiliki NIK), tetapi bila diisi harus 16 digit.
      */
     private function validate_penjamin(array $data)
     {

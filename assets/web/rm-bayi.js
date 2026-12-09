@@ -16,6 +16,9 @@
         'id_kunjungan',
         'no_rm',
         'nama',
+        'nik',
+        'penjamin',
+        'penjamin_keterangan',
         'jenis_kelamin',
         'waktu_lahir',
         'alamat',
@@ -58,6 +61,25 @@
         errorBox.append(list);
     };
 
+    // Nama penjamin hanya diminta bila penjamin "Lainnya".
+    const keteranganGroup = document.getElementById('bayiPenjaminKeteranganGroup');
+
+    const togglePenjamin = () => {
+        const lainnya = form.elements.penjamin.value === 'lainnya';
+
+        keteranganGroup.classList.toggle('d-none', !lainnya);
+        form.elements.penjamin_keterangan.required = lainnya;
+    };
+
+    form.elements.penjamin.addEventListener('change', togglePenjamin);
+
+    // NIK hanya angka; karakter lain (spasi, titik dari salinan) dibuang saat diketik.
+    [form.elements.nik, form.elements.nik_ibu].forEach((input) => {
+        input.addEventListener('input', () => {
+            input.value = input.value.replace(/\D/g, '').slice(0, 16);
+        });
+    });
+
     // Ibu tertaut: nama ibu dikunci mengikuti rekam medis ibu; alamat diisi bila masih kosong.
     const syncIbu = (isiAlamat) => {
         const option = ibuSelect.selectedOptions[0];
@@ -73,8 +95,23 @@
 
         namaIbu.value = option.dataset.nama || '';
 
-        if (isiAlamat && form.elements.alamat.value.trim() === '') {
+        if (!isiAlamat) {
+            return;
+        }
+
+        if (form.elements.alamat.value.trim() === '') {
             form.elements.alamat.value = option.dataset.alamat || '';
+        }
+
+        if (form.elements.nik_ibu.value.trim() === '') {
+            form.elements.nik_ibu.value = option.dataset.nik || '';
+        }
+
+        // Bayi baru lahir umumnya masih ditanggung penjamin ibu; petugas tetap dapat mengubahnya.
+        if (form.elements.penjamin.value === '' && option.dataset.penjamin) {
+            form.elements.penjamin.value = option.dataset.penjamin;
+            form.elements.penjamin_keterangan.value = option.dataset.penjaminKeterangan || '';
+            togglePenjamin();
         }
     };
 
@@ -127,6 +164,7 @@
         }
 
         syncIbu(false);
+        togglePenjamin();
         document.getElementById('bayiModalTitle').textContent = editing ? 'Edit identitas bayi' : 'Tambah bayi baru lahir';
         showErrors(state?.errors ?? []);
     });

@@ -32,12 +32,13 @@ diperlukan untuk memuat CSS dan JavaScript Bootstrap.
 - MEOWS dan APGAR memakai config rekam medis; Smart Decision memakai protokol maternal
   aktif di `m_diagnosis_ponek` dan `m_stabilisasi_item`.
 
-## NIK dan penjamin pasien ibu
+## NIK dan penjamin pasien ibu dan bayi
 
 Jalankan `database/identitas_ibu.sql` sebelum kode dipasang. Penjamin wajib dipilih
-(Umum, BPJS Kesehatan, Lainnya + nama penjamin); NIK opsional, tetapi bila diisi harus
-16 digit. Pasien lama tetap NULL sampai identitasnya diubah. Pencarian daftar pasien
-juga mencocokkan awalan NIK.
+(Umum, BPJS PBI, BPJS Non-PBI, Lainnya + nama penjamin); NIK opsional, tetapi bila diisi
+harus 16 digit. Pada form bayi, menautkan ibu mengisi NIK ibu dan penjamin bayi dari data
+ibu bila masih kosong. Pasien lama tetap NULL sampai identitasnya diubah. Pencarian daftar
+pasien juga mencocokkan awalan NIK.
 
 ## Algoritma tatalaksana (publik)
 

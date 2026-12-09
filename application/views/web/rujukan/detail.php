@@ -161,12 +161,10 @@ $skor_maks = max(10, $tren ? max(array_map('intval', array_column($tren, 'meows_
                     <dd><?= html_escape($patient['lokasi'] ?: '—') ?></dd>
                     <dt>Alamat</dt>
                     <dd><?= html_escape($patient['alamat'] ?: '—') ?></dd>
-                    <?php if ($patient['jenis'] === 'maternal'): ?>
-                        <dt>NIK</dt>
-                        <dd><?= html_escape($patient['nik'] ?: '—') ?></dd>
-                        <dt>Penjamin</dt>
-                        <dd><?= html_escape(Kunjungan_model::label_penjamin($patient) ?: '—') ?></dd>
-                    <?php endif; ?>
+                    <dt>NIK</dt>
+                    <dd><?= html_escape($patient['nik'] ?: '—') ?></dd>
+                    <dt>Penjamin</dt>
+                    <dd><?= html_escape(Kunjungan_model::label_penjamin($patient) ?: '—') ?></dd>
                 </dl>
             </div>
         </section>

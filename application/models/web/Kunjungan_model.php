@@ -4,10 +4,12 @@ defined('BASEPATH') or exit('No direct script access allowed');
 
 class Kunjungan_model extends CI_Model
 {
-    // Penjamin biaya pasien ibu; kunci sama dengan enum kolom t_kunjungan.penjamin.
+    // Penjamin biaya pasien ibu dan bayi; kunci sama dengan enum kolom t_kunjungan.penjamin.
+    // BPJS dibedakan PBI (iuran dibayar pemerintah) dan Non-PBI.
     const PENJAMIN = [
         'umum' => 'Umum',
-        'bpjs' => 'BPJS Kesehatan',
+        'bpjs_pbi' => 'BPJS PBI',
+        'bpjs_non_pbi' => 'BPJS Non-PBI',
         'lainnya' => 'Lainnya'
     ];
 
@@ -151,6 +153,7 @@ class Kunjungan_model extends CI_Model
 
         return $this->db
             ->select('k.id_kunjungan, k.no_rm, k.nama, k.alamat, k.tgl_reg')
+            ->select('k.nik, k.penjamin, k.penjamin_keterangan')
             ->from('t_kunjungan k')
             ->where('k.jenis', 'maternal')
             ->order_by('k.id_kunjungan', 'DESC')
