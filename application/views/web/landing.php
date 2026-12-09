@@ -1,7 +1,7 @@
 <?php defined('BASEPATH') or exit('No direct script access allowed'); ?>
 <?php
 // Modul dengan url null belum tersedia dan tampil sebagai "Segera hadir".
-// Smart MatNeo terbuka tanpa login karena tidak memakai data pasien.
+// Smart MatNeo dan Algoritma Tatalaksana terbuka tanpa login karena tidak memakai data pasien.
 $layanan = [
     [
         'judul' => 'Cek Ketersediaan Pelayanan',
@@ -24,7 +24,7 @@ $layanan = [
     [
         'judul' => 'Algoritma Tatalaksana',
         'deskripsi' => 'Panduan stabilisasi pra-rujukan & protokol klinis',
-        'url' => null,
+        'url' => site_url('algoritma'),
         'ikon' => '<path d="M9 3h6v3H9z"/><path d="M15 4h2a2 2 0 0 1 2 2v5"/><path d="M9 4H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4"/><path d="M8 10l1.5 1.5L12 9M8 15l1.5 1.5L12 14"/><rect x="14" y="14" width="8" height="7" rx="1"/><path d="M18 15.5v4M16 17.5h4"/>'
     ]
 ];

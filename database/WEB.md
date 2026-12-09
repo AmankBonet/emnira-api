@@ -32,6 +32,12 @@ diperlukan untuk memuat CSS dan JavaScript Bootstrap.
 - MEOWS dan APGAR memakai config rekam medis; Smart Decision memakai protokol maternal
   aktif di `m_diagnosis_ponek` dan `m_stabilisasi_item`.
 
+## Algoritma tatalaksana (publik)
+
+`/algoritma` terbuka tanpa login. Untuk menambah bagan, simpan
+`<kode>.pdf` dan `<kode>.webp` (lebar sekitar 2400 piksel) di `assets/algoritma/`,
+lalu daftarkan kodenya di `application/config/algoritma.php`.
+
 ## Menambah halaman
 
 Buat controller di `application/controllers/web`, gunakan nama class yang tidak

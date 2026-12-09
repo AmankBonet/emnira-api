@@ -1,0 +1,11 @@
+/* Halaman publik algoritma tatalaksana; kerangka halamannya memakai matneo.css. */
+.bagan { border: 1px solid var(--mn-garis); border-radius: 1rem; overflow: hidden; background: #fff; }
+.bagan-alat { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .75rem; border-bottom: 1px solid var(--mn-garis); }
+.bagan-alat .mn-tombol { min-width: 2.5rem; }
+.bagan-alat .mn-tombol:disabled { opacity: .45; }
+.bagan-alat output { min-width: 3.5rem; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bagan-area { position: relative; height: calc(100vh - 12rem); min-height: 420px; overflow: auto; background: #eee6e8; cursor: grab; }
+.bagan-area.is-geser { cursor: grabbing; user-select: none; }
+.bagan-area:focus-visible { outline: 3px solid #e0a53a; outline-offset: -3px; }
+.bagan-area img { display: block; width: 100%; max-width: none; height: auto; margin: 0 auto; background: #fff; }
+.bagan-kosong { font-size: .9rem; color: var(--mn-redup); }

@@ -52,6 +52,13 @@ $menu_buka = function ($key, $url) use ($active_menu) {
                 </a>
             <?php endif; ?>
 
+            <div class="sidebar-section">Panduan klinis</div>
+            <?php // Halaman publik dibuka di tab baru agar isian rekam medis tidak tertinggal. ?>
+            <a class="sidebar-link" href="<?= html_escape(site_url('algoritma')) ?>" target="_blank" rel="noopener">
+                <?php $this->load->view('template/icon', ['icon' => 'algoritma']); ?>
+                <span>Algoritma tatalaksana</span>
+            </a>
+
             <?php if ($menu_admin): ?>
                 <div class="sidebar-section">Administrasi</div>
                 <?= $menu_buka('master', 'web/master') ?>
