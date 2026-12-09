@@ -13,6 +13,9 @@
         'id_kunjungan',
         'no_rm',
         'nama',
+        'nik',
+        'penjamin',
+        'penjamin_keterangan',
         'alamat',
         'tgl_lahir',
         'tgl_reg',
@@ -132,6 +135,23 @@
         });
     });
 
+    // Nama penjamin hanya diminta bila penjamin "Lainnya".
+    const keteranganGroup = document.getElementById('penjaminKeteranganGroup');
+
+    const togglePenjamin = () => {
+        const lainnya = form.elements.penjamin.value === 'lainnya';
+
+        keteranganGroup.classList.toggle('d-none', !lainnya);
+        form.elements.penjamin_keterangan.required = lainnya;
+    };
+
+    form.elements.penjamin.addEventListener('change', togglePenjamin);
+
+    // NIK hanya angka; karakter lain (spasi, titik dari salinan) dibuang saat diketik.
+    form.elements.nik.addEventListener('input', (event) => {
+        event.target.value = event.target.value.replace(/\D/g, '').slice(0, 16);
+    });
+
     modal.addEventListener('show.bs.modal', (event) => {
         form.reset();
 
@@ -161,6 +181,7 @@
         // RadioNodeList: mengisi value memilih radio yang cocok.
         form.elements.dasar_usia_kehamilan.value = data.dasar_usia_kehamilan || 'hpht';
 
+        togglePenjamin();
         toggleUsg();
         updatePregnancy();
         document.getElementById('patientModalTitle').textContent = editing ? 'Edit pasien' : 'Tambah pasien';

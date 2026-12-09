@@ -19,6 +19,8 @@ $rows = $is_bayi ? [
 ] : [
     'No. RM' => $patient['no_rm'],
     'Nama pasien' => $patient['nama'],
+    'NIK' => $patient['nik'],
+    'Penjamin' => Kunjungan_model::label_penjamin($patient),
     'Alamat' => $patient['alamat'],
     'Tanggal lahir' => $format_date($patient['tgl_lahir']) . ($patient['tgl_lahir'] ? ' (' . $umur . ')' : ''),
     'Tanggal registrasi' => $format_date($patient['tgl_reg']),

@@ -139,7 +139,7 @@ foreach ($status_rujukan as $key => $definisi) {
                 <input type="hidden" name="status" value="<?= html_escape($status_aktif) ?>">
             <?php endif; ?>
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <input type="search" class="form-control" name="q" value="<?= html_escape($search) ?>" placeholder="Cari no. RM atau nama pasien…" aria-label="Cari no. RM atau nama" maxlength="255">
+            <input type="search" class="form-control" name="q" value="<?= html_escape($search) ?>" placeholder="Cari no. RM, nama, atau NIK…" aria-label="Cari no. RM, nama, atau NIK" maxlength="255">
             <?php if ($search !== ''): ?>
                 <a class="data-search-reset" href="<?= html_escape($list_url(['q' => null, 'page' => null])) ?>" aria-label="Hapus pencarian">×</a>
             <?php endif; ?>
@@ -372,6 +372,23 @@ foreach ($status_rujukan as $key => $definisi) {
                     <div class="col-md-8">
                         <label for="nama" class="form-label">Nama pasien <span class="text-danger">*</span></label>
                         <input class="form-control" id="nama" name="nama" maxlength="255" required autocomplete="off">
+                    </div>
+                    <div class="col-md-4">
+                        <label for="nik" class="form-label">NIK</label>
+                        <input class="form-control" id="nik" name="nik" maxlength="16" inputmode="numeric" pattern="[0-9]{16}" autocomplete="off" placeholder="16 digit">
+                    </div>
+                    <div class="col-md-4">
+                        <label for="penjamin" class="form-label">Penjamin <span class="text-danger">*</span></label>
+                        <select class="form-select" id="penjamin" name="penjamin" required>
+                            <option value="">Pilih penjamin</option>
+                            <?php foreach ($penjamin_options as $kode => $label): ?>
+                                <option value="<?= html_escape($kode) ?>"><?= html_escape($label) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-md-4 d-none" id="penjaminKeteranganGroup">
+                        <label for="penjamin_keterangan" class="form-label">Nama penjamin <span class="text-danger">*</span></label>
+                        <input class="form-control" id="penjamin_keterangan" name="penjamin_keterangan" maxlength="100" autocomplete="off" placeholder="Contoh: Jampersal">
                     </div>
                     <div class="col-12">
                         <label for="alamat" class="form-label">Alamat</label>

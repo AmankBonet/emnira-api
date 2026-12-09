@@ -48,6 +48,9 @@ class Rm extends Web_Controller
     private $fields = [
         'no_rm',
         'nama',
+        'nik',
+        'penjamin',
+        'penjamin_keterangan',
         'alamat',
         'tgl_lahir',
         'tgl_reg',
@@ -148,6 +151,7 @@ class Rm extends Web_Controller
             'jumlah_jenis' => $jumlah_jenis,
             'ibu_options' => $this->kunjungan->ibu_options($faskes_id),
             'jenis_kelamin_options' => self::JENIS_KELAMIN,
+            'penjamin_options' => Kunjungan_model::PENJAMIN,
             'maks_bayi' => self::MAKS_BAYI,
             'search' => $search,
             'total' => $total,
@@ -217,6 +221,8 @@ class Rm extends Web_Controller
         $this->form_validation->set_data($data);
         $this->form_validation->set_rules('no_rm', 'No. RM', 'required|max_length[255]');
         $this->form_validation->set_rules('nama', 'Nama pasien', 'required|max_length[255]');
+        $this->form_validation->set_rules('penjamin', 'Penjamin', 'required');
+        $this->form_validation->set_rules('penjamin_keterangan', 'Nama penjamin', 'max_length[100]');
         $this->form_validation->set_rules('alamat', 'Alamat', 'max_length[65535]');
         $this->form_validation->set_rules('tgl_reg', 'Tanggal registrasi', 'required');
         $this->form_validation->set_rules('lokasi', 'Lokasi', 'max_length[255]');
@@ -233,6 +239,7 @@ class Rm extends Web_Controller
         $errors = array_values($this->form_validation->error_array());
         $errors = array_merge($errors, $this->validate_dates($data));
         $errors = array_merge($errors, $this->validate_usg($data));
+        $errors = array_merge($errors, $this->validate_penjamin($data));
 
         if ($valid) {
             $errors = array_merge($errors, $this->validate_faskes($data));
@@ -242,6 +249,11 @@ class Rm extends Web_Controller
             $this->form_error($id, $data, $errors);
 
             return;
+        }
+
+        // Nama penjamin hanya bermakna untuk penjamin "lainnya".
+        if ($data['penjamin'] !== 'lainnya') {
+            $data['penjamin_keterangan'] = '';
         }
 
         // Kolom opsional disimpan sebagai NULL agar konsisten dengan data dari API.
@@ -533,6 +545,29 @@ class Rm extends Web_Controller
             && $data['id_faskes_perujuk'] === $data['id_faskes_tujuan']
         ) {
             $errors[] = 'Faskes tujuan harus berbeda dengan faskes perujuk.';
+        }
+
+        return $errors;
+    }
+
+    /**
+     * NIK boleh kosong (pasien gawat darurat sering datang tanpa KTP),
+     * tetapi bila diisi harus 16 digit seperti NIK ibu pada form bayi.
+     */
+    private function validate_penjamin(array $data)
+    {
+        $errors = [];
+
+        if ($data['nik'] !== '' && !preg_match('/^[0-9]{16}$/D', $data['nik'])) {
+            $errors[] = 'NIK harus 16 digit angka.';
+        }
+
+        if ($data['penjamin'] !== '' && !isset(Kunjungan_model::PENJAMIN[$data['penjamin']])) {
+            $errors[] = 'Pilihan penjamin tidak valid.';
+        }
+
+        if ($data['penjamin'] === 'lainnya' && $data['penjamin_keterangan'] === '') {
+            $errors[] = 'Nama penjamin wajib diisi bila penjamin Lainnya, misalnya Jampersal atau asuransi swasta.';
         }
 
         return $errors;

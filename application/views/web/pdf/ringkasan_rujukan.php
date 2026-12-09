@@ -115,6 +115,12 @@ $flag_warna = [
             <td><?= $e($tanggal($patient['tgl_reg'])) ?></td>
         </tr>
         <tr>
+            <td class="label">NIK</td>
+            <td><?= $e($patient['nik']) ?></td>
+            <td class="label">Penjamin</td>
+            <td><?= $e(Kunjungan_model::label_penjamin($patient)) ?></td>
+        </tr>
+        <tr>
             <td class="label">Alamat</td>
             <td colspan="3"><?= $e($patient['alamat']) ?></td>
         </tr>

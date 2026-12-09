@@ -4,11 +4,21 @@ defined('BASEPATH') or exit('No direct script access allowed');
 
 class Kunjungan_model extends CI_Model
 {
+    // Penjamin biaya pasien ibu; kunci sama dengan enum kolom t_kunjungan.penjamin.
+    const PENJAMIN = [
+        'umum' => 'Umum',
+        'bpjs' => 'BPJS Kesehatan',
+        'lainnya' => 'Lainnya'
+    ];
+
     private $columns = [
         'k.id_kunjungan',
         'k.jenis',
         'k.no_rm',
         'k.nama',
+        'k.nik',
+        'k.penjamin',
+        'k.penjamin_keterangan',
         'k.alamat',
         'k.tgl_lahir',
         'k.tgl_reg',
@@ -42,6 +52,24 @@ class Kunjungan_model extends CI_Model
         'k.umpan_balik',
         'k.waktu_umpan_balik'
     ];
+
+    /**
+     * Label penjamin untuk tampilan; nama penjamin "lainnya" ikut ditampilkan bila diisi.
+     */
+    public static function label_penjamin(array $patient)
+    {
+        $kode = isset($patient['penjamin']) ? $patient['penjamin'] : null;
+
+        if ($kode === null || !isset(self::PENJAMIN[$kode])) {
+            return null;
+        }
+
+        if ($kode === 'lainnya' && !empty($patient['penjamin_keterangan'])) {
+            return self::PENJAMIN[$kode] . ' – ' . $patient['penjamin_keterangan'];
+        }
+
+        return self::PENJAMIN[$kode];
+    }
 
     public function faskes_options()
     {
@@ -271,6 +299,7 @@ class Kunjungan_model extends CI_Model
                 ->group_start()
                 ->like('k.no_rm', $search)
                 ->or_like('k.nama', $search)
+                ->or_like('k.nik', $search, 'after')
                 ->group_end();
         }
     }
