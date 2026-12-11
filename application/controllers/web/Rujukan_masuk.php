@@ -270,7 +270,7 @@ class Rujukan_masuk extends Web_Controller
         } elseif (
             $jenis === 'dialihkan'
             && (
-                !$this->kunjungan->faskes_exists((int) $saran)
+                !$this->kunjungan->faskes_is_active((int) $saran)
                 || (int) $saran === (int) $patient['id_faskes_perujuk']
                 || (int) $saran === (int) $patient['id_faskes_tujuan']
             )

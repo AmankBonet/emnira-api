@@ -70,11 +70,12 @@ class Rujukan extends RestController
 
         $tujuan = $this->db->get_where('m_faskes', [
             'id_faskes' => $input['id_faskes_tujuan'],
-            'kategori' => 'FKRTL'
+            'kategori' => 'FKRTL',
+            'id_active' => 1
         ])->row_array();
 
         if (!$tujuan) {
-            return $this->reply(422, 'Faskes tujuan harus terdaftar sebagai FKRTL.');
+            return $this->reply(422, 'Faskes tujuan harus terdaftar sebagai FKRTL yang aktif.');
         }
 
         if ((int) $input['id_faskes_tujuan'] === (int) $claims['id_faskes']) {

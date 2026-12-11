@@ -31,7 +31,9 @@ $config['master'] = [
             'kategori' => ['label' => 'Kategori', 'tipe' => 'pilihan', 'wajib' => true, 'tampil' => true, 'lebar' => 4, 'pilihan' => [
                 'FKTP' => 'FKTP (puskesmas / klinik)',
                 'FKRTL' => 'FKRTL (rumah sakit)'
-            ]]
+            ]],
+            // Faskes nonaktif tidak dapat dipilih sebagai tujuan rujukan.
+            'id_active' => ['label' => 'Aktif', 'tipe' => 'ya_tidak', 'tampil' => true, 'bawaan' => 1, 'lebar' => 6]
         ],
         'dipakai' => [
             ['m_user', 'id_faskes', 'pengguna'],

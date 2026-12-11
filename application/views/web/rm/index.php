@@ -464,6 +464,12 @@ foreach ($status_rujukan as $key => $definisi) {
                             <select class="form-select" id="id_faskes_perujuk" name="id_faskes_perujuk">
                                 <option value="">Tanpa faskes</option>
                                 <?php foreach ($faskes_options as $faskes): ?>
+                                    <?php
+                                    // Perujuk hanya FKTP; server juga memvalidasi aturan ini.
+                                    if ($faskes['kategori'] !== 'FKTP') {
+                                        continue;
+                                    }
+                                    ?>
                                     <option value="<?= (int) $faskes['id_faskes'] ?>"><?= html_escape($faskes_label($faskes)) ?></option>
                                 <?php endforeach; ?>
                             </select>
@@ -484,11 +490,22 @@ foreach ($status_rujukan as $key => $definisi) {
                         <select class="form-select" id="id_faskes_tujuan" name="id_faskes_tujuan">
                             <option value="">Belum ditentukan</option>
                             <?php foreach ($faskes_options as $faskes): ?>
-                                <?php if ((int) $faskes['id_faskes'] === $faskes_user) { continue; } ?>
-                                <option value="<?= (int) $faskes['id_faskes'] ?>"><?= html_escape($faskes_label($faskes)) ?></option>
+                                <?php
+                                // Rujukan ibu hanya ke rumah sakit (FKRTL); server juga memvalidasi aturan ini.
+                                if (
+                                    (int) $faskes['id_faskes'] === $faskes_user
+                                    || $faskes['kategori'] !== 'FKRTL'
+                                ) {
+                                    continue;
+                                }
+                                $nonaktif = !(int) $faskes['id_active'];
+                                ?>
+                                <option value="<?= (int) $faskes['id_faskes'] ?>"<?= $nonaktif ? ' disabled' : '' ?>>
+                                    <?= html_escape($faskes_label($faskes)) ?><?= $nonaktif ? ' — tidak aktif' : '' ?>
+                                </option>
                             <?php endforeach; ?>
                         </select>
-                        <div class="form-text">Wajib diisi sebelum rujukan dikirim.</div>
+                        <div class="form-text">Hanya rumah sakit. Wajib diisi sebelum rujukan dikirim.</div>
                     </div>
                 </div>
             </div>
@@ -622,6 +639,12 @@ foreach ($status_rujukan as $key => $definisi) {
                             <select class="form-select" id="bayi_id_faskes_perujuk" name="id_faskes_perujuk">
                                 <option value="">Tanpa faskes</option>
                                 <?php foreach ($faskes_options as $faskes): ?>
+                                    <?php
+                                    // Perujuk hanya FKTP; server juga memvalidasi aturan ini.
+                                    if ($faskes['kategori'] !== 'FKTP') {
+                                        continue;
+                                    }
+                                    ?>
                                     <option value="<?= (int) $faskes['id_faskes'] ?>"><?= html_escape($faskes_label($faskes)) ?></option>
                                 <?php endforeach; ?>
                             </select>
@@ -642,10 +665,22 @@ foreach ($status_rujukan as $key => $definisi) {
                         <select class="form-select" id="bayi_id_faskes_tujuan" name="id_faskes_tujuan">
                             <option value="">Belum ditentukan</option>
                             <?php foreach ($faskes_options as $faskes): ?>
-                                <?php if ((int) $faskes['id_faskes'] === $faskes_user) { continue; } ?>
-                                <option value="<?= (int) $faskes['id_faskes'] ?>"><?= html_escape($faskes_label($faskes)) ?></option>
+                                <?php
+                                // Rujukan bayi hanya ke rumah sakit (FKRTL); server juga memvalidasi aturan ini.
+                                if (
+                                    (int) $faskes['id_faskes'] === $faskes_user
+                                    || $faskes['kategori'] !== 'FKRTL'
+                                ) {
+                                    continue;
+                                }
+                                $nonaktif = !(int) $faskes['id_active'];
+                                ?>
+                                <option value="<?= (int) $faskes['id_faskes'] ?>"<?= $nonaktif ? ' disabled' : '' ?>>
+                                    <?= html_escape($faskes_label($faskes)) ?><?= $nonaktif ? ' — tidak aktif' : '' ?>
+                                </option>
                             <?php endforeach; ?>
                         </select>
+                        <div class="form-text">Hanya rumah sakit.</div>
                     </div>
                 </div>
 

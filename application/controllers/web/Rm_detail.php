@@ -1495,6 +1495,14 @@ class Rm_detail extends Web_Controller
             return;
         }
 
+        // Tujuan bisa dinonaktifkan admin setelah draf disimpan; rujukan tidak boleh terkirim ke sana.
+        if (!$this->kunjungan->faskes_is_active((int) $patient['id_faskes_tujuan'])) {
+            $this->session->set_flashdata('error', $patient['nama_faskes_tujuan'] . ' sedang tidak aktif. Ganti faskes tujuan di identitas pasien sebelum mengirim.');
+            $this->redirect_tab($id, 'identitas');
+
+            return;
+        }
+
         // Diagnosis utama adalah alasan rujukan bayi; tanpa itu RS tujuan tidak dapat menyiapkan layanan.
         if ($patient['jenis'] === 'neonatal' && !isset($this->diagnosis_bayi->diagnosis($id)[0])) {
             $this->session->set_flashdata('error', 'Isi diagnosis utama bayi (ICD-10) sebelum mengirim rujukan.');

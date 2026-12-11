@@ -536,7 +536,10 @@ $skor_maks = max(10, $tren ? max(array_map('intval', array_column($tren, 'meows_
                             <select class="form-select form-select-sm mb-2" id="id_faskes_saran" name="id_faskes_saran">
                                 <option value="">— Hanya untuk pengalihan —</option>
                                 <?php foreach ($faskes_saran as $faskes): ?>
-                                    <option value="<?= (int) $faskes['id_faskes'] ?>"><?= html_escape($faskes['nama_faskes']) ?></option>
+                                    <?php $nonaktif = !(int) $faskes['id_active']; ?>
+                                    <option value="<?= (int) $faskes['id_faskes'] ?>"<?= $nonaktif ? ' disabled' : '' ?>>
+                                        <?= html_escape($faskes['nama_faskes']) ?><?= $nonaktif ? ' — tidak aktif' : '' ?>
+                                    </option>
                                 <?php endforeach; ?>
                             </select>
                             <label class="form-label small" for="alasan">Alasan <span class="text-danger">*</span></label>

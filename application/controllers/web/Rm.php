@@ -559,6 +559,31 @@ class Rm extends Web_Controller
             $errors[] = 'Faskes tujuan harus berbeda dengan faskes perujuk.';
         }
 
+        // Pasien didaftarkan oleh puskesmas/klinik (FKTP); rumah sakit hanya menerima rujukan.
+        if ($data['id_faskes_perujuk'] !== '') {
+            $kategori_perujuk = $this->kunjungan->faskes_kategori((int) $data['id_faskes_perujuk']);
+
+            if ($kategori_perujuk !== null && $kategori_perujuk !== 'FKTP') {
+                $errors[] = 'Faskes perujuk harus FKTP (puskesmas/klinik).';
+            }
+        }
+
+        if ($data['id_faskes_tujuan'] !== '') {
+            $kategori_tujuan = $this->kunjungan->faskes_kategori((int) $data['id_faskes_tujuan']);
+
+            // Rujukan ibu maupun bayi hanya boleh ditujukan ke rumah sakit (FKRTL).
+            if ($kategori_tujuan !== null && $kategori_tujuan !== 'FKRTL') {
+                $errors[] = 'Faskes tujuan rujukan harus rumah sakit.';
+            }
+
+            if (
+                $kategori_tujuan !== null
+                && !$this->kunjungan->faskes_is_active((int) $data['id_faskes_tujuan'])
+            ) {
+                $errors[] = 'Faskes tujuan sedang tidak aktif. Silakan pilih faskes lain.';
+            }
+        }
+
         return $errors;
     }
 

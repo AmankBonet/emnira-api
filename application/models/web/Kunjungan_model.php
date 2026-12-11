@@ -76,7 +76,7 @@ class Kunjungan_model extends CI_Model
     public function faskes_options()
     {
         return $this->db
-            ->select('id_faskes, nama_faskes, kategori')
+            ->select('id_faskes, nama_faskes, kategori, id_active')
             ->order_by('nama_faskes', 'ASC')
             ->get('m_faskes')
             ->result_array();
@@ -86,6 +86,28 @@ class Kunjungan_model extends CI_Model
     {
         return $this->db
             ->where('id_faskes', $id)
+            ->count_all_results('m_faskes') > 0;
+    }
+
+    /**
+     * Kategori faskes (FKTP/FKRTL); null bila faskes tidak ditemukan.
+     */
+    public function faskes_kategori($id)
+    {
+        $row = $this->db
+            ->select('kategori')
+            ->where('id_faskes', $id)
+            ->get('m_faskes')
+            ->row_array();
+
+        return $row ? $row['kategori'] : null;
+    }
+
+    public function faskes_is_active($id)
+    {
+        return $this->db
+            ->where('id_faskes', $id)
+            ->where('id_active', 1)
             ->count_all_results('m_faskes') > 0;
     }
 
