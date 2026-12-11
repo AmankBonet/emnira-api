@@ -179,6 +179,10 @@ class Rujukan_masuk extends Web_Controller
 
         if ($berhasil) {
             $this->audit('terima', $id, 'Arahan: ' . $dokter);
+
+            // Puskesmas perujuk diberi alarm agar pasien segera diberangkatkan.
+            $this->load->library('notifikasi_rujukan');
+            $this->notifikasi_rujukan->kirim_jawaban($id, (int) $patient['id_faskes_perujuk']);
         }
 
         $this->session->set_flashdata(
@@ -294,6 +298,10 @@ class Rujukan_masuk extends Web_Controller
         }
 
         $this->audit($jenis === 'dialihkan' ? 'alihkan' : 'tolak', $id, $alasan);
+
+        // Penolakan paling mendesak bagi perujuk karena harus segera mencari tujuan lain.
+        $this->load->library('notifikasi_rujukan');
+        $this->notifikasi_rujukan->kirim_jawaban($id, (int) $patient['id_faskes_perujuk']);
 
         // Setelah ditolak, rujukan kembali menjadi draf perujuk sehingga tidak lagi dapat dibuka di sini.
         $this->session->set_flashdata(

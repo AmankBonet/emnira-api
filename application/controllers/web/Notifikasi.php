@@ -5,7 +5,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
 require_once APPPATH . 'core/Web_Controller.php';
 
 /**
- * Endpoint JSON untuk notifikasi rujukan baru di halaman web rumah sakit.
+ * Endpoint JSON notifikasi rujukan: rujukan baru untuk rumah sakit, jawaban rujukan untuk puskesmas.
  */
 class Notifikasi extends Web_Controller
 {
@@ -22,27 +22,23 @@ class Notifikasi extends Web_Controller
     }
 
     /**
-     * Rujukan yang belum diterima oleh faskes user.
+     * Daftar yang perlu diberitahukan ke user: rujukan belum diterima (rumah sakit)
+     * atau jawaban rujukan yang belum ditindaklanjuti (puskesmas).
      */
     public function rujukan()
     {
-        if (!$this->akses->terima_notifikasi()) {
+        $mode = $this->akses->mode_notifikasi();
+
+        if ($mode === null) {
             return $this->json(403, ['message' => 'Notifikasi tidak tersedia untuk akun ini.']);
         }
 
         $this->load->model('web/Kunjungan_model', 'kunjungan');
-        $rows = $this->kunjungan->menunggu_diterima($this->akses->faskes_id());
+        $faskes_id = $this->akses->faskes_id();
 
-        $rujukan = array_map(function ($row) {
-            return [
-                // Waktu kirim ikut menjadi kunci agar rujukan yang dikirim ulang diberitahukan lagi.
-                'kunci' => $row['id_kunjungan'] . '|' . $row['waktu_dikirim'],
-                'jenis' => $row['jenis'] === 'neonatal' ? 'Neonatal' : 'Maternal',
-                'faskes_asal' => $row['nama_faskes_perujuk'] ?: 'Faskes perujuk',
-                'waktu' => $row['waktu_dikirim'] ? date('d/m/Y H:i', strtotime($row['waktu_dikirim'])) : '-',
-                'url' => site_url('web/rujukan/' . (int) $row['id_kunjungan'])
-            ];
-        }, $rows);
+        $rujukan = $mode === 'jawaban'
+            ? array_map([$this, 'item_jawaban'], $this->kunjungan->jawaban_rujukan($faskes_id))
+            : array_map([$this, 'item_masuk'], $this->kunjungan->menunggu_diterima($faskes_id));
 
         return $this->json(200, ['rujukan' => $rujukan]);
     }
@@ -73,6 +69,50 @@ class Notifikasi extends Web_Controller
         }
 
         return $this->json(200, ['auth' => $auth]);
+    }
+
+    private function item_masuk(array $row)
+    {
+        return [
+            // Waktu kirim ikut menjadi kunci agar rujukan yang dikirim ulang diberitahukan lagi.
+            'kunci' => $row['id_kunjungan'] . '|' . $row['waktu_dikirim'],
+            'judul' => $row['nama_faskes_perujuk'] ?: 'Faskes perujuk',
+            'rincian' => $this->jenis($row['jenis']) . ' · dikirim ' . $this->waktu($row['waktu_dikirim']),
+            'warna' => 'danger',
+            'tombol' => 'Buka rujukan',
+            'url' => site_url('web/rujukan/' . (int) $row['id_kunjungan'])
+        ];
+    }
+
+    private function item_jawaban(array $row)
+    {
+        $status = [
+            'diterima' => ['DITERIMA', 'success', 'Siapkan keberangkatan'],
+            'ditolak' => ['DITOLAK', 'danger', 'Lihat alasan'],
+            'dialihkan' => ['DIALIHKAN', 'warning', 'Lihat faskes pengganti']
+        ];
+        list($label, $warna, $tombol) = $status[$row['status']];
+
+        // Nama pasien ditampilkan karena puskesmas bisa merujuk beberapa pasien sekaligus.
+        return [
+            'kunci' => $row['kunci'],
+            'judul' => ($row['nama'] ?: 'Pasien') . ' — ' . $label,
+            'rincian' => $this->jenis($row['jenis']) . ' · ' . ($row['nama_faskes_tujuan'] ?: 'Faskes tujuan')
+                . ' · ' . $this->waktu($row['waktu']),
+            'warna' => $warna,
+            'tombol' => $tombol,
+            'url' => site_url('web/rm/' . (int) $row['id_kunjungan'])
+        ];
+    }
+
+    private function jenis($jenis)
+    {
+        return $jenis === 'neonatal' ? 'Neonatal' : 'Maternal';
+    }
+
+    private function waktu($waktu)
+    {
+        return $waktu ? date('d/m/Y H:i', strtotime($waktu)) . ' WIB' : '-';
     }
 
     private function json($status, array $data)

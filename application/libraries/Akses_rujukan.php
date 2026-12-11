@@ -75,14 +75,26 @@ class Akses_rujukan
     }
 
     /**
-     * Notifikasi rujukan baru hanya untuk petugas rumah sakit tujuan. Administrator
-     * tidak menangani pasien, jadi tidak perlu terganggu alarm semua faskes.
+     * Jenis notifikasi user: 'masuk' (RS menerima rujukan baru), 'jawaban' (puskesmas menerima
+     * kabar rujukan diterima/ditolak), atau null. Administrator tidak menangani pasien, jadi
+     * tidak perlu terganggu alarm semua faskes.
      */
+    public function mode_notifikasi()
+    {
+        if ($this->is_admin() || $this->faskes_id() <= 0) {
+            return null;
+        }
+
+        if ($this->is_fkrtl()) {
+            return 'masuk';
+        }
+
+        return $this->is_fktp() ? 'jawaban' : null;
+    }
+
     public function terima_notifikasi()
     {
-        return !$this->is_admin()
-            && $this->is_fkrtl()
-            && $this->faskes_id() > 0;
+        return $this->mode_notifikasi() !== null;
     }
 
     /**

@@ -284,6 +284,68 @@ class Kunjungan_model extends CI_Model
             ->result_array();
     }
 
+    /**
+     * Jawaban faskes tujuan atas rujukan yang dikirim faskes perujuk, untuk notifikasi puskesmas:
+     * diterima (pasien belum berangkat) dan ditolak/dialihkan yang belum dikirim ulang.
+     * Dibatasi 24 jam terakhir agar jawaban lama yang tidak ditindaklanjuti tidak terus berbunyi.
+     */
+    public function jawaban_rujukan($faskes_id)
+    {
+        $batas = date('Y-m-d H:i:s', strtotime('-24 hours'));
+
+        $diterima = $this->db
+            ->select('k.id_kunjungan, k.jenis, k.nama, k.waktu_diterima AS waktu')
+            ->select('f.nama_faskes AS nama_faskes_tujuan')
+            ->from('t_kunjungan k')
+            ->join('m_faskes f', 'f.id_faskes = k.id_faskes_tujuan', 'left')
+            ->where('k.id_faskes_perujuk', $faskes_id)
+            ->where('k.status_rujukan', 'diterima')
+            ->where('k.waktu_berangkat IS NULL', null, false)
+            ->where('k.waktu_diterima >=', $batas)
+            ->get()
+            ->result_array();
+
+        foreach ($diterima as &$row) {
+            $row['status'] = 'diterima';
+            $row['kunci'] = 'terima|' . $row['id_kunjungan'] . '|' . $row['waktu'];
+        }
+        unset($row);
+
+        // Tabel penolakan berasal dari migrasi rujukan_lanjutan; bila belum dijalankan,
+        // notifikasi diterima tetap berjalan.
+        $debug = $this->db->db_debug;
+        $this->db->db_debug = false;
+
+        try {
+            $query = $this->db
+                ->select('k.id_kunjungan, k.jenis, k.nama, p.waktu, p.jenis AS status, p.id_penolakan')
+                ->select('f.nama_faskes AS nama_faskes_tujuan')
+                ->from('t_kunjungan_penolakan p')
+                ->join('t_kunjungan k', 'k.id_kunjungan = p.id_kunjungan')
+                ->join('m_faskes f', 'f.id_faskes = p.id_faskes', 'left')
+                ->where('k.id_faskes_perujuk', $faskes_id)
+                ->where('k.status_rujukan', 'draf')
+                ->where('p.ditindaklanjuti', 0)
+                ->where('p.waktu >=', $batas)
+                ->get();
+            $ditolak = $query ? $query->result_array() : [];
+        } finally {
+            $this->db->db_debug = $debug;
+        }
+
+        foreach ($ditolak as &$row) {
+            $row['kunci'] = 'tolak|' . $row['id_penolakan'];
+        }
+        unset($row);
+
+        $semua = array_merge($ditolak, $diterima);
+        usort($semua, function ($a, $b) {
+            return strcmp($b['waktu'], $a['waktu']);
+        });
+
+        return $semua;
+    }
+
     public function count_masuk_belum_diterima($faskes_id)
     {
         if ($faskes_id !== null) {

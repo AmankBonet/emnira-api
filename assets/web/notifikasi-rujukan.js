@@ -105,12 +105,12 @@
         const rincian = document.createElement('span');
         const tautan = document.createElement('a');
 
-        baris.className = 'notif-rujukan-item';
-        asal.textContent = item.faskes_asal;
-        rincian.textContent = `${item.jenis} · dikirim ${item.waktu} WIB`;
-        tautan.className = 'btn btn-danger';
+        baris.className = `notif-rujukan-item notif-rujukan-${item.warna}`;
+        asal.textContent = item.judul;
+        rincian.textContent = item.rincian;
+        tautan.className = `btn btn-${item.warna}`;
         tautan.href = item.url;
-        tautan.textContent = 'Buka rujukan';
+        tautan.textContent = item.tombol;
         tautan.addEventListener('click', () => tandaiDitutup([item.kunci]));
 
         info.append(asal, rincian);
@@ -134,12 +134,14 @@
         const tanda = baru.map((item) => item.kunci).join(',');
 
         perbaruiBadge();
-        document.title = baru.length ? `(${baru.length}) Rujukan baru · EMNIRA` : judulHalaman;
+        document.title = baru.length ? `(${baru.length}) ${config.judulTab} · EMNIRA` : judulHalaman;
 
         // Isi hanya dibangun ulang saat berubah agar fokus tombol tidak hilang tiap pengecekan.
         if (tanda !== tampil) {
             tampil = tanda;
-            judul.textContent = baru.length > 1 ? `${baru.length} rujukan baru masuk` : 'Rujukan baru masuk';
+            judul.textContent = baru.length > 1
+                ? config.judulBanyak.replace('{n}', baru.length)
+                : config.judulSatu;
             list.replaceChildren(...baru.map(buatItem));
         }
 

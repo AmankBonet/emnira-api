@@ -535,6 +535,14 @@ a.landing-card:focus-visible { outline: 3px solid rgba(139, 44, 95, .35); outlin
 .notif-rujukan-item > div { flex: 1 1 14rem; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
 .notif-rujukan-item span { font-size: .875rem; color: var(--bs-secondary-color); }
 .notif-rujukan-foot { display: flex; justify-content: flex-end; padding: 1rem 1.25rem; }
+/* Jawaban rujukan untuk puskesmas: kepala biru agar tidak dikira rujukan masuk; status dibedakan garis warna. */
+.notif-rujukan-jawaban .notif-rujukan-head { background: #0b5394; }
+.notif-rujukan-jawaban::backdrop { background: rgba(5, 25, 50, .65); }
+.notif-rujukan-jawaban .notif-rujukan-item { padding-left: .75rem; border-left: 5px solid var(--bs-secondary); }
+.notif-rujukan-jawaban .notif-rujukan-item strong { font-size: 1.05rem; }
+.notif-rujukan-jawaban .notif-rujukan-success { border-left-color: #198754; }
+.notif-rujukan-jawaban .notif-rujukan-danger { border-left-color: #b4232f; }
+.notif-rujukan-jawaban .notif-rujukan-warning { border-left-color: #e0a800; }
 
 /* =============================================================================
    Mode gelap. Bootstrap menangani komponennya sendiri lewat data-bs-theme;

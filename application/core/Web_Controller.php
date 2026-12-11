@@ -74,11 +74,15 @@ class Web_Controller extends CI_Controller
             ? $this->kunjungan->count_masuk_belum_diterima($this->akses->faskes_id())
             : 0;
 
-        // Popup rujukan baru dipasang di semua halaman petugas rumah sakit.
+        // Popup rujukan dipasang di semua halaman: rujukan baru untuk rumah sakit,
+        // jawaban rujukan (diterima/ditolak) untuk puskesmas perujuk.
         $data['notifikasi'] = null;
         if ($this->akses->terima_notifikasi()) {
             $this->load->library('notifikasi_rujukan');
-            $data['notifikasi'] = $this->notifikasi_rujukan->konfigurasi_browser($this->akses->faskes_id());
+            $data['notifikasi'] = $this->notifikasi_rujukan->konfigurasi_browser(
+                $this->akses->faskes_id(),
+                $this->akses->mode_notifikasi()
+            );
         }
 
         $data['page_title'] = isset($data['page_title']) ? $data['page_title'] : 'EMNIRA';

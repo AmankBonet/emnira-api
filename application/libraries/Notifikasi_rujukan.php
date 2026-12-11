@@ -3,7 +3,8 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 
 /**
- * Sinyal realtime rujukan baru ke browser faskes tujuan melalui Pusher Channels.
+ * Sinyal realtime rujukan melalui Pusher Channels: rujukan baru ke faskes tujuan,
+ * dan jawaban (diterima/ditolak/dialihkan) ke faskes perujuk.
  *
  * Pusher adalah layanan pihak ketiga, jadi yang dikirim hanya ID kunjungan. Browser
  * mengambil rinciannya dari server EMNIRA dengan sesi login masing-masing.
@@ -11,6 +12,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
 class Notifikasi_rujukan
 {
     const EVENT_BARU = 'rujukan-baru';
+    const EVENT_JAWABAN = 'rujukan-dijawab';
 
     private $app_id;
     private $key;
@@ -43,13 +45,17 @@ class Notifikasi_rujukan
 
     /**
      * Konfigurasi yang aman dibuka di browser (tanpa secret).
+     *
+     * @param string $mode masuk (rumah sakit) | jawaban (puskesmas), dari Akses_rujukan::mode_notifikasi()
      */
-    public function konfigurasi_browser($id_faskes)
+    public function konfigurasi_browser($id_faskes, $mode = 'masuk')
     {
         return [
             'key' => $this->aktif() ? $this->key : '',
             'cluster' => $this->cluster,
-            'channel' => $this->channel($id_faskes)
+            'channel' => $this->channel($id_faskes),
+            'mode' => $mode,
+            'event' => $mode === 'jawaban' ? self::EVENT_JAWABAN : self::EVENT_BARU
         ];
     }
 
@@ -65,19 +71,32 @@ class Notifikasi_rujukan
         return $this->key . ':' . hash_hmac('sha256', $socket_id . ':' . $channel, $this->secret);
     }
 
-    /**
-     * Kegagalan hanya dicatat ke log: rujukan sudah tersimpan dan browser tujuan
-     * tetap menemukannya lewat pengecekan berkala.
-     */
     public function kirim_baru($id_kunjungan, $id_faskes_tujuan)
     {
-        if (!$this->aktif()) {
+        return $this->kirim(self::EVENT_BARU, $id_kunjungan, $id_faskes_tujuan);
+    }
+
+    /**
+     * Dipanggil saat faskes tujuan menerima, menolak, atau mengalihkan rujukan.
+     */
+    public function kirim_jawaban($id_kunjungan, $id_faskes_perujuk)
+    {
+        return $this->kirim(self::EVENT_JAWABAN, $id_kunjungan, $id_faskes_perujuk);
+    }
+
+    /**
+     * Kegagalan hanya dicatat ke log: status rujukan sudah tersimpan dan browser penerima
+     * tetap menemukannya lewat pengecekan berkala.
+     */
+    private function kirim($event, $id_kunjungan, $id_faskes)
+    {
+        if (!$this->aktif() || (int) $id_faskes <= 0) {
             return false;
         }
 
         $body = json_encode([
-            'name' => self::EVENT_BARU,
-            'channels' => [$this->channel($id_faskes_tujuan)],
+            'name' => $event,
+            'channels' => [$this->channel($id_faskes)],
             'data' => json_encode(['id_kunjungan' => (int) $id_kunjungan])
         ]);
 
