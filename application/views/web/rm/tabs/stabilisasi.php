@@ -126,7 +126,7 @@ $persen_class = $persen === null ? 'secondary' : ($persen >= 100 ? 'success' : (
                     <div class="progress" role="progressbar" aria-label="Kelengkapan tindakan" aria-valuenow="<?= (int) $persen ?>" aria-valuemin="0" aria-valuemax="100">
                         <div class="progress-bar bg-<?= $persen_class ?>" style="width: <?= (int) $persen ?>%"></div>
                     </div>
-                    <small><?= (int) $stabilisasi_ringkasan['selesai'] ?> dari <?= (int) $stabilisasi_ringkasan['total'] ?> tindakan wajib/terpilih sudah dilakukan</small>
+                    <small><?= (int) $stabilisasi_ringkasan['selesai'] ?> dari <?= (int) $stabilisasi_ringkasan['total'] ?> tindakan wajib/terpilih sudah dilakukan<?= !empty($stabilisasi_ringkasan['proses']) ? ', ' . (int) $stabilisasi_ringkasan['proses'] . ' dalam proses' : '' ?></small>
                 </div>
             </div>
             <div class="col-md-6">
@@ -326,13 +326,13 @@ $persen_class = $persen === null ? 'secondary' : ($persen >= 100 ? 'success' : (
         }
 
         if ($item['jenis'] === 'kriteria' && $row['status'] === 'terpenuhi') {
-            $sbar_assessment[] = '- ' . $item['teks_standar'] . ($row['detail_tindakan'] ? ' (' . $row['detail_tindakan'] . ')' : '');
+            $sbar_assessment[] = '- ' . $item['teks_standar'] . ($row['detail_tindakan'] ? ' (' . $this->stabilisasi->satuan_oksigen($row['detail_tindakan']) . ')' : '');
         } elseif (in_array($row['status'], ['dilakukan', 'dalam_proses'], true)) {
             $waktu = $row['waktu_pelaksanaan'] ? substr($row['waktu_pelaksanaan'], 11, 5) . ' ' : '';
             $sbar_tindakan[] = [
                 // Tindakan tanpa waktu (dalam proses) diletakkan paling akhir.
                 'urut' => $row['waktu_pelaksanaan'] ?: '9999',
-                'teks' => '- ' . $waktu . ($row['detail_tindakan'] ?: $item['teks_standar'])
+                'teks' => '- ' . $waktu . ($row['detail_tindakan'] ? $this->stabilisasi->satuan_oksigen($row['detail_tindakan']) : $item['teks_standar'])
                     . ($row['status'] === 'dalam_proses' ? ' [dalam proses]' : '')
             ];
         }

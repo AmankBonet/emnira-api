@@ -322,7 +322,7 @@ $baris_kosong = max(3, 6 - count($monitoring));
                 <td>
                     <?= $disposisi_esi
                         ? $e($this->ringkasan_neonatal->label_esi($esi_neonatal, $disposisi_esi['esi_level']))
-                        : 'Belum ditetapkan' ?>
+                        : ($patient['status_rujukan'] === 'draf' ? 'Belum ditetapkan' : 'Tidak ditetapkan perujuk') ?>
                     <?php if ($disposisi_esi && $disposisi_esi['alasan_beda']): ?>
                         — berbeda dari saran ESI <?= (int) $disposisi_esi['esi_level_saran'] ?>: <?= $e($disposisi_esi['alasan_beda']) ?>
                     <?php endif; ?>
@@ -330,7 +330,7 @@ $baris_kosong = max(3, 6 - count($monitoring));
                 <td style="width: 22%;" class="tebal">Kelengkapan protokol</td>
                 <td style="width: 16%;">
                     <?= $stabilisasi_ringkasan['persen'] === null ? '—' : (int) $stabilisasi_ringkasan['persen'] . '%' ?>
-                    (<?= (int) $stabilisasi_ringkasan['selesai'] ?>/<?= (int) $stabilisasi_ringkasan['total'] ?>)
+                    (<?= (int) $stabilisasi_ringkasan['selesai'] ?>/<?= (int) $stabilisasi_ringkasan['total'] ?><?= !empty($stabilisasi_ringkasan['proses']) ? ', ' . (int) $stabilisasi_ringkasan['proses'] . ' dalam proses' : '' ?>)
                 </td>
             </tr>
         </table>
@@ -354,7 +354,7 @@ $baris_kosong = max(3, 6 - count($monitoring));
                         <?php
                         $row = isset($pelaksanaan[$id_item]) ? $pelaksanaan[$id_item] : null;
                         $status_item = $row ? $row['status'] : 'belum';
-                        $catatan = $row ? implode(' — ', array_filter([$row['detail_tindakan'], $row['alasan']])) : '';
+                        $catatan = $row ? implode(' — ', array_filter([$this->stabilisasi->satuan_oksigen($row['detail_tindakan']), $row['alasan']])) : '';
                         ?>
                         <tr>
                             <td><?= $e($item['teks_standar']) ?></td>

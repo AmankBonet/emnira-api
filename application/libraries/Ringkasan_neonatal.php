@@ -408,7 +408,7 @@ class Ringkasan_neonatal
 
                 if ($item['komponen'] === 'red_flag' && $row && $row['status'] === 'terpenuhi') {
                     $red_flag[] = $this->tanpa_titik($item['teks_standar'])
-                        . ($row['detail_tindakan'] ? ' (' . $row['detail_tindakan'] . ')' : '');
+                        . ($row['detail_tindakan'] ? ' (' . $this->ci->stabilisasi->satuan_oksigen($row['detail_tindakan']) . ')' : '');
                 }
             }
 
@@ -418,7 +418,11 @@ class Ringkasan_neonatal
 
             $a[] = $d['disposisi_esi']
                 ? 'Disposisi triase ' . $this->label_esi($d['esi_neonatal'], $d['disposisi_esi']['esi_level'])
-                : 'Disposisi triase ESI belum ditetapkan';
+                : (
+                    $patient['status_rujukan'] === 'draf'
+                        ? 'Disposisi triase ESI belum ditetapkan'
+                        : 'Disposisi triase ESI tidak ditetapkan perujuk'
+                );
         }
 
         // R — tindakan yang sudah diberikan dan permintaan ke faskes tujuan.

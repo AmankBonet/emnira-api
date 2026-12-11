@@ -1299,6 +1299,25 @@ class Rm_detail extends Web_Controller
             ];
         }
 
+        // Anggota kelompok alternatif saling menggantikan (contoh loading MgSO4 IV atau IM),
+        // jadi hanya satu yang boleh tercatat dilakukan/dalam proses.
+        $alternatif_terpilih = [];
+        foreach ($items as $id_item => $item) {
+            if (
+                $item['sifat'] === 'alternatif'
+                && in_array($state[$id_item]['status'], ['dilakukan', 'dalam_proses'], true)
+            ) {
+                $alternatif_terpilih[$item['kelompok_alternatif']][] = mb_strimwidth($item['teks_standar'], 0, 60, '…');
+            }
+        }
+
+        foreach ($alternatif_terpilih as $label_terpilih) {
+            if (count($label_terpilih) > 1) {
+                $errors[] = 'Pilih salah satu saja dari tindakan alternatif: ' . implode(' / ', $label_terpilih)
+                    . '. Tandai yang lain "tidak diperlukan".';
+            }
+        }
+
         // Dosis berurutan: dosis ke-n hanya boleh dicatat setelah dosis ke-(n-1) dilakukan lebih dulu.
         foreach ($items as $id_item => $item) {
             if (
@@ -1476,6 +1495,19 @@ class Rm_detail extends Web_Controller
         if ($patient['jenis'] === 'neonatal' && !isset($this->diagnosis_bayi->diagnosis($id)[0])) {
             $this->session->set_flashdata('error', 'Isi diagnosis utama bayi (ICD-10) sebelum mengirim rujukan.');
             $this->redirect_tab($id, 'penyulit');
+
+            return;
+        }
+
+        // Data terkunci setelah dikirim, sehingga disposisi ESI protokol harus ditetapkan lebih dulu;
+        // tanpa itu lembar rujukan selamanya tertulis "belum ditetapkan".
+        $items = $this->stabilisasi->items(array_keys($this->stabilisasi->diagnosis_kunjungan($id)), $id);
+        if (
+            $this->stabilisasi->ada_kriteria_esi($items)
+            && !$this->stabilisasi->disposisi_esi($id)
+        ) {
+            $this->session->set_flashdata('error', 'Tetapkan disposisi triase ESI di tab Stabilisasi & disposisi ESI sebelum mengirim rujukan.');
+            $this->redirect_tab($id, 'stabilisasi');
 
             return;
         }

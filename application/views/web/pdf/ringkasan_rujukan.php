@@ -237,7 +237,8 @@ $flag_warna = [
                             <div class="kecil muted">Saran ESI <?= (int) $disposisi_esi['esi_level_saran'] ?>; alasan berbeda: <?= $e($disposisi_esi['alasan_beda']) ?></div>
                         <?php endif; ?>
                     <?php else: ?>
-                        Belum ditetapkan<?= $esi_saran['level'] !== null ? ' (saran ' . $e($esi_levels[$esi_saran['level']]['label']) . ')' : '' ?>
+                        <?php // Setelah dikirim data terkunci, jadi "belum" berarti memang tidak ditetapkan perujuk. ?>
+                        <?= $patient['status_rujukan'] === 'draf' ? 'Belum ditetapkan' : 'Tidak ditetapkan perujuk' ?><?= $esi_saran['level'] !== null ? ' (saran ' . $e($esi_levels[$esi_saran['level']]['label']) . ')' : '' ?>
                     <?php endif; ?>
                 </td>
             </tr>
@@ -521,7 +522,7 @@ $flag_warna = [
         <p>
             Kelengkapan tindakan stabilisasi:
             <strong><?= $stabilisasi_ringkasan['persen'] === null ? '—' : (int) $stabilisasi_ringkasan['persen'] . '%' ?></strong>
-            (<?= (int) $stabilisasi_ringkasan['selesai'] ?> dari <?= (int) $stabilisasi_ringkasan['total'] ?> tindakan)
+            (<?= (int) $stabilisasi_ringkasan['selesai'] ?> dari <?= (int) $stabilisasi_ringkasan['total'] ?> tindakan selesai<?= !empty($stabilisasi_ringkasan['proses']) ? ', ' . (int) $stabilisasi_ringkasan['proses'] . ' dalam proses' : '' ?>)
         </p>
 
         <h3>Sudah dilakukan</h3>

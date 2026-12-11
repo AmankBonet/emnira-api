@@ -504,6 +504,15 @@ class Stabilisasi_model extends CI_Model
     }
 
     /**
+     * Menyeragamkan satuan aliran oksigen isian bebas petugas ("4 lpm", "4 Ipm") menjadi "4 L/menit".
+     * Pada font cetak, huruf l kecil sulit dibedakan dari I besar sehingga "lpm" terbaca salah ketik.
+     */
+    public function satuan_oksigen($teks)
+    {
+        return preg_replace('/(\d)\s*[lI]pm\b/i', '$1 L/menit', (string) $teks);
+    }
+
+    /**
      * Memisahkan butir stabilisasi menjadi kriteria terpenuhi, tindakan terlaksana (kronologis),
      * dan tindakan wajib/alternatif yang belum terlaksana. Dipakai ringkasan rujukan ibu dan bayi.
      * Kriteria disposisi ESI tidak masuk daftar kriteria karena dilaporkan sebagai disposisi.
@@ -531,7 +540,8 @@ class Stabilisasi_model extends CI_Model
 
             if ($item['jenis'] === 'kriteria') {
                 if ($status === 'terpenuhi' && $item['komponen'] !== 'disposisi_esi') {
-                    $kriteria[] = $item['teks_standar'] . ($row['detail_tindakan'] ? ' (' . $row['detail_tindakan'] . ')' : '');
+                    $kriteria[] = $item['teks_standar']
+                        . ($row['detail_tindakan'] ? ' (' . $this->satuan_oksigen($row['detail_tindakan']) . ')' : '');
                 }
 
                 continue;
@@ -543,7 +553,7 @@ class Stabilisasi_model extends CI_Model
                 $dilakukan[] = [
                     'waktu' => $row['waktu_pelaksanaan'],
                     'komponen' => isset($komponen[$item['komponen']]) ? $komponen[$item['komponen']] : $item['komponen'],
-                    'teks' => $row['detail_tindakan'] ?: $item['teks_standar'],
+                    'teks' => $row['detail_tindakan'] ? $this->satuan_oksigen($row['detail_tindakan']) : $item['teks_standar'],
                     'proses' => $status === 'dalam_proses'
                 ];
 
@@ -759,15 +769,22 @@ class Stabilisasi_model extends CI_Model
                 continue;
             }
 
-            $unit[] = $current === 'dilakukan';
+            $unit[] = $current;
         }
 
+        // Satu kelompok alternatif = satu tindakan; status terbaik anggotanya mewakili kelompok.
         foreach ($alternatif as $statuses) {
             if (count(array_diff($statuses, ['tidak_diperlukan'])) === 0) {
                 continue;
             }
 
-            $unit[] = in_array('dilakukan', $statuses, true);
+            if (in_array('dilakukan', $statuses, true)) {
+                $unit[] = 'dilakukan';
+            } elseif (in_array('dalam_proses', $statuses, true)) {
+                $unit[] = 'dalam_proses';
+            } else {
+                $unit[] = 'belum';
+            }
         }
 
         $trigger_ts = $trigger_merah ? strtotime($trigger_merah) : null;
@@ -837,11 +854,14 @@ class Stabilisasi_model extends CI_Model
             }
         }
 
-        $selesai = count(array_filter($unit));
+        $selesai = count(array_keys($unit, 'dilakukan', true));
 
+        // Butir dalam proses ikut tampil di tabel tindakan, jadi jumlahnya dilaporkan terpisah
+        // agar angka ringkasan sama dengan jumlah baris tabel.
         return [
             'total' => count($unit),
             'selesai' => $selesai,
+            'proses' => count(array_keys($unit, 'dalam_proses', true)),
             'persen' => $unit ? (int) floor($selesai * 100 / count($unit)) : null,
             'target' => $target,
             'peringatan' => $peringatan

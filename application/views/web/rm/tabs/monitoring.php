@@ -133,7 +133,7 @@ $sisa_menit = $monitoring_jatuh_tempo !== null ? (int) floor(($monitoring_jatuh_
 
                 <div class="col-12">
                     <label class="form-label" for="keterangan_monitoring">Keterangan / tindakan</label>
-                    <textarea class="form-control" id="keterangan_monitoring" name="keterangan" rows="2" maxlength="500" placeholder="Contoh: Pasang NK O₂ 2 lpm, bungkus plastik, bolus D10% 2 mL/kg"><?= html_escape($value('keterangan')) ?></textarea>
+                    <textarea class="form-control" id="keterangan_monitoring" name="keterangan" rows="2" maxlength="500" placeholder="Contoh: Pasang NK O₂ 2 L/menit, bungkus plastik, bolus D10% 2 mL/kg"><?= html_escape($value('keterangan')) ?></textarea>
                 </div>
             </div>
         </section>

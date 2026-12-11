@@ -137,7 +137,7 @@ $skor_maks = max(10, $tren ? max(array_map('intval', array_column($tren, 'meows_
                                     <div class="small text-secondary">Saran ESI <?= (int) $disposisi_esi['esi_level_saran'] ?>; alasan berbeda: <?= html_escape($disposisi_esi['alasan_beda']) ?></div>
                                 <?php endif; ?>
                             <?php else: ?>
-                                <span class="text-secondary">Belum ditetapkan</span>
+                                <span class="text-secondary">Tidak ditetapkan perujuk</span>
                                 <?php if ($esi_saran['level'] !== null): ?>
                                     <span class="small text-secondary">(saran <?= html_escape($esi_levels[$esi_saran['level']]['label']) ?>)</span>
                                 <?php endif; ?>
@@ -355,7 +355,7 @@ $skor_maks = max(10, $tren ? max(array_map('intval', array_column($tren, 'meows_
                     <p class="small mb-2">
                         Kelengkapan tindakan stabilisasi:
                         <strong><?= $stabilisasi_ringkasan['persen'] === null ? '—' : (int) $stabilisasi_ringkasan['persen'] . '%' ?></strong>
-                        (<?= (int) $stabilisasi_ringkasan['selesai'] ?> dari <?= (int) $stabilisasi_ringkasan['total'] ?> tindakan)
+                        (<?= (int) $stabilisasi_ringkasan['selesai'] ?> dari <?= (int) $stabilisasi_ringkasan['total'] ?> tindakan selesai<?= !empty($stabilisasi_ringkasan['proses']) ? ', ' . (int) $stabilisasi_ringkasan['proses'] . ' dalam proses' : '' ?>)
                     </p>
 
                     <h3 class="sbar-sub">Sudah dilakukan</h3>
