@@ -33,11 +33,11 @@ $query = function (array $tambahan) use ($search, $filter) {
     return http_build_query(array_filter(array_merge(['q' => $search, 'f' => $filter], $tambahan), 'strlen'));
 };
 ?>
-<div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
+<div class="page-head">
     <div>
-        <nav class="small text-secondary mb-1 breadcrumb-text" aria-label="breadcrumb"><a href="<?= html_escape(site_url('web/master')) ?>">Master data</a> / <?= html_escape($def['judul']) ?></nav>
-        <h1 class="h3 fw-bold mb-1"><?= html_escape($def['judul']) ?></h1>
-        <p class="text-secondary mb-0"><?= html_escape($def['keterangan']) ?></p>
+        <nav class="page-head-path" aria-label="breadcrumb"><a href="<?= html_escape(site_url('web/master')) ?>">Master data</a> / <?= html_escape($def['judul']) ?></nav>
+        <h1 class="page-head-title"><?= html_escape($def['judul']) ?></h1>
+        <p class="page-head-desc"><?= html_escape($def['keterangan']) ?></p>
     </div>
     <button type="button" class="btn btn-primary px-4" data-bs-toggle="modal" data-bs-target="#masterModal">+ Tambah data</button>
 </div>

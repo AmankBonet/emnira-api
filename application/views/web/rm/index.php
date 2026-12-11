@@ -82,11 +82,11 @@ foreach ($status_rujukan as $key => $definisi) {
     $tabs[$key] = $definisi['label'];
 }
 ?>
-<div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
+<div class="page-head">
     <div>
-        <nav class="small text-secondary mb-1" aria-label="breadcrumb">Rekam medis / Identitas pasien</nav>
-        <h1 class="h3 fw-bold mb-1">Identitas pasien</h1>
-        <p class="text-secondary mb-0">Kelola identitas ibu dan bayi baru lahir beserta status rujukannya.</p>
+        <div class="page-head-path">Rekam medis / Identitas pasien</div>
+        <h1 class="page-head-title">Identitas pasien</h1>
+        <p class="page-head-desc">Kelola identitas ibu dan bayi baru lahir beserta status rujukannya.</p>
     </div>
     <div class="dropdown">
         <button type="button" class="btn btn-primary px-4 dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">+ Tambah pasien</button>

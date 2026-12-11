@@ -1,8 +1,10 @@
 <?php defined('BASEPATH') or exit('No direct script access allowed'); ?>
-<div class="mb-4">
-    <div class="text-secondary small mb-2">Administrasi / Master data</div>
-    <h1 class="h3 fw-bold mb-2">Master data</h1>
-    <p class="text-secondary mb-0">Kelola data acuan yang dipakai di rekam medis dan rujukan.</p>
+<div class="page-head">
+    <div>
+        <div class="page-head-path">Administrasi / Master data</div>
+        <h1 class="page-head-title">Master data</h1>
+        <p class="page-head-desc">Kelola data acuan yang dipakai di rekam medis dan rujukan.</p>
+    </div>
 </div>
 
 <div class="master-grid">

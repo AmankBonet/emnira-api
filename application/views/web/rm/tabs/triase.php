@@ -144,13 +144,14 @@ $warna_titik = [
             <div class="col-lg-4">
                 <div class="border rounded-3 p-3 position-sticky" style="top: 1rem;" aria-live="polite">
                     <div class="small text-secondary fw-semibold text-uppercase">Usulan algoritma</div>
-                    <div class="rounded-3 text-center text-white p-3 my-2 bg-primary" id="triaseHasil">
-                        <div class="fs-3 fw-bold" id="triaseLevel">ESI 5</div>
-                        <div class="small" id="triaseLabel">—</div>
+                    <?php // Hasil triase sengaja jauh lebih besar dari isian kriteria agar terbaca sekilas. ?>
+                    <div class="rounded-3 text-center p-3 my-2 text-bg-primary" id="triaseHasil">
+                        <div class="display-5 fw-bold lh-1" id="triaseLevel">ESI 5</div>
+                        <div class="fs-5 fw-semibold mt-1" id="triaseLabel">—</div>
                     </div>
                     <dl class="small mb-3">
                         <dt class="text-secondary fw-normal">Target waktu respons</dt>
-                        <dd class="fw-semibold" id="triaseTarget">—</dd>
+                        <dd class="fs-5 fw-bold" id="triaseTarget">—</dd>
                         <dt class="text-secondary fw-normal">Tindak lanjut</dt>
                         <dd id="triaseTindak">—</dd>
                         <dt class="text-secondary fw-normal">Rasional</dt>

@@ -24,11 +24,11 @@ $zona_class = [
     'normal' => 'success'
 ];
 ?>
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+<div class="page-head">
     <div>
-        <div class="text-secondary small mb-2">Rujukan / Masuk</div>
-        <h1 class="h3 fw-bold mb-2">Rujukan masuk</h1>
-        <p class="text-secondary mb-0">Pasien yang dirujuk ke faskes Anda, diurutkan berdasarkan kegawatan.</p>
+        <div class="page-head-path">Rujukan / Masuk</div>
+        <h1 class="page-head-title">Rujukan masuk</h1>
+        <p class="page-head-desc">Pasien yang dirujuk ke faskes Anda, diurutkan berdasarkan kegawatan.</p>
     </div>
     <div class="btn-group" role="group" aria-label="Filter status">
         <a class="btn btn-sm <?= $mode === 'aktif' ? 'btn-primary' : 'btn-outline-primary' ?>" href="<?= html_escape(site_url('web/rujukan')) ?>">Aktif</a>

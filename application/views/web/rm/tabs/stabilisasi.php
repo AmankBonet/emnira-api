@@ -245,7 +245,7 @@ $persen_class = $persen === null ? 'secondary' : ($persen >= 100 ? 'success' : (
             $esi_alasan = '';
         }
         ?>
-        <div class="card-body border-top p-4">
+        <div class="card-body border-top p-4" id="disposisi">
             <h2 class="h5 mb-1">Disposisi triase ESI</h2>
             <p class="small text-secondary mb-3">
                 Saran dihitung dari kriteria disposisi pada checklist (status tersimpan, atau saran otomatis bila belum dinilai). Simpan checklist terlebih dahulu bila mengubah status kriteria.

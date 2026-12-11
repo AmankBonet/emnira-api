@@ -24,11 +24,11 @@ $tabs = [
     'nonaktif' => ['Nonaktif', $jumlah_status[0]]
 ];
 ?>
-<div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
+<div class="page-head">
     <div>
-        <nav class="small text-secondary mb-1" aria-label="breadcrumb">Administrasi / Pengguna</nav>
-        <h1 class="h3 fw-bold mb-1">Pengguna</h1>
-        <p class="text-secondary mb-0">Kelola akun, faskes, role, dan status pengguna EMNIRA.</p>
+        <div class="page-head-path">Administrasi / Pengguna</div>
+        <h1 class="page-head-title">Pengguna</h1>
+        <p class="page-head-desc">Kelola akun, faskes, role, dan status pengguna EMNIRA.</p>
     </div>
     <button type="button" class="btn btn-primary px-4" data-bs-toggle="modal" data-bs-target="#userModal">+ Tambah pengguna</button>
 </div>

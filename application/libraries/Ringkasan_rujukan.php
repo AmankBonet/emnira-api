@@ -67,9 +67,9 @@ class Ringkasan_rujukan
         $disposisi_esi = $ci->stabilisasi->disposisi_esi($id);
         $ada_disposisi = $ci->stabilisasi->ada_kriteria_esi($items);
 
+        // Triase dan MEOWS terakhir sudah tampil besar di panel hasil dan bagian Assessment,
+        // jadi tidak diulang di kotak kewaspadaan agar lembar SBAR tidak berisi peringatan ganda.
         $flags = array_merge(
-            $ci->triase->flags($triase_terakhir),
-            $ci->meows->flags($observasi_terakhir),
             $ringkasan['peringatan'],
             $ci->stabilisasi->flags_disposisi(
                 $ada_disposisi,
@@ -91,6 +91,8 @@ class Ringkasan_rujukan
             'observasi' => $observasi,
             'observasi_terakhir' => $observasi_terakhir,
             'observasi_terakhir_hasil' => $observasi_terakhir ? $ci->meows->hitung($observasi_terakhir) : null,
+            'meows_kategori' => $ci->meows->kategori_tersimpan($observasi_terakhir),
+            'tanda_bahaya_terakhir' => $this->tanda_bahaya($observasi_terakhir),
             'meows_rules' => $ci->meows->rules(),
             'pemeriksaan' => $pemeriksaan,
             'triase_terakhir' => $triase_terakhir,
@@ -192,6 +194,23 @@ class Ringkasan_rujukan
         $teks = $angka == floor($angka) ? (string) (int) $angka : str_replace('.', ',', (string) $angka);
 
         return $teks . ' ' . $parameter['satuan'];
+    }
+
+    /**
+     * Label tanda bahaya klinis pada observasi terakhir (pemicu merah di luar parameter MEOWS).
+     */
+    private function tanda_bahaya($observasi)
+    {
+        if (!$observasi) {
+            return [];
+        }
+
+        $label = $this->ci->meows->rules()['tanda_bahaya'];
+        $kode = $this->ci->meows->tanda_bahaya(isset($observasi['tanda_bahaya']) ? $observasi['tanda_bahaya'] : null);
+
+        return array_map(function ($item) use ($label) {
+            return isset($label[$item]) ? $label[$item] : $item;
+        }, $kode);
     }
 
     /**

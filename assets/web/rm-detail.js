@@ -571,7 +571,7 @@
             const definisi = rules.level[hasil.level];
 
             titikD.hidden = !hasil.d;
-            document.getElementById('triaseHasil').className = `rounded-3 text-center text-white p-3 my-2 bg-${definisi.warna}`;
+            document.getElementById('triaseHasil').className = `rounded-3 text-center p-3 my-2 text-bg-${definisi.warna}`;
             document.getElementById('triaseLevel').textContent = `ESI ${hasil.level}`;
             document.getElementById('triaseLabel').textContent = definisi.label;
             document.getElementById('triaseTarget').textContent = definisi.target;

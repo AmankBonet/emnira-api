@@ -289,15 +289,16 @@ class Rm extends Web_Controller
 
         if ($id > 0) {
             $this->audit('ubah_pasien', $id);
-        } else {
-            $this->audit('tambah_pasien', (int) $this->db->insert_id(), 'RM ' . $data['no_rm']);
+            $this->session->set_flashdata('success', 'Identitas pasien berhasil diperbarui.');
+            redirect('web/rm');
         }
 
-        $this->session->set_flashdata(
-            'success',
-            $id > 0 ? 'Identitas pasien berhasil diperbarui.' : 'Identitas pasien berhasil ditambahkan.'
-        );
-        redirect('web/rm');
+        $id_baru = (int) $this->db->insert_id();
+        $this->audit('tambah_pasien', $id_baru, 'RM ' . $data['no_rm']);
+
+        // Pasien baru langsung dibuka di tahap berikutnya agar petugas tidak perlu mencarinya lagi di daftar.
+        $this->session->set_flashdata('success', 'Identitas pasien berhasil ditambahkan. Lanjut ke tahap Triase ESI.');
+        redirect('web/rm/' . $id_baru . '?tab=triase');
     }
 
     /**
@@ -483,15 +484,15 @@ class Rm extends Web_Controller
 
         if ($id > 0) {
             $this->audit('ubah_pasien', $id, 'Bayi');
-        } else {
-            $this->audit('tambah_pasien', $id_bayi, 'Bayi · RM ' . $data['no_rm']);
+            $this->session->set_flashdata('success', 'Identitas bayi berhasil diperbarui.');
+            redirect('web/rm?jenis=neonatal');
         }
 
-        $this->session->set_flashdata(
-            'success',
-            $id > 0 ? 'Identitas bayi berhasil diperbarui.' : 'Bayi baru lahir berhasil ditambahkan.'
-        );
-        redirect('web/rm?jenis=neonatal');
+        $this->audit('tambah_pasien', $id_bayi, 'Bayi · RM ' . $data['no_rm']);
+
+        // Bayi baru langsung dibuka di tahap berikutnya agar petugas tidak perlu mencarinya lagi di daftar.
+        $this->session->set_flashdata('success', 'Bayi baru lahir berhasil ditambahkan. Lanjut ke tahap Persalinan & antropometri.');
+        redirect('web/rm/' . (int) $id_bayi . '?tab=persalinan');
     }
 
     public function delete($id = '')

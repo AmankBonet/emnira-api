@@ -96,7 +96,7 @@ $baris_kosong = max(3, 6 - count($monitoring));
         .tebal { font-weight: bold; }
         .merah { color: #b42318; font-weight: bold; }
         .biru { color: #12505f; font-weight: bold; }
-        .muted { color: #6b7d89; }
+        .muted { color: #5a6873; }
         .flag { margin: 3px 0 0; padding: 3px 7px; border-left: 3px solid; }
         .sbar td { padding: 4px 6px; border: 1px solid #b9cbd3; vertical-align: top; }
         .sbar .huruf { width: 21%; font-weight: bold; }
@@ -501,8 +501,7 @@ $baris_kosong = max(3, 6 - count($monitoring));
     </table>
 
     <div class="catatan-kaki">
-        Dokumen disusun otomatis oleh EMNIRA dari rekam medis bayi. Aturan: <?= $e($dr['versi']) ?>,
-        <?= $e($pr['versi']) ?>, <?= $e($perawatan_rules['versi']) ?>. Sel merah/kuning = di luar batas normal.
+        Dokumen disusun otomatis oleh EMNIRA dari rekam medis bayi. Sel merah/kuning = di luar batas normal.
     </div>
 </body>
 </html>

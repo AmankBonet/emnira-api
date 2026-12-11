@@ -539,7 +539,13 @@ class Stabilisasi_model extends CI_Model
             $status = $row ? $row['status'] : 'belum';
 
             if ($item['jenis'] === 'kriteria') {
-                if ($status === 'terpenuhi' && $item['komponen'] !== 'disposisi_esi') {
+                // Kriteria umum "skor MEOWS >= 5 / trigger merah" sudah dilaporkan di bagian Assessment,
+                // jadi tidak diulang; kriteria spesifik (contoh TD >= 160) tetap dicantumkan.
+                if (
+                    $status === 'terpenuhi'
+                    && $item['komponen'] !== 'disposisi_esi'
+                    && $item['kode_aturan'] !== 'meows_5_merah'
+                ) {
                     $kriteria[] = $item['teks_standar']
                         . ($row['detail_tindakan'] ? ' (' . $this->satuan_oksigen($row['detail_tindakan']) . ')' : '');
                 }

@@ -29,18 +29,19 @@ $sbar_judul = [
                 : null;
             $persen = $sbar_data['stabilisasi_ringkasan']['persen'];
             ?>
-            <div class="d-flex flex-wrap align-items-center gap-2 mb-3 small">
-                <?php if ($esi): ?>
-                    <span class="badge text-bg-<?= html_escape($esi['warna']) ?> fs-6"><?= html_escape($esi['label']) ?></span>
-                    <span class="text-secondary"><?= html_escape($esi['target']) ?></span>
-                <?php else: ?>
-                    <span class="badge text-bg-light border">Disposisi ESI belum ditetapkan</span>
-                <?php endif; ?>
-                <span class="text-secondary ms-md-3">
-                    Protokol: <?= html_escape(implode(', ', array_column($sbar_data['protokol'], 'kode'))) ?>
-                    · kelengkapan <?= $persen === null ? '—' : (int) $persen . '%' ?>
-                </span>
+            <div class="hasil-triase mb-2">
+                <div class="hasil-triase-kotak text-bg-<?= html_escape($esi ? $esi['warna'] : 'secondary') ?>">
+                    <span>Zona layanan (disposisi ESI bayi)</span>
+                    <strong><?= html_escape($esi ? $esi['label'] : 'Disposisi ESI belum ditetapkan') ?></strong>
+                    <?php if ($esi): ?>
+                        <em><?= html_escape($esi['target']) ?></em>
+                    <?php endif; ?>
+                </div>
             </div>
+            <p class="small text-secondary mb-3">
+                Protokol: <?= html_escape(implode(', ', array_column($sbar_data['protokol'], 'kode'))) ?>
+                · kelengkapan <?= $persen === null ? '—' : (int) $persen . '%' ?>
+            </p>
         <?php endif; ?>
 
         <dl class="sbar-neo mb-0">

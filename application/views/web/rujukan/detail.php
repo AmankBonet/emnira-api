@@ -83,6 +83,35 @@ $skor_maks = max(10, $tren ? max(array_map('intval', array_column($tren, 'meows_
                     <span class="badge <?= $status['badge'] ?> fs-6"><?= html_escape($status['label']) ?></span>
                 </div>
 
+                <?php if (!$is_bayi): ?>
+                    <?php
+                    // Keputusan triase dan zona layanan IGD PONEK ditampilkan paling besar
+                    // agar terbaca sekilas sebelum petugas membaca rincian SBAR.
+                    $hasil_triase = $triase_terakhir ? $triase_rules['level'][(int) $triase_terakhir['level_akhir']] : null;
+                    $hasil_zona = $disposisi_esi ? $esi_levels[(int) $disposisi_esi['esi_level']] : null;
+                    ?>
+                    <div class="hasil-triase mt-3">
+                        <div class="hasil-triase-kotak text-bg-<?= html_escape($hasil_triase ? $hasil_triase['warna'] : 'secondary') ?>">
+                            <span>Triase ESI (Puskesmas)</span>
+                            <strong><?= html_escape($hasil_triase ? $hasil_triase['label'] : 'Belum ditriase') ?></strong>
+                            <?php if ($hasil_triase): ?>
+                                <em>Target <?= html_escape($hasil_triase['target']) ?> · <?= html_escape($format_waktu($triase_terakhir['waktu_triase'])) ?></em>
+                            <?php endif; ?>
+                        </div>
+                        <?php if ($ada_disposisi): ?>
+                            <div class="hasil-triase-kotak text-bg-<?= html_escape($hasil_zona ? $hasil_zona['warna'] : 'secondary') ?>">
+                                <span>Zona layanan IGD PONEK</span>
+                                <strong><?= html_escape($hasil_zona ? $hasil_zona['label'] : 'Tidak ditetapkan perujuk') ?></strong>
+                                <?php if ($hasil_zona): ?>
+                                    <em><?= html_escape($hasil_zona['target']) ?></em>
+                                <?php elseif ($esi_saran['level'] !== null): ?>
+                                    <em>Saran sistem: <?= html_escape($esi_levels[$esi_saran['level']]['label']) ?></em>
+                                <?php endif; ?>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                <?php endif; ?>
+
                 <?php if ($flags): ?>
                     <ul class="list-unstyled d-flex flex-column gap-1 mt-3 mb-0">
                         <?php foreach ($flags as $flag): ?>
@@ -111,38 +140,19 @@ $skor_maks = max(10, $tren ? max(array_map('intval', array_column($tren, 'meows_
             <div class="card-body p-4">
                 <h2 class="sbar-title"><span>S</span> Situation</h2>
                 <dl class="sbar-dl">
-                    <dt>Triase ESI (Puskesmas)</dt>
-                    <dd>
-                        <?php if ($triase_terakhir): ?>
-                            <?php $level_triase = $triase_rules['level'][(int) $triase_terakhir['level_akhir']]; ?>
-                            <span class="badge text-bg-<?= $level_triase['warna'] ?>"><?= html_escape($level_triase['label']) ?></span>
-                            <span class="small text-secondary">· <?= html_escape($format_waktu($triase_terakhir['waktu_triase'])) ?></span>
-                            <div class="small"><?= html_escape($triase_terakhir['rasional']) ?></div>
+                    <?php // Level triase dan zona layanan sudah tampil besar di kartu atas; di sini cukup dasarnya. ?>
+                    <?php if ($triase_terakhir): ?>
+                        <dt>Dasar triase</dt>
+                        <dd>
+                            <?= html_escape($triase_terakhir['rasional']) ?>
                             <?php if ((int) $triase_terakhir['level_akhir'] !== (int) $triase_terakhir['level_usulan']): ?>
                                 <div class="small text-secondary">Usulan algoritma ESI <?= (int) $triase_terakhir['level_usulan'] ?>; alasan: <?= html_escape($triase_terakhir['alasan_ubah']) ?></div>
                             <?php endif; ?>
-                        <?php else: ?>
-                            —
-                        <?php endif; ?>
-                    </dd>
-                    <?php if ($ada_disposisi): ?>
-                        <?php // Disposisi per protokol melengkapi triase saat datang; level yang lebih gawat menentukan urgensi. ?>
-                        <dt>Disposisi ESI (protokol)</dt>
-                        <dd>
-                            <?php if ($disposisi_esi): ?>
-                                <?php $level_esi = $esi_levels[(int) $disposisi_esi['esi_level']]; ?>
-                                <span class="badge text-bg-<?= html_escape($level_esi['warna']) ?>"><?= html_escape($level_esi['label']) ?></span>
-                                <span class="small text-secondary">· <?= html_escape($level_esi['target']) ?> · <?= html_escape($format_waktu($disposisi_esi['updated_at'])) ?></span>
-                                <?php if ($disposisi_esi['alasan_beda']): ?>
-                                    <div class="small text-secondary">Saran ESI <?= (int) $disposisi_esi['esi_level_saran'] ?>; alasan berbeda: <?= html_escape($disposisi_esi['alasan_beda']) ?></div>
-                                <?php endif; ?>
-                            <?php else: ?>
-                                <span class="text-secondary">Tidak ditetapkan perujuk</span>
-                                <?php if ($esi_saran['level'] !== null): ?>
-                                    <span class="small text-secondary">(saran <?= html_escape($esi_levels[$esi_saran['level']]['label']) ?>)</span>
-                                <?php endif; ?>
-                            <?php endif; ?>
                         </dd>
+                    <?php endif; ?>
+                    <?php if ($disposisi_esi && $disposisi_esi['alasan_beda']): ?>
+                        <dt>Zona layanan</dt>
+                        <dd class="small">Saran ESI <?= (int) $disposisi_esi['esi_level_saran'] ?>; ditetapkan berbeda karena: <?= html_escape($disposisi_esi['alasan_beda']) ?></dd>
                     <?php endif; ?>
                     <?php foreach ($anamnesis_terakhir as $judul_anamnesis => $anamnesis): ?>
                         <dt><?= html_escape($judul_anamnesis) ?></dt>
@@ -260,6 +270,13 @@ $skor_maks = max(10, $tren ? max(array_map('intval', array_column($tren, 'meows_
                                 · DJJ <?= html_escape($observasi_terakhir['djj_per_menit'] ?? '—') ?>
                                 · TBJ <?= html_escape($observasi_terakhir['tbj_gram'] !== null ? $observasi_terakhir['tbj_gram'] . ' g' : '—') ?>
                             </div>
+                            <?php // Dipindah dari kotak kewaspadaan agar peringatan MEOWS hanya muncul di satu tempat. ?>
+                            <?php if ($tanda_bahaya_terakhir): ?>
+                                <div class="small fw-semibold">Tanda bahaya klinis: <?= html_escape(implode(', ', $tanda_bahaya_terakhir)) ?></div>
+                            <?php endif; ?>
+                            <?php if ($meows_kategori && $meows_kategori['kode'] !== 'normal'): ?>
+                                <div class="small"><?= html_escape($meows_kategori['ringkas']) ?></div>
+                            <?php endif; ?>
                         </div>
                     </div>
                 <?php else: ?>

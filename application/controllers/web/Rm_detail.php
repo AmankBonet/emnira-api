@@ -410,8 +410,13 @@ class Rm_detail extends Web_Controller
         }
 
         $this->audit('ubah_gpa', $id);
-        $this->session->set_flashdata('success', 'Status obstetri berhasil disimpan.');
-        $this->redirect_tab($id, $data['gravida'] > 1 ? 'riwayat' : 'obstetri');
+        // Primigravida tidak punya riwayat kehamilan terdahulu, jadi tab riwayat dilewati.
+        $this->lanjut_tab(
+            $patient,
+            'obstetri',
+            'Status obstetri berhasil disimpan.',
+            $data['gravida'] > 1 ? [] : ['riwayat']
+        );
     }
 
     public function save_riwayat($id = '')
@@ -520,8 +525,7 @@ class Rm_detail extends Web_Controller
         }
 
         $this->audit('ubah_riwayat', $id);
-        $this->session->set_flashdata('success', 'Riwayat kehamilan berhasil disimpan.');
-        $this->redirect_tab($id, 'riwayat');
+        $this->lanjut_tab($patient, 'riwayat', 'Riwayat kehamilan berhasil disimpan.');
     }
 
     public function save_kondisi($id = '')
@@ -579,8 +583,7 @@ class Rm_detail extends Web_Controller
         }
 
         $this->audit('ubah_kondisi', $id);
-        $this->session->set_flashdata('success', 'Kondisi medis ibu berhasil disimpan.');
-        $this->redirect_tab($id, 'kondisi');
+        $this->lanjut_tab($patient, 'kondisi', 'Kondisi medis ibu berhasil disimpan.');
     }
 
     public function save_vital($id = '')
@@ -718,11 +721,11 @@ class Rm_detail extends Web_Controller
         }
 
         $this->audit('tambah_observasi', $id, 'MEOWS ' . $hasil['skor'] . ' zona ' . $hasil['zona']);
-        $this->session->set_flashdata(
-            'success',
+        $this->lanjut_tab(
+            $patient,
+            'vital',
             'Observasi tersimpan. MEOWS ' . $hasil['skor'] . ' (zona ' . $hasil['zona'] . ').'
         );
-        $this->redirect_tab($id, 'vital');
     }
 
     public function delete_vital($id = '', $id_observasi = '')
@@ -842,8 +845,7 @@ class Rm_detail extends Web_Controller
 
         $label = $rules['level'][(int) $level_akhir]['label'];
         $this->audit('tambah_triase', $id, $label . ((int) $level_akhir !== $hasil['level'] ? ' (usulan ESI ' . $hasil['level'] . ')' : ''));
-        $this->session->set_flashdata('success', 'Triase tersimpan: ' . $label . '.');
-        $this->redirect_tab($id, 'triase');
+        $this->lanjut_tab($patient, 'triase', 'Triase tersimpan: ' . $label . '.');
     }
 
     public function delete_triase($id = '', $id_triase = '')
@@ -1030,8 +1032,9 @@ class Rm_detail extends Web_Controller
         }
 
         $this->audit('tambah_pemeriksaan', $id);
-        $this->session->set_flashdata('success', 'Pemeriksaan berhasil disimpan.');
-        $this->redirect_tab($id, 'pemeriksaan');
+        // Lab bersifat opsional dan ada di tab yang sama, jadi petugas diarahkan ke bagian lab dulu.
+        $this->session->set_flashdata('success', 'Pemeriksaan berhasil disimpan. Isi hasil lab bila ada, atau lanjut ke stabilisasi.');
+        redirect('web/rm/' . $id . '?tab=pemeriksaan#lab');
     }
 
     public function delete_pemeriksaan($id = '', $id_pemeriksaan = '')
@@ -1146,10 +1149,7 @@ class Rm_detail extends Web_Controller
         }
 
         $this->audit('tambah_lab', $id);
-        $this->session->set_flashdata('success', 'Hasil laboratorium berhasil disimpan.');
-
-        // Kembali ke bagian lab agar petugas langsung melihat hasil yang baru disimpan.
-        redirect('web/rm/' . $id . '?tab=pemeriksaan#lab');
+        $this->lanjut_tab($patient, 'pemeriksaan', 'Hasil laboratorium berhasil disimpan.');
     }
 
     public function delete_lab($id = '', $id_lab = '')
@@ -1358,8 +1358,10 @@ class Rm_detail extends Web_Controller
         }
 
         $this->audit('ubah_stabilisasi', $id);
-        $this->session->set_flashdata('success', 'Tindakan stabilisasi berhasil disimpan.');
-        $this->redirect_tab($id, 'stabilisasi');
+        $this->session->set_flashdata('success', 'Tindakan stabilisasi berhasil disimpan. Lanjut tetapkan disposisi ESI.');
+
+        // Disposisi ESI berada di bawah checklist pada tab yang sama dan dihitung dari checklist tersimpan.
+        redirect('web/rm/' . $id . '?tab=stabilisasi#disposisi');
     }
 
     /**
@@ -1438,11 +1440,13 @@ class Rm_detail extends Web_Controller
         }
 
         $this->audit('ubah_disposisi_esi', $id, 'ESI ' . (int) $level);
-        $this->session->set_flashdata(
-            'success',
+        // Untuk ibu, disposisi adalah tahap terakhir sebelum tombol Kirim rujukan.
+        $this->lanjut_tab(
+            $patient,
+            'stabilisasi',
             'Disposisi ESI ' . ($jenis === 'neonatal' ? 'bayi' : 'ibu') . ' berhasil disimpan.'
+                . ($jenis === 'neonatal' ? '' : ' Periksa kembali data, lalu tekan Kirim rujukan.')
         );
-        $this->redirect_tab($id, 'stabilisasi');
     }
 
     /**
@@ -1847,8 +1851,7 @@ class Rm_detail extends Web_Controller
             $id,
             $data['bb_gram'] !== null ? 'BB ' . (int) $data['bb_gram'] . ' g' : null
         );
-        $this->session->set_flashdata('success', 'Data persalinan dan antropometri bayi berhasil disimpan.');
-        $this->redirect_tab($id, 'persalinan');
+        $this->lanjut_tab($patient, 'persalinan', 'Data persalinan dan antropometri bayi berhasil disimpan.');
     }
 
     /**
@@ -1942,8 +1945,7 @@ class Rm_detail extends Web_Controller
         }, $rows);
 
         $this->audit('ubah_apgar_bayi', $id, $ringkasan ? 'APGAR ' . implode(', ', $ringkasan) : null);
-        $this->session->set_flashdata('success', 'APGAR dan resusitasi bayi berhasil disimpan.');
-        $this->redirect_tab($id, 'apgar');
+        $this->lanjut_tab($patient, 'apgar', 'APGAR dan resusitasi bayi berhasil disimpan.');
     }
 
     /**
@@ -2074,8 +2076,7 @@ class Rm_detail extends Web_Controller
         }
 
         $this->audit('ubah_penyulit_bayi', $id, $diagnosis ? 'Diagnosis ' . implode(', ', $diagnosis) : null);
-        $this->session->set_flashdata('success', 'Penyulit, klasifikasi lahir, dan diagnosis bayi berhasil disimpan.');
-        $this->redirect_tab($id, 'penyulit');
+        $this->lanjut_tab($patient, 'penyulit', 'Penyulit, klasifikasi lahir, dan diagnosis bayi berhasil disimpan.');
     }
 
     /**
@@ -2255,8 +2256,7 @@ class Rm_detail extends Web_Controller
             $id,
             count($tindakan) . ' tindakan' . ($hasil_nips ? ' · NIPS ' . $hasil_nips['skor'] : '')
         );
-        $this->session->set_flashdata('success', 'Imunisasi, stabilisasi, dan NIPS bayi berhasil disimpan.');
-        $this->redirect_tab($id, 'perawatan');
+        $this->lanjut_tab($patient, 'perawatan', 'Imunisasi, stabilisasi, dan NIPS bayi berhasil disimpan.');
     }
 
     /**
@@ -2431,11 +2431,11 @@ class Rm_detail extends Web_Controller
         }
 
         $this->audit('tambah_monitoring_bayi', $id, 'Zona ' . $hasil['zona'] . ($hasil['skor'] !== null ? ' · Downes ' . $hasil['skor'] : ''));
-        $this->session->set_flashdata(
-            'success',
+        $this->lanjut_tab(
+            $patient,
+            'monitoring',
             'Pemantauan tersimpan. Pemantauan berikutnya dalam ' . $hasil['interval_menit'] . ' menit.'
         );
-        $this->redirect_tab($id, 'monitoring');
     }
 
     public function delete_monitoring($id = '', $id_monitoring = '')
@@ -2510,6 +2510,33 @@ class Rm_detail extends Web_Controller
     private function redirect_tab($id, $tab)
     {
         redirect('web/rm/' . $id . '?tab=' . $tab);
+    }
+
+    /**
+     * Setelah simpan berhasil, petugas diarahkan ke tab berikutnya sesuai urutan alur pengisian
+     * agar tidak perlu memilih tab manual dan tidak disambut form kosong yang memancing input ganda.
+     * Setelah rujukan dikirim, yang masih boleh diisi hanya observasi berkala, jadi petugas tetap
+     * di tab yang sama untuk mencatat observasi berikutnya.
+     *
+     * @param array $lewati tab yang tidak relevan untuk pasien ini (contoh riwayat pada primigravida)
+     */
+    private function lanjut_tab(array $patient, $tab, $pesan, array $lewati = [])
+    {
+        $id = (int) $patient['id_kunjungan'];
+        $tabs = $patient['jenis'] === 'neonatal' ? $this->tabs_bayi : $this->tabs;
+        $urutan = array_values(array_diff(array_keys($tabs), $lewati));
+        $posisi = array_search($tab, $urutan, true);
+
+        $berikut = null;
+        if ($patient['status_rujukan'] === 'draf' && $posisi !== false && isset($urutan[$posisi + 1])) {
+            $berikut = $urutan[$posisi + 1];
+        }
+
+        $this->session->set_flashdata(
+            'success',
+            $berikut ? $pesan . ' Lanjut ke tahap ' . $tabs[$berikut] . '.' : $pesan
+        );
+        $this->redirect_tab($id, $berikut ?: $tab);
     }
 
     private function require_post()

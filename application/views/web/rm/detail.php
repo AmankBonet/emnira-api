@@ -414,6 +414,34 @@ $fakta = $is_bayi
                 ]); ?>
             </fieldset>
         </div>
+
+        <?php
+        // Navigasi tahap selalu di posisi yang sama (bawah layar) agar mudah dijangkau ibu jari;
+        // tombol Simpan pada kartu tetap menjadi aksi utama, sehingga Lanjut memakai gaya sekunder.
+        $urutan_tab = array_keys($tabs);
+        $posisi_tab = array_search($tab, $urutan_tab, true);
+        $tab_sebelum = $posisi_tab > 0 ? $urutan_tab[$posisi_tab - 1] : null;
+        $tab_berikut = isset($urutan_tab[$posisi_tab + 1]) ? $urutan_tab[$posisi_tab + 1] : null;
+        ?>
+        <nav class="rm-stepnav" aria-label="Navigasi tahap">
+            <?php if ($tab_sebelum): ?>
+                <a class="btn btn-outline-secondary" href="<?= html_escape(site_url('web/rm/' . $id) . '?tab=' . $tab_sebelum) ?>" title="<?= html_escape($tabs[$tab_sebelum]) ?>">
+                    ‹ Kembali<span class="rm-stepnav-label">: <?= html_escape($tabs[$tab_sebelum]) ?></span>
+                </a>
+            <?php else: ?>
+                <span class="btn btn-outline-secondary disabled" aria-disabled="true">‹ Kembali</span>
+            <?php endif; ?>
+
+            <a class="btn btn-light border" href="<?= html_escape(site_url($beranda)) ?>">Beranda</a>
+
+            <?php if ($tab_berikut): ?>
+                <a class="btn btn-outline-primary" href="<?= html_escape(site_url('web/rm/' . $id) . '?tab=' . $tab_berikut) ?>" title="<?= html_escape($tabs[$tab_berikut]) ?>">
+                    Lanjut<span class="rm-stepnav-label">: <?= html_escape($tabs[$tab_berikut]) ?></span> ›
+                </a>
+            <?php else: ?>
+                <span class="btn btn-outline-primary disabled" aria-disabled="true">Tahap terakhir</span>
+            <?php endif; ?>
+        </nav>
     </div>
 </div>
 

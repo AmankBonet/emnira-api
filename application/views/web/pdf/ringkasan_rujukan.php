@@ -37,6 +37,18 @@ $zona_warna = [
     'kuning' => '#b38600',
     'merah' => '#c62828'
 ];
+// Warna Bootstrap pada config level ESI dipetakan ke heks karena dompdf tidak memuat Bootstrap.
+$warna_level = [
+    'danger' => '#c62828',
+    'warning' => '#b38600',
+    'success' => '#198754',
+    'primary' => '#1f5fa8',
+    'info' => '#0b7285',
+    'secondary' => '#6c7a86'
+];
+$hex_level = function ($level) use ($warna_level) {
+    return $level && isset($warna_level[$level['warna']]) ? $warna_level[$level['warna']] : '#6c7a86';
+};
 $flag_warna = [
     'bahaya' => ['#fdecee', '#c62828'],
     'risiko' => ['#fff7e0', '#b38600'],
@@ -49,25 +61,25 @@ $flag_warna = [
     <meta charset="utf-8">
     <title>Ringkasan rujukan <?= $e($patient['nama']) ?></title>
     <style>
-        @page { margin: 22mm 14mm 18mm 14mm; }
-        body { font-family: "DejaVu Sans", sans-serif; font-size: 8.6pt; color: #243746; line-height: 1.35; }
-        h1 { font-size: 14pt; margin: 0; color: #152d3b; }
-        h2 { font-size: 10pt; margin: 14px 0 6px; padding: 4px 8px; background: #152d3b; color: #fff; }
+        @page { margin: 12mm 12mm 16mm 12mm; }
+        body { font-family: "DejaVu Sans", sans-serif; font-size: 8.2pt; color: #243746; line-height: 1.3; }
+        h1 { font-size: 13pt; margin: 0; color: #152d3b; }
+        h2 { font-size: 9.5pt; margin: 9px 0 4px; padding: 3px 8px; background: #152d3b; color: #fff; }
         h2 .huruf { display: inline-block; width: 14px; margin-right: 6px; padding: 0 3px; background: #8b2c5f; text-align: center; }
-        h3 { font-size: 8.6pt; margin: 8px 0 4px; color: #8b2c5f; text-transform: uppercase; }
+        h3 { font-size: 8.2pt; margin: 6px 0 3px; color: #8b2c5f; text-transform: uppercase; }
         table { width: 100%; border-collapse: collapse; }
         .kop td { vertical-align: top; }
         .kop .logo { font-size: 15pt; font-weight: bold; color: #8b2c5f; letter-spacing: 1px; }
         .kop .sub { font-size: 7.5pt; color: #617382; }
         .kop .meta { text-align: right; font-size: 7.5pt; color: #617382; }
-        .garis { border-bottom: 2px solid #8b2c5f; margin: 6px 0 10px; }
+        .garis { border-bottom: 2px solid #8b2c5f; margin: 4px 0 6px; }
         .badge { display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 7.5pt; font-weight: bold; color: #fff; }
-        .info td { padding: 3px 6px; border: 1px solid #dfe7ec; vertical-align: top; }
+        .info td { padding: 2px 6px; border: 1px solid #dfe7ec; vertical-align: top; }
         .info .label { width: 23%; background: #f4f7fa; color: #4b5f6d; }
         .data th { background: #eef3f6; color: #34495a; font-size: 7.6pt; text-align: left; padding: 4px 5px; border: 1px solid #dfe7ec; }
         .data td { padding: 3px 5px; border: 1px solid #dfe7ec; vertical-align: top; }
         .flag { margin: 0 0 3px; padding: 3px 7px; border-left: 3px solid; }
-        .muted { color: #7a8c99; }
+        .muted { color: #5a6873; }
         .kotak { padding: 6px 8px; border: 1px solid #dfe7ec; }
         .skor { font-size: 20pt; font-weight: bold; line-height: 1; }
         .kecil { font-size: 7.5pt; }
@@ -75,7 +87,12 @@ $flag_warna = [
         .kanan { text-align: right; }
         .tebal { font-weight: bold; }
         .tidak-pecah, tr { page-break-inside: avoid; }
-        .catatan-kaki { margin-top: 14px; padding-top: 6px; border-top: 1px solid #dfe7ec; font-size: 7pt; color: #7a8c99; }
+        .catatan-kaki { margin-top: 10px; padding-top: 4px; border-top: 1px solid #dfe7ec; font-size: 7pt; color: #5a6873; }
+        .hasil { margin-top: 6px; }
+        .hasil td { padding: 6px 10px; color: #fff; vertical-align: middle; }
+        .hasil-judul { font-size: 7.5pt; font-weight: bold; text-transform: uppercase; letter-spacing: .5px; }
+        .hasil-level { font-size: 17pt; font-weight: bold; line-height: 1.15; }
+        .hasil-sub { font-size: 8.5pt; font-weight: bold; }
     </style>
 </head>
 <body>
@@ -198,6 +215,40 @@ $flag_warna = [
         <?php endif; ?>
     </table>
 
+    <?php
+    // Keputusan triase dan zona layanan adalah informasi pertama yang dibutuhkan IGD PONEK,
+    // sehingga dicetak paling besar sebelum rincian SBAR.
+    $level_triase = $triase_terakhir ? $triase_rules['level'][(int) $triase_terakhir['level_akhir']] : null;
+    $level_zona = $disposisi_esi ? $esi_levels[(int) $disposisi_esi['esi_level']] : null;
+    ?>
+    <table class="hasil tidak-pecah">
+        <tr>
+            <td style="width: <?= $ada_disposisi ? 50 : 100 ?>%; background: <?= $hex_level($level_triase) ?>;">
+                <div class="hasil-judul">Triase ESI (Puskesmas)</div>
+                <div class="hasil-level"><?= $level_triase ? $e($level_triase['label']) : 'Belum ditriase' ?></div>
+                <?php if ($level_triase): ?>
+                    <div class="hasil-sub">Target <?= $e($level_triase['target']) ?> · <?= $e($waktu($triase_terakhir['waktu_triase'])) ?></div>
+                <?php endif; ?>
+            </td>
+            <?php if ($ada_disposisi): ?>
+                <td style="width: 2%; padding: 0; background: #fff;"></td>
+                <td style="width: 48%; background: <?= $hex_level($level_zona) ?>;">
+                    <div class="hasil-judul">Zona layanan IGD PONEK</div>
+                    <?php if ($level_zona): ?>
+                        <div class="hasil-level"><?= $e($level_zona['label']) ?></div>
+                        <div class="hasil-sub"><?= $e($level_zona['target']) ?></div>
+                    <?php else: ?>
+                        <?php // Setelah dikirim data terkunci, jadi "belum" berarti memang tidak ditetapkan perujuk. ?>
+                        <div class="hasil-level"><?= $patient['status_rujukan'] === 'draf' ? 'Belum ditetapkan' : 'Tidak ditetapkan perujuk' ?></div>
+                        <?php if ($esi_saran['level'] !== null): ?>
+                            <div class="hasil-sub">Saran sistem: <?= $e($esi_levels[$esi_saran['level']]['label']) ?></div>
+                        <?php endif; ?>
+                    <?php endif; ?>
+                </td>
+            <?php endif; ?>
+        </tr>
+    </table>
+
     <?php if ($flags): ?>
         <h3>Kewaspadaan</h3>
         <?php foreach ($flags as $flag): ?>
@@ -208,39 +259,22 @@ $flag_warna = [
 
     <h2><span class="huruf">S</span>Situation</h2>
     <table class="info">
-        <tr>
-            <td class="label">Triase ESI (Puskesmas)</td>
-            <td>
-                <?php if ($triase_terakhir): ?>
-                    <?php $level_triase = $triase_rules['level'][(int) $triase_terakhir['level_akhir']]; ?>
-                    <strong><?= $e($level_triase['label']) ?></strong>
-                    <span class="muted">· target <?= $e($level_triase['target']) ?> · <?= $e($waktu($triase_terakhir['waktu_triase'])) ?></span>
-                    <div class="kecil"><?= $e($triase_terakhir['rasional']) ?></div>
+        <?php if ($triase_terakhir): ?>
+            <?php // Level dan target sudah dicetak besar di panel hasil; di sini cukup dasar penetapannya. ?>
+            <tr>
+                <td class="label">Dasar triase</td>
+                <td>
+                    <?= $e($triase_terakhir['rasional']) ?>
                     <?php if ((int) $triase_terakhir['level_akhir'] !== (int) $triase_terakhir['level_usulan']): ?>
                         <div class="kecil muted">Usulan algoritma ESI <?= (int) $triase_terakhir['level_usulan'] ?>; alasan: <?= $e($triase_terakhir['alasan_ubah']) ?></div>
                     <?php endif; ?>
-                <?php else: ?>
-                    —
-                <?php endif; ?>
-            </td>
-        </tr>
-        <?php if ($ada_disposisi): ?>
-            <?php // Disposisi per protokol melengkapi triase saat datang; level yang lebih gawat menentukan urgensi. ?>
-            <tr>
-                <td class="label">Disposisi ESI (protokol stabilisasi)</td>
-                <td>
-                    <?php if ($disposisi_esi): ?>
-                        <?php $level_esi = $esi_levels[(int) $disposisi_esi['esi_level']]; ?>
-                        <strong><?= $e($level_esi['label']) ?></strong>
-                        <span class="muted">· <?= $e($level_esi['target']) ?> · <?= $e($waktu($disposisi_esi['updated_at'])) ?></span>
-                        <?php if ($disposisi_esi['alasan_beda']): ?>
-                            <div class="kecil muted">Saran ESI <?= (int) $disposisi_esi['esi_level_saran'] ?>; alasan berbeda: <?= $e($disposisi_esi['alasan_beda']) ?></div>
-                        <?php endif; ?>
-                    <?php else: ?>
-                        <?php // Setelah dikirim data terkunci, jadi "belum" berarti memang tidak ditetapkan perujuk. ?>
-                        <?= $patient['status_rujukan'] === 'draf' ? 'Belum ditetapkan' : 'Tidak ditetapkan perujuk' ?><?= $esi_saran['level'] !== null ? ' (saran ' . $e($esi_levels[$esi_saran['level']]['label']) . ')' : '' ?>
-                    <?php endif; ?>
                 </td>
+            </tr>
+        <?php endif; ?>
+        <?php if ($disposisi_esi && $disposisi_esi['alasan_beda']): ?>
+            <tr>
+                <td class="label">Zona layanan</td>
+                <td class="kecil">Saran ESI <?= (int) $disposisi_esi['esi_level_saran'] ?>; ditetapkan berbeda karena: <?= $e($disposisi_esi['alasan_beda']) ?></td>
             </tr>
         <?php endif; ?>
         <tr>
@@ -343,35 +377,40 @@ $flag_warna = [
                         · DJJ <?= $e($observasi_terakhir['djj_per_menit']) ?> · TBJ <?= $e($observasi_terakhir['tbj_gram'] !== null ? $observasi_terakhir['tbj_gram'] . ' g' : null) ?>
                         · Urin <?= $e($observasi_terakhir['urin_ml_kg_jam'] !== null ? $observasi_terakhir['urin_ml_kg_jam'] . ' mL/kgBB/jam' : null) ?>
                     </div>
+                    <?php
+                    // Hanya parameter berskor (zona kuning/merah) yang dicetak; parameter normal cukup dihitung.
+                    $abnormal = [];
+                    foreach ($meows_rules['parameter'] as $field => $parameter) {
+                        $hasil = $observasi_terakhir_hasil['parameter'][$field];
+                        $nilai = $observasi_terakhir[$field];
+
+                        if (!$hasil || ((int) $hasil['skor'] === 0 && $hasil['zona'] === 'normal')) {
+                            continue;
+                        }
+
+                        if ($parameter['tipe'] === 'pilihan') {
+                            $nilai = isset($parameter['pilihan'][$nilai]) ? $parameter['pilihan'][$nilai]['label'] : $nilai;
+                        } else {
+                            $nilai = (float) $nilai == floor((float) $nilai) ? (int) $nilai : str_replace('.', ',', (string) (float) $nilai);
+                            $nilai .= isset($parameter['satuan_tampil']) ? $parameter['satuan_tampil'] : ' ' . $parameter['satuan'];
+                        }
+
+                        $abnormal[] = '<span style="color: ' . $zona_warna[$hasil['zona']] . ';"><strong>' . $e($parameter['label']) . '</strong> '
+                            . $e($nilai) . ' (skor ' . (int) $hasil['skor'] . ')</span>';
+                    }
+                    ?>
+                    <div style="margin-top: 3px;">
+                        <span class="tebal">Parameter abnormal:</span>
+                        <?= $abnormal ? implode('; ', $abnormal) : 'tidak ada' ?>
+                    </div>
+                    <?php if ($tanda_bahaya_terakhir): ?>
+                        <div style="color: #c62828;"><span class="tebal">Tanda bahaya klinis:</span> <?= $e(implode(', ', $tanda_bahaya_terakhir)) ?></div>
+                    <?php endif; ?>
+                    <?php if ($meows_kategori && $meows_kategori['kode'] !== 'normal'): ?>
+                        <div class="kecil muted"><?= $e($meows_kategori['ringkas']) ?></div>
+                    <?php endif; ?>
                 </td>
             </tr>
-        </table>
-
-        <table class="data" style="margin-top: 6px;">
-            <tr>
-                <th>Parameter MEOWS</th>
-                <th style="width: 22%;">Nilai</th>
-                <th style="width: 10%;" class="tengah">Skor</th>
-                <th style="width: 14%;">Zona</th>
-            </tr>
-            <?php foreach ($meows_rules['parameter'] as $field => $parameter): ?>
-                <?php
-                $hasil = $observasi_terakhir_hasil['parameter'][$field];
-                $nilai = $observasi_terakhir[$field];
-                if ($nilai !== null && $parameter['tipe'] === 'pilihan') {
-                    $nilai = isset($parameter['pilihan'][$nilai]) ? $parameter['pilihan'][$nilai]['label'] : $nilai;
-                } elseif ($nilai !== null) {
-                    $nilai = (float) $nilai == floor((float) $nilai) ? (int) $nilai : str_replace('.', ',', (string) (float) $nilai);
-                    $nilai .= isset($parameter['satuan_tampil']) ? $parameter['satuan_tampil'] : ' ' . $parameter['satuan'];
-                }
-                ?>
-                <tr>
-                    <td><?= $e($parameter['label']) ?></td>
-                    <td><?= $e($nilai) ?></td>
-                    <td class="tengah"><?= $hasil ? (int) $hasil['skor'] : '—' ?></td>
-                    <td style="color: <?= $hasil ? $zona_warna[$hasil['zona']] : '#7a8c99' ?>;" class="tebal"><?= $hasil ? $e(ucfirst($hasil['zona'])) : '—' ?></td>
-                </tr>
-            <?php endforeach; ?>
         </table>
     <?php else: ?>
         <p class="muted">Belum ada observasi MEOWS.</p>
@@ -389,7 +428,8 @@ $flag_warna = [
                 <th class="tengah">Suhu</th>
                 <th class="tengah">MEOWS</th>
             </tr>
-            <?php foreach (array_reverse(array_slice($observasi, 0, 12)) as $row): ?>
+            <?php // Enam observasi terakhir cukup menunjukkan arah perubahan tanpa memenuhi halaman. ?>
+            <?php foreach (array_reverse(array_slice($observasi, 0, 6)) as $row): ?>
                 <tr>
                     <td><?= $e($waktu($row['waktu_observasi'])) ?></td>
                     <td class="tengah"><?= $e($row['td_sistolik_mmhg']) ?>/<?= $e($row['td_diastolik_mmhg']) ?></td>
@@ -407,23 +447,34 @@ $flag_warna = [
     <?php if (!$pemeriksaan_terakhir): ?>
         <p class="muted">Belum ada catatan keluhan, his, Leopold, atau VT.</p>
     <?php endif; ?>
-    <?php foreach ($pemeriksaan_terakhir as $judul_bagian => $kelompok_list): ?>
-        <table class="info tidak-pecah" style="margin-bottom: 4px;">
-            <?php foreach ($kelompok_list as $judul_kelompok => $kelompok): ?>
+    <?php if ($pemeriksaan_terakhir): ?>
+        <?php // Satu baris narasi per bagian (anamnesis, his, Leopold I–IV, VT), bukan tabel per butir. ?>
+        <table class="info tidak-pecah">
+            <?php foreach ($pemeriksaan_terakhir as $judul_bagian => $kelompok_list): ?>
+                <?php
+                $waktu_bagian = max(array_column($kelompok_list, 'waktu'));
+                $kalimat = [];
+                foreach ($kelompok_list as $judul_kelompok => $kelompok) {
+                    $isi = [];
+                    foreach ($kelompok['isi'] as $label => $nilai) {
+                        $isi[] = $label . ' ' . $nilai;
+                    }
+
+                    // Kelompok yang diambil dari pemeriksaan lebih lama diberi jamnya sendiri.
+                    $jam_lain = $kelompok['waktu'] !== $waktu_bagian ? ' (' . $jam($kelompok['waktu']) . ')' : '';
+                    $kalimat[] = '<strong>' . $e($judul_kelompok) . '</strong>' . $e($jam_lain) . ': ' . $e(implode(', ', $isi));
+                }
+                ?>
                 <tr>
                     <td class="label">
-                        <?= $e($judul_kelompok) ?>
-                        <div class="kecil muted"><?= $e($waktu($kelompok['waktu'])) ?></div>
+                        <?= $e($judul_bagian) ?>
+                        <div class="kecil muted"><?= $e($waktu($waktu_bagian)) ?></div>
                     </td>
-                    <td>
-                        <?php foreach ($kelompok['isi'] as $label => $nilai): ?>
-                            <div><span class="muted"><?= $e($label) ?>:</span> <?= $e($nilai) ?></div>
-                        <?php endforeach; ?>
-                    </td>
+                    <td><?= implode('. ', $kalimat) ?>.</td>
                 </tr>
             <?php endforeach; ?>
         </table>
-    <?php endforeach; ?>
+    <?php endif; ?>
 
     <?php
     // Tren VT hanya bermakna bila ada lebih dari satu VT dengan data kemajuan persalinan.
@@ -445,7 +496,7 @@ $flag_warna = [
                 <th class="tengah">Molase</th>
                 <th>Ketuban</th>
             </tr>
-            <?php foreach (array_reverse(array_slice($riwayat_vt, 0, 12)) as $row): ?>
+            <?php foreach (array_reverse(array_slice($riwayat_vt, 0, 6)) as $row): ?>
                 <tr>
                     <td><?= $e($waktu($row['waktu_pemeriksaan'])) ?></td>
                     <td class="tengah"><?= $e($row['vt_pembukaan_cm'] !== null ? (int) $row['vt_pembukaan_cm'] . ' cm' : null) ?></td>
@@ -474,6 +525,19 @@ $flag_warna = [
             return $angka == floor($angka) ? (string) (int) $angka : str_replace('.', ',', (string) round($angka, 1));
         };
         ?>
+        <?php
+        // Kolom parameter yang tidak pernah diperiksa dibuang agar tabel tidak penuh tanda "—".
+        $lab_tampil = array_slice($lab, 0, 8);
+        $lab_rules = array_filter($lab_rules, function ($field) use ($lab_tampil) {
+            foreach ($lab_tampil as $row) {
+                if ($row[$field] !== null) {
+                    return true;
+                }
+            }
+
+            return false;
+        }, ARRAY_FILTER_USE_KEY);
+        ?>
         <table class="data tidak-pecah">
             <tr>
                 <th>Waktu</th>
@@ -486,7 +550,7 @@ $flag_warna = [
                     </th>
                 <?php endforeach; ?>
             </tr>
-            <?php foreach (array_slice($lab, 0, 8) as $row): ?>
+            <?php foreach ($lab_tampil as $row): ?>
                 <tr>
                     <td><?= $e($waktu($row['waktu_pemeriksaan'])) ?></td>
                     <?php foreach ($lab_rules as $field => $parameter): ?>
@@ -555,7 +619,7 @@ $flag_warna = [
 
     <div class="catatan-kaki">
         Dokumen ini dihasilkan otomatis oleh EMNIRA dari data yang tercatat saat dicetak.
-        Skor MEOWS memakai aturan <?= $e($meows_rules['versi']) ?>. Gunakan sebagai ringkasan rujukan; keputusan klinis tetap pada tenaga kesehatan yang menangani.
+        Gunakan sebagai ringkasan rujukan; keputusan klinis tetap pada tenaga kesehatan yang menangani.
     </div>
 </body>
 </html>
