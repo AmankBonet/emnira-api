@@ -268,8 +268,12 @@ $skor_maks = max(10, $tren ? max(array_map('intval', array_column($tren, 'meows_
                                 MAP <?= html_escape($observasi_terakhir['map_mmhg'] ?? '—') ?>
                                 · SI <?= html_escape($observasi_terakhir['shock_index'] ?? '—') ?>
                                 · DJJ <?= html_escape($observasi_terakhir['djj_per_menit'] ?? '—') ?>
+                                · His <?= html_escape($this->meows->his_ringkas($observasi_terakhir) ?: '—') ?>
                                 · TBJ <?= html_escape($observasi_terakhir['tbj_gram'] !== null ? $observasi_terakhir['tbj_gram'] . ' g' : '—') ?>
                             </div>
+                            <?php if (!empty($observasi_terakhir['catatan'])): ?>
+                                <div class="small text-break">Catatan: <?= html_escape($observasi_terakhir['catatan']) ?></div>
+                            <?php endif; ?>
                             <?php // Dipindah dari kotak kewaspadaan agar peringatan MEOWS hanya muncul di satu tempat. ?>
                             <?php if ($tanda_bahaya_terakhir): ?>
                                 <div class="small fw-semibold">Tanda bahaya klinis: <?= html_escape(implode(', ', $tanda_bahaya_terakhir)) ?></div>
@@ -298,6 +302,41 @@ $skor_maks = max(10, $tren ? max(array_map('intval', array_column($tren, 'meows_
                             <text x="<?= $x + 14 ?>" y="103" text-anchor="middle" class="trend-label"><?= html_escape($jam($row['waktu_observasi'])) ?></text>
                         <?php endforeach; ?>
                     </svg>
+                <?php endif; ?>
+
+                <?php
+                // Observasi yang mencatat DJJ, his, atau catatan ditampilkan agar RS tujuan tahu kejadian
+                // selama pemantauan di faskes perujuk, bukan hanya skor MEOWS-nya.
+                $pemantauan = array_values(array_filter($tren, function ($row) {
+                    return $row['djj_per_menit'] !== null
+                        || (isset($row['his_per_10_menit']) && $row['his_per_10_menit'] !== null)
+                        || !empty($row['catatan']);
+                }));
+                ?>
+                <?php if ($pemantauan): ?>
+                    <h3 class="sbar-sub mt-3">Pemantauan DJJ, his &amp; catatan</h3>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0 sbar-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Waktu</th>
+                                    <th scope="col">DJJ</th>
+                                    <th scope="col">His</th>
+                                    <th scope="col">Catatan</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($pemantauan as $row): ?>
+                                    <tr>
+                                        <td class="text-nowrap"><?= html_escape($format_waktu($row['waktu_observasi'])) ?></td>
+                                        <td><?= html_escape($row['djj_per_menit'] ?? '—') ?></td>
+                                        <td class="text-nowrap"><?= html_escape($this->meows->his_ringkas($row) ?: '—') ?></td>
+                                        <td class="text-break"><?= html_escape(!empty($row['catatan']) ? $row['catatan'] : '—') ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
                 <?php endif; ?>
 
                 <h3 class="sbar-sub mt-3">Hasil laboratorium</h3>

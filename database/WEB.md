@@ -40,6 +40,15 @@ harus 16 digit. Pada form bayi, menautkan ibu mengisi NIK ibu dan penjamin bayi 
 ibu bila masih kosong. Pasien lama tetap NULL sampai identitasnya diubah. Pencarian daftar
 pasien juga mencocokkan awalan NIK.
 
+## Pemantauan ibu: DJJ, his, dan catatan
+
+Jalankan `database/observasi_pemantauan.sql` sebelum kode dipasang. Form observasi di tab
+Tanda vital & MEOWS kini mencatat frekuensi his (0–10 kali / 10 menit; 0 = tidak ada his),
+lamanya his, dan catatan bebas maksimal 500 karakter untuk temuan atau kejadian di luar
+isian terstruktur. Ketiganya tampil di riwayat observasi, detail rujukan masuk, dan PDF.
+Setelah observasi disimpan, petugas tetap di tab yang sama (tidak pindah tahap otomatis)
+karena observasi dicatat berulang. Isian his lengkap tetap ada di tab Pemeriksaan.
+
 ## Algoritma tatalaksana (publik)
 
 `/algoritma` terbuka tanpa login. Untuk menambah bagan, simpan

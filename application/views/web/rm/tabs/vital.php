@@ -23,9 +23,16 @@ $zona_class = [
 
 $pendukung_angka = [
     'berat_badan_kg' => ['Berat badan ibu (BB)', 'kg', 0.1, 20, 300],
-    'tfu_cm' => ['Tinggi fundus uteri (TFU)', 'cm', 0.1, 0, 60],
-    'djj_per_menit' => ['Denyut jantung janin (DJJ)', 'x/menit', 1, 0, 250]
+    'tfu_cm' => ['Tinggi fundus uteri (TFU)', 'cm', 0.1, 0, 60]
 ];
+
+// DJJ dan his dinilai ulang setiap observasi (tidak diisi dari observasi sebelumnya).
+$pemantauan_angka = [
+    'djj_per_menit' => ['Denyut jantung janin (DJJ)', 'x/menit', 1, 0, 250, 'Normal 120–160'],
+    'his_per_10_menit' => ['Frekuensi his', 'kali / 10 menit', 1, 0, 10, 'Isi 0 bila tidak ada his']
+];
+
+$maks_catatan = 500;
 
 $pendukung_pilihan = [
     'kepala_masuk_panggul' => 'Kepala masuk panggul',
@@ -89,6 +96,16 @@ $tampil_nilai = function ($field, $parameter, $row) {
                             return $meows_rules['tanda_bahaya'][$kode];
                         }, $tanda_terakhir))) ?>
                     </div>
+                <?php endif; ?>
+                <?php $his_terakhir = $this->meows->his_ringkas($observasi_terakhir); ?>
+                <?php if ($observasi_terakhir['djj_per_menit'] !== null || $his_terakhir): ?>
+                    <div class="small mt-1">
+                        DJJ <?= html_escape($observasi_terakhir['djj_per_menit'] !== null ? (int) $observasi_terakhir['djj_per_menit'] . ' x/menit' : '—') ?>
+                        · His <?= html_escape($his_terakhir ?: '—') ?>
+                    </div>
+                <?php endif; ?>
+                <?php if (!empty($observasi_terakhir['catatan'])): ?>
+                    <div class="small mt-1 text-break">Catatan: <?= html_escape($observasi_terakhir['catatan']) ?></div>
                 <?php endif; ?>
             </div>
         </div>
@@ -202,6 +219,30 @@ $tampil_nilai = function ($field, $parameter, $row) {
 
         <p class="small text-secondary mt-2 mb-0"><strong>Catatan MgSO4:</strong> <?= html_escape($meows_rules['catatan_mgso4']) ?></p>
 
+        <h3 class="h6 text-secondary mt-4 mb-2">Pemantauan janin &amp; kontraksi</h3>
+        <div class="row g-3">
+            <?php foreach ($pemantauan_angka as $field => list($label, $satuan, $step, $min, $max, $bantuan)): ?>
+                <div class="col-sm-6 col-lg-4">
+                    <label class="form-label small" for="<?= $field ?>"><?= html_escape($label) ?></label>
+                    <div class="input-group">
+                        <input class="form-control" type="number" id="<?= $field ?>" name="<?= $field ?>" value="<?= html_escape($value($field)) ?>" min="<?= $min ?>" max="<?= $max ?>" step="<?= $step ?>" inputmode="numeric">
+                        <span class="input-group-text"><?= html_escape($satuan) ?></span>
+                    </div>
+                    <div class="form-text"><?= html_escape($bantuan) ?></div>
+                </div>
+            <?php endforeach; ?>
+            <div class="col-sm-6 col-lg-4">
+                <label class="form-label small" for="his_durasi">Lamanya his</label>
+                <select class="form-select" id="his_durasi" name="his_durasi">
+                    <option value="">— Pilih —</option>
+                    <?php foreach ($observasi_pilihan['his_durasi'] as $key => $label_pilihan): ?>
+                        <option value="<?= html_escape($key) ?>" <?= $value('his_durasi') === (string) $key ? 'selected' : '' ?>><?= html_escape($label_pilihan) ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <div class="form-text">Diisi bila frekuensi his lebih dari 0.</div>
+            </div>
+        </div>
+
         <h3 class="h6 text-secondary mt-4 mb-2">Data obstetri pendukung</h3>
         <div class="row g-3">
             <?php foreach ($pendukung_angka as $field => list($label, $satuan, $step, $min, $max)): ?>
@@ -225,6 +266,11 @@ $tampil_nilai = function ($field, $parameter, $row) {
                 </div>
             <?php endforeach; ?>
         </div>
+
+        <h3 class="h6 text-secondary mt-4 mb-2">Catatan / pemeriksaan lainnya</h3>
+        <label class="visually-hidden" for="catatan">Catatan / pemeriksaan lainnya</label>
+        <textarea class="form-control" id="catatan" name="catatan" rows="3" maxlength="<?= $maks_catatan ?>" placeholder="Contoh: Kejang 1 kali pukul 10.15; perdarahan bertambah ± 100 mL; dipasang infus kedua."><?= html_escape($value('catatan')) ?></textarea>
+        <div class="form-text">Temuan, kejadian, atau tindakan di luar isian di atas. Maksimal <?= $maks_catatan ?> karakter.</div>
 
         <h3 class="h6 text-secondary mt-4 mb-2">Nilai turunan (otomatis)</h3>
         <div class="derived-grid" aria-live="polite">
@@ -260,13 +306,20 @@ $tampil_nilai = function ($field, $parameter, $row) {
                         <th scope="col">Nadi</th>
                         <th scope="col">AVPU</th>
                         <th scope="col">Urin</th>
+                        <th scope="col">DJJ</th>
+                        <th scope="col">His</th>
                         <th scope="col">MEOWS</th>
                         <th scope="col">Pencatat</th>
                         <?php if ($boleh_edit): ?><th scope="col" class="text-end">Tindakan</th><?php endif; ?>
                     </tr>
                 </thead>
                 <tbody>
+                    <?php
+                    // Jumlah kolom tabel, agar baris catatan membentang selebar tabel.
+                    $jumlah_kolom = $boleh_edit ? 14 : 13;
+                    ?>
                     <?php foreach ($observasi as $row): ?>
+                        <?php $ada_catatan = !empty($row['catatan']); ?>
                         <tr>
                             <td class="text-nowrap"><?= html_escape($format_waktu($row['waktu_observasi'])) ?></td>
                             <td><?= html_escape($row['rr_per_menit'] ?? '—') ?></td>
@@ -277,6 +330,8 @@ $tampil_nilai = function ($field, $parameter, $row) {
                             <td><?= html_escape($row['nadi_per_menit'] ?? '—') ?></td>
                             <td><?= html_escape($row['avpu'] ?? '—') ?></td>
                             <td><?= html_escape($row['urin_ml_jam'] ?? '—') ?></td>
+                            <td><?= html_escape($row['djj_per_menit'] ?? '—') ?></td>
+                            <td class="small"><?= html_escape($this->meows->his_ringkas($row) ?: '—') ?></td>
                             <td class="text-nowrap">
                                 <?php if ($row['meows_zona']): ?>
                                     <?php $kategori_row = $this->meows->kategori_tersimpan($row); ?>
@@ -304,6 +359,13 @@ $tampil_nilai = function ($field, $parameter, $row) {
                                 </td>
                             <?php endif; ?>
                         </tr>
+                        <?php if ($ada_catatan): ?>
+                            <tr>
+                                <td colspan="<?= $jumlah_kolom ?>" class="small text-secondary pt-0 text-break">
+                                    <span class="fw-semibold">Catatan:</span> <?= html_escape($row['catatan']) ?>
+                                </td>
+                            </tr>
+                        <?php endif; ?>
                     <?php endforeach; ?>
                 </tbody>
             </table>

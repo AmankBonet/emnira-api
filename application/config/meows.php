@@ -334,5 +334,11 @@ $config['observasi_pilihan'] = [
     'kepala_masuk_panggul' => [
         '1' => 'Ya (sudah masuk panggul)',
         '0' => 'Belum masuk panggul'
+    ],
+    // Kategori durasi sama dengan isian his di tab Pemeriksaan agar keduanya mudah dibandingkan.
+    'his_durasi' => [
+        'lt_20' => '< 20 detik',
+        '20_40' => '20–40 detik',
+        'gt_40' => '> 40 detik'
     ]
 ];

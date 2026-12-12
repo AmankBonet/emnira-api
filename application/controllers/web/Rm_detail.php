@@ -57,8 +57,12 @@ class Rm_detail extends Web_Controller
     private $observasi_angka = [
         'berat_badan_kg' => ['Berat badan ibu', 20, 300, 2],
         'tfu_cm' => ['Tinggi fundus uteri', 0, 60, 1],
-        'djj_per_menit' => ['Denyut jantung janin', 0, 250, 0]
+        'djj_per_menit' => ['Denyut jantung janin', 0, 250, 0],
+        'his_per_10_menit' => ['Frekuensi his', 0, 10, 0]
     ];
+
+    // Batas panjang catatan bebas observasi, sama dengan kolom t_kunjungan_observasi.catatan.
+    const MAKS_CATATAN_OBSERVASI = 500;
 
     // Toleransi jam perangkat yang sedikit berbeda dengan server.
     const TOLERANSI_WAKTU_DETIK = 300;
@@ -683,6 +687,23 @@ class Rm_detail extends Web_Controller
 
         $data['tanda_bahaya'] = $tanda_valid ? implode(',', $tanda_valid) : null;
 
+        // Lamanya his hanya bermakna bila ada kontraksi yang dihitung.
+        if (
+            $data['his_durasi'] !== null
+            && ($data['his_per_10_menit'] === null || (int) $data['his_per_10_menit'] === 0)
+        ) {
+            $errors[] = 'Lamanya his hanya diisi bila frekuensi his lebih dari 0.';
+        }
+
+        // Catatan bebas untuk temuan atau kejadian di luar parameter terstruktur.
+        $catatan = $this->input->post('catatan');
+        $catatan = is_string($catatan) ? trim($catatan) : '';
+        $data['catatan'] = $catatan === '' ? null : $catatan;
+
+        if (mb_strlen($catatan) > self::MAKS_CATATAN_OBSERVASI) {
+            $errors[] = 'Catatan / pemeriksaan lainnya maksimal ' . self::MAKS_CATATAN_OBSERVASI . ' karakter.';
+        }
+
         if (
             !$errors
             && $data['td_sistolik_mmhg'] !== null
@@ -721,11 +742,14 @@ class Rm_detail extends Web_Controller
         }
 
         $this->audit('tambah_observasi', $id, 'MEOWS ' . $hasil['skor'] . ' zona ' . $hasil['zona']);
-        $this->lanjut_tab(
-            $patient,
-            'vital',
+
+        // Observasi dicatat berulang selama pemantauan, jadi petugas tetap di tab ini untuk melihat
+        // riwayat dan mencatat observasi berikutnya; pindah tahap lewat tombol Lanjut.
+        $this->session->set_flashdata(
+            'success',
             'Observasi tersimpan. MEOWS ' . $hasil['skor'] . ' (zona ' . $hasil['zona'] . ').'
         );
+        $this->redirect_tab($id, 'vital');
     }
 
     public function delete_vital($id = '', $id_observasi = '')

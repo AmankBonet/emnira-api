@@ -178,6 +178,32 @@ class Meows
     }
 
     /**
+     * Ringkasan his pada satu observasi, contoh "3×/10 mnt · 20–40 detik".
+     * Mengembalikan null bila his tidak dinilai pada observasi tersebut.
+     */
+    public function his_ringkas($observasi)
+    {
+        if (!$observasi || !isset($observasi['his_per_10_menit']) || $observasi['his_per_10_menit'] === null) {
+            return null;
+        }
+
+        $jumlah = (int) $observasi['his_per_10_menit'];
+        if ($jumlah === 0) {
+            return 'Tidak ada his';
+        }
+
+        $ci = &get_instance();
+        $durasi = $ci->config->item('observasi_pilihan')['his_durasi'];
+        $teks = $jumlah . '×/10 mnt';
+
+        if (!empty($observasi['his_durasi']) && isset($durasi[$observasi['his_durasi']])) {
+            $teks .= ' · ' . $durasi[$observasi['his_durasi']];
+        }
+
+        return $teks;
+    }
+
+    /**
      * Penanda kewaspadaan dari observasi terakhir (dipakai rekam medis dan ringkasan rujukan).
      */
     public function flags($observasi)

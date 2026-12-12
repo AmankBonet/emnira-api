@@ -374,9 +374,13 @@ $flag_warna = [
                     </div>
                     <div>
                         MAP <?= $e($observasi_terakhir['map_mmhg']) ?> · SI <?= $e($observasi_terakhir['shock_index']) ?>
-                        · DJJ <?= $e($observasi_terakhir['djj_per_menit']) ?> · TBJ <?= $e($observasi_terakhir['tbj_gram'] !== null ? $observasi_terakhir['tbj_gram'] . ' g' : null) ?>
+                        · DJJ <?= $e($observasi_terakhir['djj_per_menit']) ?> · His <?= $e($this->meows->his_ringkas($observasi_terakhir)) ?>
+                        · TBJ <?= $e($observasi_terakhir['tbj_gram'] !== null ? $observasi_terakhir['tbj_gram'] . ' g' : null) ?>
                         · Urin <?= $e($observasi_terakhir['urin_ml_kg_jam'] !== null ? $observasi_terakhir['urin_ml_kg_jam'] . ' mL/kgBB/jam' : null) ?>
                     </div>
+                    <?php if (!empty($observasi_terakhir['catatan'])): ?>
+                        <div><span class="tebal">Catatan:</span> <?= $e($observasi_terakhir['catatan']) ?></div>
+                    <?php endif; ?>
                     <?php
                     // Hanya parameter berskor (zona kuning/merah) yang dicetak; parameter normal cukup dihitung.
                     $abnormal = [];
@@ -426,6 +430,8 @@ $flag_warna = [
                 <th class="tengah">RR</th>
                 <th class="tengah">SpO2</th>
                 <th class="tengah">Suhu</th>
+                <th class="tengah">DJJ</th>
+                <th class="tengah">His</th>
                 <th class="tengah">MEOWS</th>
             </tr>
             <?php // Enam observasi terakhir cukup menunjukkan arah perubahan tanpa memenuhi halaman. ?>
@@ -437,8 +443,15 @@ $flag_warna = [
                     <td class="tengah"><?= $e($row['rr_per_menit']) ?></td>
                     <td class="tengah"><?= $e($row['spo2_persen']) ?></td>
                     <td class="tengah"><?= $e($row['suhu_celsius']) ?></td>
+                    <td class="tengah"><?= $e($row['djj_per_menit']) ?></td>
+                    <td class="tengah kecil"><?= $e($this->meows->his_ringkas($row)) ?></td>
                     <td class="tengah tebal" style="color: <?= $row['meows_zona'] ? $zona_warna[$row['meows_zona']] : '#7a8c99' ?>;"><?= $e($row['meows_skor']) ?></td>
                 </tr>
+                <?php if (!empty($row['catatan'])): ?>
+                    <tr>
+                        <td colspan="9" class="kecil"><span class="tebal">Catatan:</span> <?= $e($row['catatan']) ?></td>
+                    </tr>
+                <?php endif; ?>
             <?php endforeach; ?>
         </table>
     <?php endif; ?>
