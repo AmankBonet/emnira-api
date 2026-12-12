@@ -377,7 +377,12 @@ class Rujukan_masuk extends Web_Controller
     {
         $zona = $row['observasi'] ? $row['observasi'][0]['meows_zona'] : null;
 
-        return isset($this->urutan_zona[$zona]) ? $this->urutan_zona[$zona] : 3;
+        // Pasien tanpa observasi MEOWS diurutkan paling akhir; null tidak boleh dipakai sebagai key array (PHP 8.5).
+        if ($zona === null || !isset($this->urutan_zona[$zona])) {
+            return 3;
+        }
+
+        return $this->urutan_zona[$zona];
     }
 
     private function load_kunjungan($id)
