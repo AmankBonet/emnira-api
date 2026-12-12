@@ -128,6 +128,13 @@ foreach ($status_rujukan as $key => $definisi) {
                     <span class="data-tab-count"><?= (int) $jumlah ?></span>
                 </a>
             <?php endforeach; ?>
+            <?php if ($is_admin): ?>
+                <?php $aktif = $status_aktif === 'nonaktif'; ?>
+                <a class="data-tab <?= $aktif ? 'active' : '' ?>" href="<?= html_escape($list_url(['status' => 'nonaktif', 'page' => null])) ?>" <?= $aktif ? 'aria-current="page"' : '' ?> title="Data pasien yang dinonaktifkan administrator">
+                    Nonaktif
+                    <span class="data-tab-count"><?= (int) $jumlah_nonaktif ?></span>
+                </a>
+            <?php endif; ?>
         </nav>
         </div>
 
@@ -162,7 +169,17 @@ foreach ($status_rujukan as $key => $definisi) {
             <?php foreach ($patients as $patient): ?>
                 <?php
                 $json = $patient;
-                unset($json['nama_faskes_perujuk'], $json['nama_faskes_tujuan'], $json['meows'], $json['downes'], $json['can_edit'], $json['penolakan']);
+                unset(
+                    $json['nama_faskes_perujuk'],
+                    $json['nama_faskes_tujuan'],
+                    $json['meows'],
+                    $json['downes'],
+                    $json['can_edit'],
+                    $json['can_deactivate'],
+                    $json['can_restore'],
+                    $json['penolakan'],
+                    $json['nonaktif_alasan']
+                );
 
                 $url_rm = site_url('web/rm/' . (int) $patient['id_kunjungan']);
                 $is_bayi = $patient['jenis'] === 'neonatal';
@@ -217,6 +234,12 @@ foreach ($status_rujukan as $key => $definisi) {
                                 </div>
                                 <?php if ($patient['alamat']): ?>
                                     <div class="patient-address" title="<?= html_escape($patient['alamat']) ?>"><?= html_escape($patient['alamat']) ?></div>
+                                <?php endif; ?>
+                                <?php if (!(int) $patient['id_active']): ?>
+                                    <div class="data-sub text-danger">
+                                        <span class="badge text-bg-danger">Nonaktif</span>
+                                        <?= html_escape($format_waktu($patient['waktu_nonaktif'])) ?> · <?= html_escape($patient['nonaktif_alasan'] ?: '—') ?>
+                                    </div>
                                 <?php endif; ?>
                             </div>
                         </div>
@@ -296,23 +319,36 @@ foreach ($status_rujukan as $key => $definisi) {
                     </td>
                     <td class="text-end text-nowrap">
                         <a class="btn btn-sm btn-outline-primary" href="<?= html_escape($url_rm) ?>" aria-label="Buka rekam medis <?= html_escape($patient['nama'] ?? '') ?>">Rekam medis</a>
-                        <?php if ($patient['can_edit']): ?>
+                        <?php if ($patient['can_edit'] || $patient['can_deactivate'] || $patient['can_restore']): ?>
                             <div class="dropdown d-inline-block">
                                 <button class="btn btn-sm data-more" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Tindakan lain untuk <?= html_escape($patient['nama'] ?? '') ?>">
                                     <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
                                 </button>
                                 <div class="dropdown-menu dropdown-menu-end data-menu">
-                                    <?php if ($is_bayi): ?>
+                                    <?php if ($patient['can_edit'] && $is_bayi): ?>
                                         <button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#bayiModal" data-bayi="<?= html_escape(json_encode($json_bayi, JSON_INVALID_UTF8_SUBSTITUTE)) ?>">Edit identitas bayi</button>
-                                    <?php else: ?>
+                                    <?php elseif ($patient['can_edit']): ?>
                                         <button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#patientModal" data-patient="<?= html_escape(json_encode($json, JSON_INVALID_UTF8_SUBSTITUTE)) ?>">Edit identitas</button>
                                     <?php endif; ?>
-                                    <?= form_open('web/rm/delete/' . $patient['id_kunjungan'], [
-                                        'data-confirm-title' => 'Hapus identitas pasien?',
-                                        'data-confirm' => html_escape('Data pasien ' . ($patient['nama'] ?? '') . ' akan dihapus secara permanen. Tindakan ini tidak dapat dibatalkan.')
-                                    ]) ?>
-                                        <button class="dropdown-item text-danger" type="submit">Hapus pasien</button>
-                                    <?= form_close() ?>
+                                    <?php if ($patient['can_deactivate']): ?>
+                                        <button
+                                            class="dropdown-item text-danger"
+                                            type="button"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#nonaktifModal"
+                                            data-action="<?= html_escape(site_url('web/rm/nonaktif/' . (int) $patient['id_kunjungan'])) ?>"
+                                            data-nama="<?= html_escape(($patient['nama'] ?: '—') . ' · RM ' . ($patient['no_rm'] ?: '—')) ?>"
+                                            data-status="<?= html_escape($status['label']) ?>"
+                                        >Nonaktifkan pasien</button>
+                                    <?php endif; ?>
+                                    <?php if ($patient['can_restore']): ?>
+                                        <?= form_open('web/rm/pulihkan/' . (int) $patient['id_kunjungan'], [
+                                            'data-confirm-title' => 'Pulihkan data pasien?',
+                                            'data-confirm' => html_escape('Data pasien ' . ($patient['nama'] ?? '') . ' akan tampil kembali di daftar, rujukan masuk, dan dapat diubah sesuai statusnya.')
+                                        ]) ?>
+                                            <button class="dropdown-item" type="submit">Pulihkan pasien</button>
+                                        <?= form_close() ?>
+                                    <?php endif; ?>
                                 </div>
                             </div>
                         <?php else: ?>
@@ -350,6 +386,34 @@ foreach ($status_rujukan as $key => $definisi) {
         ]); ?>
     </div>
 </section>
+
+<?php if ($is_admin): ?>
+    <?php // Action form diisi JS dari tombol yang membuka modal (assets/web/rm.js). ?>
+    <div class="modal fade" id="nonaktifModal" tabindex="-1" aria-labelledby="nonaktifModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <?= form_open('web/rm', ['class' => 'modal-content', 'id' => 'nonaktifForm']) ?>
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="nonaktifModalTitle">Nonaktifkan data pasien?</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-1 fw-semibold" data-nonaktif-nama>—</p>
+                    <p class="small text-secondary mb-3">Status rujukan: <span data-nonaktif-status>—</span></p>
+                    <p class="small mb-3">
+                        Pasien beserta rekam medis dan rujukannya disembunyikan dari daftar, rujukan masuk RS tujuan,
+                        notifikasi, dan aplikasi Android. Data <strong>tidak dihapus</strong> dan dapat dipulihkan dari tab Nonaktif.
+                    </p>
+                    <label class="form-label" for="alasan_nonaktif">Alasan <span class="text-danger">*</span></label>
+                    <textarea class="form-control" id="alasan_nonaktif" name="alasan" rows="3" maxlength="<?= (int) $maks_alasan_nonaktif ?>" required placeholder="Contoh: Data ganda dengan RM 00123; salah input pasien."></textarea>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-danger">Nonaktifkan</button>
+                </div>
+            <?= form_close() ?>
+        </div>
+    </div>
+<?php endif; ?>
 
 <div class="modal fade" id="patientModal" tabindex="-1" aria-labelledby="patientModalTitle" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">

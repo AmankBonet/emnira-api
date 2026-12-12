@@ -21,6 +21,9 @@ class Rm extends Web_Controller
     // Toleransi jam perangkat yang sedikit berbeda dengan server.
     const TOLERANSI_WAKTU_DETIK = 300;
 
+    // Batas panjang alasan penonaktifan, sama dengan kolom t_kunjungan.nonaktif_alasan.
+    const MAKS_ALASAN_NONAKTIF = 255;
+
     const JENIS_KELAMIN = [
         'L' => 'Laki-laki',
         'P' => 'Perempuan',
@@ -96,6 +99,9 @@ class Rm extends Web_Controller
 
         $status_rujukan = $this->config->item('status_rujukan');
         $status = $this->input->get('status');
+
+        // Tab "nonaktif" hanya untuk administrator: daftar kunjungan yang dinonaktifkan dan dapat dipulihkan.
+        $nonaktif = $status === 'nonaktif' && $this->akses->is_admin();
         $status = is_string($status) && isset($status_rujukan[$status]) ? $status : null;
 
         // Filter jenis pasien: ibu (maternal) atau bayi baru lahir (neonatal); kosong = semua.
@@ -104,11 +110,20 @@ class Rm extends Web_Controller
 
         // Daftar ini berisi pasien yang dirujuk OLEH faskes user; rujukan yang diterima ada di menu Rujukan masuk.
         $faskes_id = $this->akses->faskes_id();
-        $jumlah_jenis = $this->kunjungan->count_per_jenis($search, $faskes_id);
+        $jumlah_jenis = $this->kunjungan->count_per_jenis($search, $faskes_id, $nonaktif);
         $jumlah_status = $this->kunjungan->count_per_status($search, $faskes_id, $jenis);
-        $total = $status === null
-            ? array_sum($jumlah_status)
-            : (isset($jumlah_status[$status]) ? $jumlah_status[$status] : 0);
+        $jumlah_nonaktif = $this->akses->is_admin()
+            ? $this->kunjungan->count_nonaktif($search, $faskes_id, $jenis)
+            : 0;
+
+        if ($nonaktif) {
+            $total = $jumlah_nonaktif;
+        } elseif ($status === null) {
+            $total = array_sum($jumlah_status);
+        } else {
+            $total = isset($jumlah_status[$status]) ? $jumlah_status[$status] : 0;
+        }
+
         $pages = max(1, (int) ceil($total / self::PER_PAGE));
         $page = min($page, $pages);
 
@@ -118,7 +133,8 @@ class Rm extends Web_Controller
             ($page - 1) * self::PER_PAGE,
             $faskes_id,
             $status,
-            $jenis
+            $jenis,
+            $nonaktif
         );
         $ids = array_column($patients, 'id_kunjungan');
         $ditolak = $this->kunjungan->ids_ditolak($ids);
@@ -135,6 +151,8 @@ class Rm extends Web_Controller
         foreach ($patients as &$patient) {
             $id = (int) $patient['id_kunjungan'];
             $patient['can_edit'] = $this->akses->can_edit($patient);
+            $patient['can_deactivate'] = $this->akses->can_deactivate($patient);
+            $patient['can_restore'] = $this->akses->can_restore($patient);
             $patient['penolakan'] = isset($ditolak[$id]) ? $ditolak[$id] : null;
             $patient['meows'] = isset($observasi[$id]) ? $observasi[$id][0] : null;
             $patient['downes'] = isset($monitoring[$id]) ? $monitoring[$id] : null;
@@ -148,8 +166,11 @@ class Rm extends Web_Controller
             'faskes_options' => $this->kunjungan->faskes_options(),
             'faskes_user' => $faskes_id,
             'status_rujukan' => $status_rujukan,
-            'status_aktif' => $status,
+            'status_aktif' => $nonaktif ? 'nonaktif' : $status,
             'jumlah_status' => $jumlah_status,
+            'is_admin' => $this->akses->is_admin(),
+            'jumlah_nonaktif' => $jumlah_nonaktif,
+            'maks_alasan_nonaktif' => self::MAKS_ALASAN_NONAKTIF,
             'jenis_aktif' => $jenis,
             'jumlah_jenis' => $jumlah_jenis,
             'ibu_options' => $this->kunjungan->ibu_options($faskes_id),
@@ -407,7 +428,13 @@ class Rm extends Web_Controller
                 ? $this->kunjungan->find((int) $data['id_kunjungan_ibu'])
                 : null;
 
-            if (!$ibu || $ibu['jenis'] !== 'maternal' || !$this->akses->can_view($ibu)) {
+            // Ibu yang dinonaktifkan tidak boleh ditautkan, termasuk oleh administrator.
+            if (
+                !$ibu
+                || $ibu['jenis'] !== 'maternal'
+                || !$this->akses->can_view($ibu)
+                || !$this->akses->is_aktif($ibu)
+            ) {
                 $errors[] = 'Pasien ibu yang dipilih tidak tersedia. Silakan pilih kembali.';
                 $ibu = null;
             } else {
@@ -495,45 +522,87 @@ class Rm extends Web_Controller
         redirect('web/rm/' . (int) $id_bayi . '?tab=persalinan');
     }
 
-    public function delete($id = '')
+    /**
+     * Menonaktifkan kunjungan (khusus administrator). Data rekam medis tidak dihapus karena wajib
+     * disimpan; kunjungan hanya disembunyikan dari daftar, rujukan masuk, notifikasi, dan API.
+     */
+    public function nonaktif($id = '')
     {
         $this->require_post();
+        $existing = $this->kunjungan_admin($id);
 
+        if (!$this->akses->can_deactivate($existing)) {
+            $this->session->set_flashdata('error', 'Data pasien sudah nonaktif.');
+            redirect('web/rm');
+
+            return;
+        }
+
+        $alasan = $this->input->post('alasan');
+        $alasan = is_string($alasan) ? trim($alasan) : '';
+
+        if ($alasan === '' || mb_strlen($alasan) > self::MAKS_ALASAN_NONAKTIF) {
+            $this->session->set_flashdata(
+                'error',
+                'Alasan penonaktifan wajib diisi, maksimal ' . self::MAKS_ALASAN_NONAKTIF . ' karakter.'
+            );
+            redirect('web/rm');
+
+            return;
+        }
+
+        if (!$this->kunjungan->nonaktifkan((int) $existing['id_kunjungan'], $alasan, (int) $this->web_user['id_user'])) {
+            $this->session->set_flashdata('error', 'Data pasien gagal dinonaktifkan. Coba lagi.');
+            redirect('web/rm');
+
+            return;
+        }
+
+        $this->audit(
+            'nonaktif_pasien',
+            (int) $existing['id_kunjungan'],
+            'RM ' . $existing['no_rm'] . ' · status ' . $existing['status_rujukan'] . ' · ' . $alasan
+        );
+        $this->session->set_flashdata('success', 'Data pasien ' . $existing['nama'] . ' dinonaktifkan. Data dapat dipulihkan dari tab Nonaktif.');
+        redirect('web/rm');
+    }
+
+    public function pulihkan($id = '')
+    {
+        $this->require_post();
+        $existing = $this->kunjungan_admin($id);
+
+        if (!$this->akses->can_restore($existing)) {
+            $this->session->set_flashdata('error', 'Data pasien masih aktif.');
+            redirect('web/rm?status=nonaktif');
+
+            return;
+        }
+
+        if (!$this->kunjungan->pulihkan((int) $existing['id_kunjungan'])) {
+            $this->session->set_flashdata('error', 'Data pasien gagal dipulihkan. Coba lagi.');
+            redirect('web/rm?status=nonaktif');
+
+            return;
+        }
+
+        $this->audit('pulihkan_pasien', (int) $existing['id_kunjungan'], 'RM ' . $existing['no_rm']);
+        $this->session->set_flashdata('success', 'Data pasien ' . $existing['nama'] . ' berhasil dipulihkan.');
+        redirect('web/rm?status=nonaktif');
+    }
+
+    /**
+     * Kunjungan untuk aksi administrator; selain administrator diperlakukan seperti tidak ada.
+     */
+    private function kunjungan_admin($id)
+    {
         $existing = $this->is_valid_id((string) $id, false) ? $this->kunjungan->find((int) $id) : null;
-        if (!$existing || !$this->akses->can_view($existing)) {
+
+        if (!$existing || !$this->akses->is_admin()) {
             show_404();
         }
 
-        if (!$this->akses->can_edit($existing)) {
-            $this->session->set_flashdata('error', 'Rujukan sudah dikirim; data pasien tidak dapat dihapus.');
-            redirect('web/rm');
-
-            return;
-        }
-
-        // t_rm tidak memiliki foreign key ke t_kunjungan, jadi relasinya dijaga di sini.
-        if ($this->kunjungan->used_by_rm((int) $id)) {
-            $this->session->set_flashdata(
-                'error',
-                'Identitas pasien tidak dapat dihapus karena sudah memiliki data rujukan.'
-            );
-            redirect('web/rm');
-
-            return;
-        }
-
-        if ($this->kunjungan->delete((int) $id)) {
-            // Kunjungan sudah terhapus, jadi identitas pasien disimpan di keterangan log.
-            $this->audit('hapus_pasien', null, 'ID ' . (int) $id . ' · RM ' . $existing['no_rm'] . ' · ' . $existing['nama']);
-            $this->session->set_flashdata('success', 'Identitas pasien berhasil dihapus.');
-        } else {
-            $this->session->set_flashdata(
-                'error',
-                'Identitas pasien tidak dapat dihapus. Data mungkin masih digunakan oleh data lain.'
-            );
-        }
-
-        redirect('web/rm');
+        return $existing;
     }
 
     /**

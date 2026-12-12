@@ -6,7 +6,13 @@ class Rujukan_model extends CI_Model
 {
     public function findKunjungan($id)
     {
-        return $this->db->get_where('t_kunjungan', ['id_kunjungan' => $id])->row_array();
+        // Kunjungan yang dinonaktifkan administrator diperlakukan seperti tidak ada.
+        return $this->db
+            ->get_where('t_kunjungan', [
+                'id_kunjungan' => $id,
+                'id_active' => 1
+            ])
+            ->row_array();
     }
 
     public function diagnosisExists($id)

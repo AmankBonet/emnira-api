@@ -14,7 +14,10 @@ class Audit_model extends CI_Model
         'logout' => 'Keluar aplikasi',
         'tambah_pasien' => 'Menambah pasien',
         'ubah_pasien' => 'Mengubah identitas',
+        // Label lama tetap dipertahankan agar log penghapusan sebelum fitur nonaktif masih terbaca.
         'hapus_pasien' => 'Menghapus pasien',
+        'nonaktif_pasien' => 'Menonaktifkan pasien',
+        'pulihkan_pasien' => 'Memulihkan pasien',
         'lihat_rm' => 'Membuka rekam medis',
         'lihat_rujukan' => 'Membuka ringkasan rujukan',
         'lihat_pdf' => 'Membuka PDF',

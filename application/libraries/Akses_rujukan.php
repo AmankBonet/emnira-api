@@ -9,6 +9,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
  * - Faskes tujuan: melihat setelah rujukan dikirim, menerima, dan mencatat kedatangan.
  * - Administrator (role ADMINISTRATOR) dapat mengakses semua kunjungan.
  * - User non-admin tanpa faskes tidak dapat mengakses kunjungan apa pun.
+ * - Kunjungan nonaktif hanya dapat dilihat administrator (baca saja) dan dipulihkan olehnya.
  * - Faskes lain tidak dapat melihat kunjungan sama sekali.
  */
 class Akses_rujukan
@@ -127,7 +128,30 @@ class Akses_rujukan
 
     public function can_view(array $kunjungan)
     {
+        if (!$this->is_aktif($kunjungan) && !$this->is_admin()) {
+            return false;
+        }
+
         return $this->peran($kunjungan) !== null;
+    }
+
+    /**
+     * Rekam medis wajib disimpan, jadi tidak ada hapus permanen; administrator hanya menonaktifkan,
+     * pada status rujukan apa pun (contoh data ganda atau salah pasien).
+     */
+    public function can_deactivate(array $kunjungan)
+    {
+        return $this->is_admin() && $this->is_aktif($kunjungan);
+    }
+
+    public function can_restore(array $kunjungan)
+    {
+        return $this->is_admin() && !$this->is_aktif($kunjungan);
+    }
+
+    public function is_aktif(array $kunjungan)
+    {
+        return !isset($kunjungan['id_active']) || (int) $kunjungan['id_active'] === 1;
     }
 
     public function can_edit(array $kunjungan)
@@ -193,13 +217,16 @@ class Akses_rujukan
         return $this->is_penerima($kunjungan) && $kunjungan['status_rujukan'] === 'tiba';
     }
 
+    // Kunjungan nonaktif terkunci untuk semua perubahan sampai dipulihkan.
     private function is_pengisi(array $kunjungan)
     {
-        return in_array($this->peran($kunjungan), ['admin', 'perujuk'], true);
+        return $this->is_aktif($kunjungan)
+            && in_array($this->peran($kunjungan), ['admin', 'perujuk'], true);
     }
 
     private function is_penerima(array $kunjungan)
     {
-        return in_array($this->peran($kunjungan), ['admin', 'tujuan'], true);
+        return $this->is_aktif($kunjungan)
+            && in_array($this->peran($kunjungan), ['admin', 'tujuan'], true);
     }
 }

@@ -52,7 +52,10 @@ class Kunjungan_model extends CI_Model
         'k.pendamping_keluarga_hubungan',
         'k.waktu_tiba',
         'k.umpan_balik',
-        'k.waktu_umpan_balik'
+        'k.waktu_umpan_balik',
+        'k.id_active',
+        'k.nonaktif_alasan',
+        'k.waktu_nonaktif'
     ];
 
     /**
@@ -114,8 +117,12 @@ class Kunjungan_model extends CI_Model
     /**
      * Daftar pasien milik faskes perujuk; $faskes_id null = semua (administrator).
      */
-    public function listing($search, $limit, $offset, $faskes_id = null, $status = null, $jenis = null)
+    /**
+     * @param bool $nonaktif true = hanya kunjungan yang dinonaktifkan (tampilan administrator)
+     */
+    public function listing($search, $limit, $offset, $faskes_id = null, $status = null, $jenis = null, $nonaktif = false)
     {
+        $this->filter_aktif($nonaktif);
         $this->search($search);
         $this->filter_perujuk($faskes_id);
         $this->filter_status($status);
@@ -128,8 +135,9 @@ class Kunjungan_model extends CI_Model
             ->result_array();
     }
 
-    public function count_filtered($search, $faskes_id = null, $status = null, $jenis = null)
+    public function count_filtered($search, $faskes_id = null, $status = null, $jenis = null, $nonaktif = false)
     {
+        $this->filter_aktif($nonaktif);
         $this->search($search);
         $this->filter_perujuk($faskes_id);
         $this->filter_status($status);
@@ -145,8 +153,9 @@ class Kunjungan_model extends CI_Model
      *
      * @return array [maternal => jumlah, neonatal => jumlah]
      */
-    public function count_per_jenis($search, $faskes_id = null)
+    public function count_per_jenis($search, $faskes_id = null, $nonaktif = false)
     {
+        $this->filter_aktif($nonaktif);
         $this->search($search);
         $this->filter_perujuk($faskes_id);
 
@@ -171,6 +180,7 @@ class Kunjungan_model extends CI_Model
      */
     public function ibu_options($faskes_id = null, $limit = 300)
     {
+        $this->filter_aktif();
         $this->filter_perujuk($faskes_id);
 
         return $this->db
@@ -246,6 +256,7 @@ class Kunjungan_model extends CI_Model
      */
     public function count_per_status($search, $faskes_id = null, $jenis = null)
     {
+        $this->filter_aktif();
         $this->search($search);
         $this->filter_perujuk($faskes_id);
         $this->filter_jenis($jenis);
@@ -261,12 +272,29 @@ class Kunjungan_model extends CI_Model
     }
 
     /**
+     * Jumlah kunjungan nonaktif untuk tab administrator.
+     */
+    public function count_nonaktif($search, $faskes_id = null, $jenis = null)
+    {
+        $this->filter_aktif(true);
+        $this->search($search);
+        $this->filter_perujuk($faskes_id);
+        $this->filter_jenis($jenis);
+
+        return $this->db
+            ->from('t_kunjungan k')
+            ->count_all_results();
+    }
+
+    /**
      * Rujukan yang sudah dikirim ke faskes tujuan.
      *
      * @param string $mode aktif (dikirim/diterima) atau selesai (tiba)
      */
     public function listing_masuk($faskes_id, $mode, $limit = 100)
     {
+        $this->filter_aktif();
+
         if ($faskes_id !== null) {
             $this->db->where('k.id_faskes_tujuan', $faskes_id);
         }
@@ -301,6 +329,7 @@ class Kunjungan_model extends CI_Model
             ->join('m_faskes f', 'f.id_faskes = k.id_faskes_perujuk', 'left')
             ->where('k.id_faskes_tujuan', $faskes_id)
             ->where('k.status_rujukan', 'dikirim')
+            ->where('k.id_active', 1)
             ->order_by('k.waktu_dikirim', 'DESC')
             ->get()
             ->result_array();
@@ -322,6 +351,7 @@ class Kunjungan_model extends CI_Model
             ->join('m_faskes f', 'f.id_faskes = k.id_faskes_tujuan', 'left')
             ->where('k.id_faskes_perujuk', $faskes_id)
             ->where('k.status_rujukan', 'diterima')
+            ->where('k.id_active', 1)
             ->where('k.waktu_berangkat IS NULL', null, false)
             ->where('k.waktu_diterima >=', $batas)
             ->get()
@@ -347,6 +377,7 @@ class Kunjungan_model extends CI_Model
                 ->join('m_faskes f', 'f.id_faskes = p.id_faskes', 'left')
                 ->where('k.id_faskes_perujuk', $faskes_id)
                 ->where('k.status_rujukan', 'draf')
+                ->where('k.id_active', 1)
                 ->where('p.ditindaklanjuti', 0)
                 ->where('p.waktu >=', $batas)
                 ->get();
@@ -376,6 +407,7 @@ class Kunjungan_model extends CI_Model
 
         return $this->db
             ->where('status_rujukan', 'dikirim')
+            ->where('id_active', 1)
             ->count_all_results('t_kunjungan');
     }
 
@@ -389,6 +421,14 @@ class Kunjungan_model extends CI_Model
                 ->or_like('k.nik', $search, 'after')
                 ->group_end();
         }
+    }
+
+    /**
+     * Kunjungan nonaktif disembunyikan dari semua daftar kecuali tab nonaktif administrator.
+     */
+    private function filter_aktif($nonaktif = false)
+    {
+        $this->db->where('k.id_active', $nonaktif ? 0 : 1);
     }
 
     private function filter_perujuk($faskes_id)
@@ -447,10 +487,12 @@ class Kunjungan_model extends CI_Model
             ->select('uk.nama AS nama_pencatat_tiba, uk.no_sip AS sip_pencatat_tiba, uk.no_str AS str_pencatat_tiba')
             ->select('ub.nama AS nama_pencatat_berangkat')
             ->select('uu.nama AS nama_pengisi_umpan_balik')
+            ->select('un.nama AS nama_penonaktif')
             ->join('m_user up', 'up.id_user = k.id_user_pengirim', 'left')
             ->join('m_user ut', 'ut.id_user = k.id_user_penerima', 'left')
             ->join('m_user uk', 'uk.id_user = k.id_user_kedatangan', 'left')
             ->join('m_user ub', 'ub.id_user = k.id_user_berangkat', 'left')
+            ->join('m_user un', 'un.id_user = k.id_user_nonaktif', 'left')
             ->join('m_user uu', 'uu.id_user = k.id_user_umpan_balik', 'left')
             ->where('k.id_kunjungan', $id)
             ->get()
@@ -611,13 +653,6 @@ class Kunjungan_model extends CI_Model
         });
     }
 
-    public function used_by_rm($id)
-    {
-        return $this->db
-            ->where('id_kunjungan', $id)
-            ->count_all_results('t_rm') > 0;
-    }
-
     public function save($id, array $data)
     {
         return $this->write(function () use ($id, $data) {
@@ -631,10 +666,43 @@ class Kunjungan_model extends CI_Model
         });
     }
 
-    public function delete($id)
+    /**
+     * Menonaktifkan kunjungan tanpa menghapus data turunannya (rekam medis wajib disimpan).
+     */
+    public function nonaktifkan($id, $alasan, $id_user)
+    {
+        return $this->write(function () use ($id, $alasan, $id_user) {
+            $this->db
+                ->where('id_kunjungan', $id)
+                ->where('id_active', 1)
+                ->update('t_kunjungan', [
+                    'id_active' => 0,
+                    'nonaktif_alasan' => $alasan,
+                    'id_user_nonaktif' => $id_user,
+                    'waktu_nonaktif' => date('Y-m-d H:i:s')
+                ]);
+
+            return $this->db->affected_rows() === 1;
+        });
+    }
+
+    /**
+     * Memulihkan kunjungan nonaktif. Keterangan penonaktifan dikosongkan; jejaknya tetap ada di audit log.
+     */
+    public function pulihkan($id)
     {
         return $this->write(function () use ($id) {
-            return $this->db->delete('t_kunjungan', ['id_kunjungan' => $id]);
+            $this->db
+                ->where('id_kunjungan', $id)
+                ->where('id_active', 0)
+                ->update('t_kunjungan', [
+                    'id_active' => 1,
+                    'nonaktif_alasan' => null,
+                    'id_user_nonaktif' => null,
+                    'waktu_nonaktif' => null
+                ]);
+
+            return $this->db->affected_rows() === 1;
         });
     }
 

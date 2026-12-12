@@ -194,3 +194,27 @@
         bootstrap.Modal.getOrCreateInstance(modal).show();
     }
 })();
+
+// Modal nonaktifkan pasien (khusus administrator): form diarahkan ke kunjungan dari tombol pemicu.
+(() => {
+    const modal = document.getElementById('nonaktifModal');
+    if (!modal) {
+        return;
+    }
+
+    const form = document.getElementById('nonaktifForm');
+
+    modal.addEventListener('show.bs.modal', (event) => {
+        const trigger = event.relatedTarget;
+        if (!trigger) {
+            return;
+        }
+
+        form.action = trigger.dataset.action;
+        form.elements.alasan.value = '';
+        modal.querySelector('[data-nonaktif-nama]').textContent = trigger.dataset.nama || '—';
+        modal.querySelector('[data-nonaktif-status]').textContent = trigger.dataset.status || '—';
+    });
+
+    modal.addEventListener('shown.bs.modal', () => form.elements.alasan.focus());
+})();

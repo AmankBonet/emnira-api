@@ -312,6 +312,8 @@ $fakta = $is_bayi
             </section>
         <?php endif; ?>
 
+        <?php $this->load->view('web/rm/partials/nonaktif', ['patient' => $patient]); ?>
+
         <?php if ($penolakan && $patient['status_rujukan'] === 'draf'): ?>
             <div class="alert alert-danger mb-3" role="alert">
                 <div class="fw-semibold">

@@ -49,6 +49,16 @@ isian terstruktur. Ketiganya tampil di riwayat observasi, detail rujukan masuk, 
 Setelah observasi disimpan, petugas tetap di tab yang sama (tidak pindah tahap otomatis)
 karena observasi dicatat berulang. Isian his lengkap tetap ada di tab Pemeriksaan.
 
+## Nonaktifkan pasien (khusus administrator)
+
+Jalankan `database/kunjungan_nonaktif.sql` sebelum kode dipasang; tanpa kolom `id_active`
+daftar pasien gagal dimuat. Hapus permanen pasien ditiadakan karena rekam medis wajib disimpan.
+Administrator menonaktifkan pasien pada status rujukan apa pun lewat menu titik tiga di daftar
+pasien dengan alasan wajib. Pasien nonaktif hilang dari daftar, rujukan masuk, notifikasi,
+pilihan ibu pada form bayi, dan API Android, tetapi seluruh rekam medisnya tetap tersimpan.
+Administrator melihatnya di tab Nonaktif (baca saja) dan dapat memulihkannya. Penonaktifan
+dan pemulihan tercatat di audit log.
+
 ## Algoritma tatalaksana (publik)
 
 `/algoritma` terbuka tanpa login. Untuk menambah bagan, simpan

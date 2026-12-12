@@ -68,6 +68,8 @@ $skor_maks = max(10, $tren ? max(array_map('intval', array_column($tren, 'meows_
     </ol>
 </nav>
 
+<?php $this->load->view('web/rm/partials/nonaktif', ['patient' => $patient]); ?>
+
 <div class="sbar-layout">
     <div class="sbar-main">
         <section class="card shadow-sm mb-3">
