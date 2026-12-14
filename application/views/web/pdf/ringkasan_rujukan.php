@@ -308,20 +308,30 @@ $flag_warna = [
                 <?php endif; ?>
             </td>
         </tr>
-        <tr>
-            <td class="label">Komorbid ibu</td>
-            <td>
-                <?php if (!$kondisi_ibu): ?>—<?php endif; ?>
-                <?php foreach ($kondisi_ibu as $kode => $catatan): ?>
-                    <?php $pilihan = isset($pilihan_map[$kode]) ? $pilihan_map[$kode] : null; ?>
-                    <div>
-                        <?= $e($pilihan ? $pilihan['label'] : $kode) ?>
-                        <?php if ($pilihan && $pilihan['kode_icd10']): ?><span class="muted">[<?= $e($pilihan['kode_icd10']) ?>]</span><?php endif; ?>
-                        <?php if ($catatan): ?>— <?= $e($catatan) ?><?php endif; ?>
-                    </div>
-                <?php endforeach; ?>
-            </td>
-        </tr>
+        <?php foreach (['penyakit' => 'Komorbid ibu', 'alergi' => 'Alergi'] as $bagian => $label_bagian): ?>
+            <tr>
+                <td class="label"><?= $label_bagian ?></td>
+                <td>
+                    <?php if ($status_kondisi_ibu[$bagian] !== 'ada'): ?>
+                        <?= $status_kondisi_ibu[$bagian] === 'tidak_ada' ? 'Tidak ada' : 'Belum dikaji' ?>
+                    <?php endif; ?>
+                    <?php foreach ($kondisi_ibu as $kode => $catatan): ?>
+                        <?php
+                        if ($this->obstetri->bagian_kondisi($kode) !== $bagian) {
+                            continue;
+                        }
+
+                        $pilihan = isset($pilihan_map[$kode]) ? $pilihan_map[$kode] : null;
+                        ?>
+                        <div>
+                            <?= $e($pilihan ? $pilihan['label'] : $kode) ?>
+                            <?php if ($pilihan && $pilihan['kode_icd10']): ?><span class="muted">[<?= $e($pilihan['kode_icd10']) ?>]</span><?php endif; ?>
+                            <?php if ($catatan): ?>— <?= $e($catatan) ?><?php endif; ?>
+                        </div>
+                    <?php endforeach; ?>
+                </td>
+            </tr>
+        <?php endforeach; ?>
     </table>
 
     <?php if ($riwayat): ?>

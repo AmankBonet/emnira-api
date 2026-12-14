@@ -4,6 +4,12 @@ defined('BASEPATH') or exit('No direct script access allowed');
 
 class Obstetri_model extends CI_Model
 {
+    // Kolom t_kunjungan yang mencatat pernyataan "Tidak ada" untuk setiap bagian.
+    private $kolom_tanpa_kondisi = [
+        'penyakit' => 'tanpa_penyakit_penyerta',
+        'alergi' => 'tanpa_alergi'
+    ];
+
     public function pilihan($kelompok)
     {
         return $this->db
@@ -80,6 +86,95 @@ class Obstetri_model extends CI_Model
         return array_column($rows, 'catatan', 'kode_pilihan');
     }
 
+    /**
+     * Alergi dinilai terpisah dari penyakit penyerta. Kode pilihan alergi di master
+     * selalu berawalan "ibu_alergi".
+     */
+    public function bagian_kondisi($kode)
+    {
+        return strpos($kode, 'ibu_alergi') === 0 ? 'alergi' : 'penyakit';
+    }
+
+    /**
+     * Status pengkajian per bagian: "ada", "tidak_ada", atau "belum" dikaji.
+     *
+     * @param array $kunjungan baris t_kunjungan yang memuat kolom tanpa_*
+     * @param array $kondisi_ibu kondisi tersimpan, [kode => catatan]
+     */
+    public function status_kondisi(array $kunjungan, array $kondisi_ibu)
+    {
+        $jumlah = $this->jumlah_kondisi($kondisi_ibu);
+        $status = [];
+
+        foreach ($this->kolom_tanpa_kondisi as $bagian => $kolom) {
+            if ($jumlah[$bagian] > 0) {
+                $status[$bagian] = 'ada';
+            } else {
+                $status[$bagian] = !empty($kunjungan[$kolom]) ? 'tidak_ada' : 'belum';
+            }
+        }
+
+        return $status;
+    }
+
+    /**
+     * Mencegah pernyataan yang bertentangan dengan daftar kondisi yang dicentang.
+     */
+    public function validasi_status_kondisi(array $status, array $items)
+    {
+        $jumlah = $this->jumlah_kondisi($items);
+        $label = [
+            'penyakit' => 'Penyakit penyerta',
+            'alergi' => 'Alergi obat / makanan'
+        ];
+        $errors = [];
+
+        foreach ($label as $bagian => $nama) {
+            if ($status[$bagian] === 'ada' && $jumlah[$bagian] === 0) {
+                $errors[] = $nama . ': pilih minimal satu kondisi, atau pilih Tidak ada.';
+            }
+
+            if ($status[$bagian] !== 'ada' && $jumlah[$bagian] > 0) {
+                $errors[] = $nama . ': pilih Ada bila terdapat kondisi yang dicentang.';
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
+     * Label langkah di navigasi rekam medis. Langkah baru selesai bila penyakit penyerta
+     * dan alergi sama-sama sudah dikaji.
+     */
+    public function label_langkah_kondisi(array $status, $jumlah)
+    {
+        $belum = count(array_keys($status, 'belum', true));
+
+        if ($belum === count($status)) {
+            return null;
+        }
+
+        if ($belum > 0) {
+            return 'Belum';
+        }
+
+        return $jumlah > 0 ? (string) $jumlah : 'Tidak ada';
+    }
+
+    private function jumlah_kondisi(array $items)
+    {
+        $jumlah = [
+            'penyakit' => 0,
+            'alergi' => 0
+        ];
+
+        foreach (array_keys($items) as $kode) {
+            $jumlah[$this->bagian_kondisi($kode)]++;
+        }
+
+        return $jumlah;
+    }
+
     public function save_gpa($id_kunjungan, array $data)
     {
         return $this->transaction(function () use ($id_kunjungan, $data) {
@@ -144,9 +239,18 @@ class Obstetri_model extends CI_Model
         });
     }
 
-    public function save_kondisi_ibu($id_kunjungan, array $items)
+    public function save_kondisi_ibu($id_kunjungan, array $items, array $status)
     {
-        return $this->transaction(function () use ($id_kunjungan, $items) {
+        return $this->transaction(function () use ($id_kunjungan, $items, $status) {
+            $pernyataan = [];
+            foreach ($this->kolom_tanpa_kondisi as $bagian => $kolom) {
+                $pernyataan[$kolom] = $status[$bagian] === 'tidak_ada' ? 1 : 0;
+            }
+
+            $this->db
+                ->where('id_kunjungan', $id_kunjungan)
+                ->update('t_kunjungan', $pernyataan);
+
             $this->db->delete('t_kunjungan_kondisi_ibu', ['id_kunjungan' => $id_kunjungan]);
 
             foreach ($items as $kode => $catatan) {

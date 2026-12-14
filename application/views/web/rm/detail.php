@@ -37,7 +37,7 @@ $tab_status = [
     'triase' => $triase_terakhir ? 'ESI ' . (int) $triase_terakhir['level_akhir'] : null,
     'obstetri' => $gpa ? $gpa['kode_gpa'] : 'Belum',
     'riwayat' => $gpa ? ($jumlah_riwayat > 0 ? $riwayat_terisi . '/' . $jumlah_riwayat : '—') : null,
-    'kondisi' => $kondisi_ibu ? count($kondisi_ibu) : null,
+    'kondisi' => $this->obstetri->label_langkah_kondisi($status_kondisi_ibu, count($kondisi_ibu)),
     'vital' => $observasi_terakhir && $observasi_terakhir['meows_zona'] !== null
         ? 'MEOWS ' . (int) $observasi_terakhir['meows_skor']
         : null,

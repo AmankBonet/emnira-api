@@ -194,20 +194,28 @@ $skor_maks = max(10, $tren ? max(array_map('intval', array_column($tren, 'meows_
                             <?= html_escape($patient['status_obstetri'] ?: '—') ?>
                         <?php endif; ?>
                     </dd>
-                    <dt>Komorbid ibu</dt>
-                    <dd>
-                        <?php if (!$kondisi_ibu): ?>
-                            —
-                        <?php endif; ?>
-                        <?php foreach ($kondisi_ibu as $kode => $catatan): ?>
-                            <?php $pilihan = isset($pilihan_map[$kode]) ? $pilihan_map[$kode] : null; ?>
-                            <div>
-                                <?= html_escape($pilihan ? $pilihan['label'] : $kode) ?>
-                                <?php if ($pilihan && $pilihan['kode_icd10']): ?><span class="badge text-bg-light border font-monospace"><?= html_escape($pilihan['kode_icd10']) ?></span><?php endif; ?>
-                                <?php if ($catatan): ?><span class="text-secondary">— <?= html_escape($catatan) ?></span><?php endif; ?>
-                            </div>
-                        <?php endforeach; ?>
-                    </dd>
+                    <?php foreach (['penyakit' => 'Komorbid ibu', 'alergi' => 'Alergi'] as $bagian => $label_bagian): ?>
+                        <dt><?= $label_bagian ?></dt>
+                        <dd>
+                            <?php if ($status_kondisi_ibu[$bagian] !== 'ada'): ?>
+                                <?= $status_kondisi_ibu[$bagian] === 'tidak_ada' ? 'Tidak ada' : 'Belum dikaji' ?>
+                            <?php endif; ?>
+                            <?php foreach ($kondisi_ibu as $kode => $catatan): ?>
+                                <?php
+                                if ($this->obstetri->bagian_kondisi($kode) !== $bagian) {
+                                    continue;
+                                }
+
+                                $pilihan = isset($pilihan_map[$kode]) ? $pilihan_map[$kode] : null;
+                                ?>
+                                <div>
+                                    <?= html_escape($pilihan ? $pilihan['label'] : $kode) ?>
+                                    <?php if ($pilihan && $pilihan['kode_icd10']): ?><span class="badge text-bg-light border font-monospace"><?= html_escape($pilihan['kode_icd10']) ?></span><?php endif; ?>
+                                    <?php if ($catatan): ?><span class="text-secondary">— <?= html_escape($catatan) ?></span><?php endif; ?>
+                                </div>
+                            <?php endforeach; ?>
+                        </dd>
+                    <?php endforeach; ?>
                 </dl>
 
                 <?php if ($riwayat): ?>

@@ -28,6 +28,8 @@ class Kunjungan_model extends CI_Model
         'k.id_faskes_perujuk',
         'k.id_faskes_tujuan',
         'k.status_obstetri',
+        'k.tanpa_penyakit_penyerta',
+        'k.tanpa_alergi',
         'k.hpht',
         'k.hpl',
         'k.usia_kehamilan',

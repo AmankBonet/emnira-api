@@ -120,6 +120,8 @@ body { background: #f8f0f4; color: #243746; }
 .stepper input { -moz-appearance: textfield; }
 .riwayat-card { border: 1px solid #e4ebef; border-radius: .75rem; padding: .75rem 1rem 1rem; }
 .riwayat-head { float: none; width: auto; font-size: .95rem; padding: 0 .4rem; margin-bottom: .25rem; }
+.kondisi-bagian { border: 1px solid #e4ebef; border-radius: .75rem; padding: .9rem; }
+.kondisi-bagian-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem 1rem; }
 .kondisi-item { border: 1px solid #e4ebef; border-radius: .75rem; padding: .6rem .9rem; }
 .kondisi-item.is-checked { border-color: #e0a800; background: #fffcf2; }
 .kondisi-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 330px); gap: 1rem; align-items: center; }
@@ -690,6 +692,7 @@ a.landing-card:focus-visible { outline: 3px solid rgba(139, 44, 95, .35); outlin
 [data-bs-theme="dark"] .rujukan-success { border-left-color: #198754; }
 [data-bs-theme="dark"] .gpa-row,
 [data-bs-theme="dark"] .riwayat-card,
+[data-bs-theme="dark"] .kondisi-bagian,
 [data-bs-theme="dark"] .kondisi-item,
 [data-bs-theme="dark"] .derived-grid > div,
 [data-bs-theme="dark"] .stab-stat,

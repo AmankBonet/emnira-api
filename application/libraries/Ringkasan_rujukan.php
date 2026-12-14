@@ -87,6 +87,7 @@ class Ringkasan_rujukan
             'riwayat' => $riwayat,
             'riwayat_options' => $ci->config->item('riwayat_options'),
             'kondisi_ibu' => $kondisi_ibu,
+            'status_kondisi_ibu' => $ci->obstetri->status_kondisi($patient, $kondisi_ibu),
             'pilihan_map' => $pilihan_map,
             'observasi' => $observasi,
             'observasi_terakhir' => $observasi_terakhir,

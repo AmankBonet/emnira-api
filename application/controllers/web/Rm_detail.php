@@ -332,6 +332,7 @@ class Rm_detail extends Web_Controller
             'pilihan_nifas' => $this->obstetri->pilihan('komplikasi_nifas'),
             'pilihan_kondisi_ibu' => $this->obstetri->pilihan('kondisi_ibu'),
             'kondisi_ibu' => $kondisi_ibu,
+            'status_kondisi_ibu' => $this->obstetri->status_kondisi($patient, $kondisi_ibu),
             'riwayat_options' => $this->config->item('riwayat_options'),
             'luaran_tanpa_bayi' => $this->config->item('luaran_tanpa_bayi'),
             'max_gravida' => self::MAX_GRAVIDA,
@@ -574,14 +575,39 @@ class Rm_detail extends Web_Controller
             $items[$kode] = $catatan === '' ? null : $catatan;
         }
 
+        $status_input = $this->input->post('status_kondisi');
+        $status_input = is_array($status_input) ? $status_input : [];
+
+        // Halaman yang terbuka sebelum pembaruan belum mengirim status, jadi dibaca dari centangnya.
+        $status = $this->obstetri->status_kondisi([], $items);
+        foreach (array_keys($status) as $bagian) {
+            if (!isset($status_input[$bagian])) {
+                continue;
+            }
+
+            if (!in_array($status_input[$bagian], ['belum', 'tidak_ada', 'ada'], true)) {
+                $errors[] = 'Status kondisi medis tidak valid.';
+
+                continue;
+            }
+
+            $status[$bagian] = $status_input[$bagian];
+        }
+
+        $errors = array_merge($errors, $this->obstetri->validasi_status_kondisi($status, $items));
+        $form_data = [
+            'kondisi' => $items,
+            'status' => $status
+        ];
+
         if ($errors) {
-            $this->form_error($id, 'kondisi', ['kondisi' => $items], array_values(array_unique($errors)));
+            $this->form_error($id, 'kondisi', $form_data, array_values(array_unique($errors)));
 
             return;
         }
 
-        if (!$this->obstetri->save_kondisi_ibu($id, $items)) {
-            $this->form_error($id, 'kondisi', ['kondisi' => $items], ['Kondisi medis ibu gagal disimpan. Coba lagi.']);
+        if (!$this->obstetri->save_kondisi_ibu($id, $items, $status)) {
+            $this->form_error($id, 'kondisi', $form_data, ['Kondisi medis ibu gagal disimpan. Coba lagi.']);
 
             return;
         }

@@ -49,6 +49,15 @@ isian terstruktur. Ketiganya tampil di riwayat observasi, detail rujukan masuk, 
 Setelah observasi disimpan, petugas tetap di tab yang sama (tidak pindah tahap otomatis)
 karena observasi dicatat berulang. Isian his lengkap tetap ada di tab Pemeriksaan.
 
+## Kondisi medis ibu: pilihan Tidak ada
+
+Jalankan `database/kondisi_ibu_tidak_ada.sql` sebelum kode dipasang. Penyakit penyerta dan
+alergi masing-masing berstatus Belum dikaji, Tidak ada, atau Ada; daftar kondisi hanya terbuka
+untuk Ada. Langkah dianggap selesai bila keduanya sudah dikaji. Detail rujukan masuk dan PDF
+menampilkan Tidak ada atau Belum dikaji; data lama yang kosong tampil Belum dikaji. Pilihan
+alergi baru di master data harus memakai kode berawalan `ibu_alergi` agar masuk bagian Alergi.
+Uji logikanya dengan `php tests/kondisi_ibu_status.php`.
+
 ## Nonaktifkan pasien (khusus administrator)
 
 Jalankan `database/kunjungan_nonaktif.sql` sebelum kode dipasang; tanpa kolom `id_active`

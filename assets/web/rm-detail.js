@@ -170,13 +170,23 @@
     };
 
     const initKondisi = () => {
-        const rows = document.querySelectorAll('[data-kondisi-row]');
-        const count = document.getElementById('kondisiCount');
-        const list = document.getElementById('kondisiList');
+        document.querySelectorAll('[data-kondisi-bagian]').forEach(initKondisiBagian);
+    };
 
-        if (!rows.length) {
-            return;
-        }
+    const initKondisiBagian = (bagian) => {
+        const rows = bagian.querySelectorAll('[data-kondisi-row]');
+        const count = bagian.querySelector('[data-kondisi-count]');
+        const list = bagian.querySelector('[data-kondisi-list]');
+        const daftar = bagian.querySelector('[data-kondisi-daftar]');
+
+        // Daftar hanya terbuka dan terkirim saat statusnya "Ada".
+        bagian.querySelectorAll('[data-kondisi-status]').forEach((radio) => {
+            radio.addEventListener('change', () => {
+                const ada = radio.value === 'ada';
+                daftar.hidden = !ada;
+                daftar.disabled = !ada;
+            });
+        });
 
         const updateSummary = () => {
             const selected = [...rows]
