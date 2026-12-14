@@ -93,7 +93,7 @@ $waktu_lahir_input = $patient['waktu_lahir'] ? date('Y-m-d\TH:i', strtotime($pat
             <div class="row g-3">
                 <div class="col-sm-6 col-lg-3">
                     <label class="form-label" for="gravida_ibu">Status gravida ibu</label>
-                    <input class="form-control" type="text" id="gravida_ibu" name="gravida_ibu" value="<?= html_escape($value('gravida_ibu')) ?>" maxlength="20" placeholder="Contoh: G2P1A0" autocomplete="off">
+                    <input class="form-control" type="text" id="gravida_ibu" name="gravida_ibu" value="<?= html_escape($value('gravida_ibu')) ?>" maxlength="20" placeholder="Contoh: P1A0 atau G2P1A0" autocomplete="off">
                     <?php if ($kode_gpa_ibu && !$persalinan_bayi): ?>
                         <div class="form-text">Diisi dari rekam medis ibu.</div>
                     <?php endif; ?>

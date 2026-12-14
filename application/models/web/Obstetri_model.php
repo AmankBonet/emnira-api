@@ -39,6 +39,68 @@ class Obstetri_model extends CI_Model
             ->row_array();
     }
 
+    /**
+     * Ibu yang sudah tidak hamil ditulis tanpa G, contoh P1A0.
+     * Formatnya harus sama dengan kolom kode_gpa di database.
+     */
+    public function kode_gpa(array $gpa)
+    {
+        $gravida = $gpa['status_ibu'] === 'hamil' ? 'G' . $gpa['gravida'] : '';
+
+        return $gravida . 'P' . $gpa['partus'] . 'A' . $gpa['abortus'];
+    }
+
+    /**
+     * Jumlah kehamilan yang sudah berakhir dan perlu dicatat riwayatnya.
+     * Saat hamil, kehamilan sekarang tidak dihitung (G - 1). Setelah kehamilan berakhir,
+     * persalinan atau keguguran terakhir ikut dicatat (P + A).
+     */
+    public function jumlah_riwayat($gpa)
+    {
+        if (!$gpa) {
+            return 0;
+        }
+
+        return $gpa['status_ibu'] === 'hamil'
+            ? (int) $gpa['gravida'] - 1
+            : (int) $gpa['partus'] + (int) $gpa['abortus'];
+    }
+
+    /**
+     * Aturan konsistensi GPA, sama dengan CHECK di database.
+     */
+    public function validasi_gpa(array $gpa, $maksimal)
+    {
+        $errors = [];
+        $jumlah = $gpa['partus'] + $gpa['abortus'];
+
+        if ($gpa['status_ibu'] === 'hamil') {
+            if ($gpa['gravida'] < 1) {
+                $errors[] = 'Gravida minimal 1 (termasuk kehamilan saat ini).';
+            }
+
+            if ($jumlah >= $gpa['gravida']) {
+                $errors[] = 'Partus + abortus harus lebih kecil dari gravida.';
+            }
+
+            return $errors;
+        }
+
+        if ($gpa['status_ibu'] === 'pascasalin' && $gpa['partus'] < 1) {
+            $errors[] = 'Partus minimal 1 (termasuk persalinan yang baru terjadi).';
+        }
+
+        if ($gpa['status_ibu'] === 'pascakeguguran' && $gpa['abortus'] < 1) {
+            $errors[] = 'Abortus minimal 1 (termasuk keguguran yang baru terjadi).';
+        }
+
+        if ($jumlah > $maksimal) {
+            $errors[] = 'Partus + abortus maksimal ' . $maksimal . '.';
+        }
+
+        return $errors;
+    }
+
     public function riwayat($id_kunjungan)
     {
         $rows = $this->db
@@ -186,17 +248,17 @@ class Obstetri_model extends CI_Model
                 $this->db->insert('t_kunjungan_obstetri', $data + ['id_kunjungan' => $id_kunjungan]);
             }
 
-            // Riwayat di luar jumlah kehamilan terdahulu (G - 1) tidak lagi relevan.
+            // Riwayat di luar jumlah kehamilan yang sudah berakhir tidak lagi relevan.
             $this->db
                 ->where('id_kunjungan', $id_kunjungan)
-                ->where('kehamilan_ke >=', $data['gravida'])
+                ->where('kehamilan_ke >', $this->jumlah_riwayat($data))
                 ->delete('t_riwayat_kehamilan');
 
             // status_obstetri tetap diisi agar API lama yang membacanya tidak berubah.
             $this->db
                 ->where('id_kunjungan', $id_kunjungan)
                 ->update('t_kunjungan', [
-                    'status_obstetri' => 'G' . $data['gravida'] . 'P' . $data['partus'] . 'A' . $data['abortus']
+                    'status_obstetri' => $this->kode_gpa($data)
                 ]);
         });
     }
@@ -317,6 +379,7 @@ class Obstetri_model extends CI_Model
             ];
         }
 
+        $sedang_hamil = $gpa['status_ibu'] === 'hamil';
         $jumlah_sc = 0;
         $jumlah_abortus = 0;
         $jumlah_partus = 0;
@@ -331,6 +394,9 @@ class Obstetri_model extends CI_Model
             if ($row['luaran'] === null) {
                 $luaran_lengkap = false;
             } elseif ($row['luaran'] === 'abortus') {
+                $jumlah_abortus++;
+            } elseif (!$sedang_hamil && in_array($row['luaran'], ['kehamilan_ektopik', 'mola_hidatidosa'], true)) {
+                // Tanpa G, ektopik dan mola hanya dapat dihitung lewat A.
                 $jumlah_abortus++;
             } elseif (in_array($row['luaran'], ['lahir_hidup', 'lahir_mati'], true)) {
                 $jumlah_partus++;
@@ -371,7 +437,8 @@ class Obstetri_model extends CI_Model
             ];
         }
 
-        if ($tahun_terakhir && $tgl_reg) {
+        // Setelah melahirkan, tahun terakhir adalah kehamilan ini sendiri, bukan jarak antarkehamilan.
+        if ($sedang_hamil && $tahun_terakhir && $tgl_reg) {
             $jarak = (int) substr($tgl_reg, 0, 4) - $tahun_terakhir;
             $ideal = $this->config->item('jarak_kehamilan_ideal');
 
@@ -385,7 +452,7 @@ class Obstetri_model extends CI_Model
         }
 
         // Konsistensi hanya dicek bila semua luaran sudah diisi agar tidak muncul saat entri bertahap.
-        if ($riwayat && $luaran_lengkap && count($riwayat) === (int) $gpa['gravida'] - 1) {
+        if ($riwayat && $luaran_lengkap && count($riwayat) === $this->jumlah_riwayat($gpa)) {
             if ($jumlah_abortus !== (int) $gpa['abortus']) {
                 $flags[] = [
                     'level' => 'data',

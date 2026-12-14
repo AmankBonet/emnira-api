@@ -13,6 +13,12 @@ class Kunjungan_model extends CI_Model
         'lainnya' => 'Lainnya'
     ];
 
+    // Nilai t_kunjungan_obstetri.status_ibu selain hamil.
+    const STATUS_PASCA = [
+        'pascasalin' => 'Pascasalin',
+        'pascakeguguran' => 'Pascakeguguran'
+    ];
+
     private $columns = [
         'k.id_kunjungan',
         'k.jenis',
@@ -76,6 +82,25 @@ class Kunjungan_model extends CI_Model
         }
 
         return self::PENJAMIN[$kode];
+    }
+
+    /**
+     * Pasien yang GPA-nya belum diisi dianggap hamil, sama seperti data lama.
+     */
+    public static function masih_hamil(array $patient)
+    {
+        return empty($patient['status_ibu']) || !isset(self::STATUS_PASCA[$patient['status_ibu']]);
+    }
+
+    /**
+     * Usia kehamilan untuk tampilan. Setelah kehamilan berakhir, usia kehamilan tersimpan
+     * tidak berlaku lagi sehingga diganti status ibu.
+     */
+    public static function label_usia_kehamilan(array $patient)
+    {
+        return self::masih_hamil($patient)
+            ? $patient['usia_kehamilan']
+            : self::STATUS_PASCA[$patient['status_ibu']];
     }
 
     public function faskes_options()
@@ -463,12 +488,14 @@ class Kunjungan_model extends CI_Model
             ->select('ft.nama_faskes AS nama_faskes_tujuan')
             ->select('n.id_kunjungan_ibu, n.waktu_lahir, n.jenis_kelamin, n.nama_ibu, n.nik_ibu, n.nama_ayah')
             ->select('n.bayi_ke, n.jumlah_bayi')
+            ->select('o.status_ibu')
             ->select('ibu.no_rm AS no_rm_ibu, ibu.nama AS nama_ibu_tertaut')
             ->from('t_kunjungan k')
             ->join('m_faskes fp', 'fp.id_faskes = k.id_faskes_perujuk', 'left')
             ->join('m_faskes ft', 'ft.id_faskes = k.id_faskes_tujuan', 'left')
             ->join('t_neonatus n', 'n.id_kunjungan = k.id_kunjungan', 'left')
-            ->join('t_kunjungan ibu', 'ibu.id_kunjungan = n.id_kunjungan_ibu', 'left');
+            ->join('t_kunjungan ibu', 'ibu.id_kunjungan = n.id_kunjungan_ibu', 'left')
+            ->join('t_kunjungan_obstetri o', 'o.id_kunjungan = k.id_kunjungan', 'left');
     }
 
     public function find($id)

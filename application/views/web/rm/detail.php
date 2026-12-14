@@ -27,7 +27,6 @@ if ($is_bayi && $patient['waktu_lahir']) {
     }
 }
 
-$jumlah_riwayat = $gpa ? (int) $gpa['gravida'] - 1 : 0;
 $riwayat_terisi = count(array_filter($riwayat, function ($row) {
     return $row['luaran'] !== null;
 }));
@@ -133,8 +132,8 @@ $fakta = $is_bayi
     ]
     : [
         'Status obstetri' => $gpa ? $gpa['kode_gpa'] : ($patient['status_obstetri'] ?: '—'),
-        'Usia kehamilan' => $patient['usia_kehamilan'] ?: '—',
-        'HPL' => $format_date($patient['hpl']),
+        'Usia kehamilan' => Kunjungan_model::label_usia_kehamilan($patient) ?: '—',
+        'HPL' => Kunjungan_model::masih_hamil($patient) ? $format_date($patient['hpl']) : '—',
         'Faskes perujuk' => $patient['nama_faskes_perujuk'] ?: '—',
         'Faskes tujuan' => $patient['nama_faskes_tujuan'] ?: '—'
     ];

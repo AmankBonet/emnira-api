@@ -75,8 +75,9 @@ $zona_class = [
                     <?php if ($row['status_obstetri']): ?>
                         <span class="badge text-bg-light border"><?= html_escape($row['status_obstetri']) ?></span>
                     <?php endif; ?>
-                    <?php if ($row['usia_kehamilan']): ?>
-                        <span class="small text-secondary"><?= html_escape($row['usia_kehamilan']) ?></span>
+                    <?php $label_usia = Kunjungan_model::label_usia_kehamilan($row); ?>
+                    <?php if ($label_usia): ?>
+                        <span class="small text-secondary"><?= html_escape($label_usia) ?></span>
                     <?php endif; ?>
                 </div>
                 <div class="small mt-1">

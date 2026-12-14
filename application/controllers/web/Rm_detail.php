@@ -335,6 +335,7 @@ class Rm_detail extends Web_Controller
             'status_kondisi_ibu' => $this->obstetri->status_kondisi($patient, $kondisi_ibu),
             'riwayat_options' => $this->config->item('riwayat_options'),
             'luaran_tanpa_bayi' => $this->config->item('luaran_tanpa_bayi'),
+            'jumlah_riwayat' => $this->obstetri->jumlah_riwayat($gpa),
             'max_gravida' => self::MAX_GRAVIDA,
             'diagnosis_options' => $this->stabilisasi->diagnosis_options($jenis_pasien),
             'diagnosis_kunjungan' => $diagnosis_kunjungan,
@@ -375,10 +376,28 @@ class Rm_detail extends Web_Controller
         $patient = $this->load_patient($id, 'edit');
         $id = (int) $patient['id_kunjungan'];
 
-        $data = [];
+        $status_ibu = $this->input->post('status_ibu');
+        $data = [
+            'status_ibu' => 'hamil'
+        ];
         $errors = [];
 
+        // Halaman yang terbuka sebelum pembaruan belum mengirim status; saat itu semua ibu dianggap hamil.
+        if ($status_ibu !== null) {
+            if (in_array($status_ibu, ['hamil', 'pascasalin', 'pascakeguguran'], true)) {
+                $data['status_ibu'] = $status_ibu;
+            } else {
+                $errors[] = 'Status ibu tidak valid.';
+            }
+        }
+
         foreach ($this->gpa_fields as $field => $label) {
+            if ($field === 'gravida' && $data['status_ibu'] !== 'hamil') {
+                $data['gravida'] = null;
+
+                continue;
+            }
+
             $value = $this->input->post($field);
 
             if (!is_string($value) || !preg_match('/^[0-9]{1,2}$/D', $value) || (int) $value > self::MAX_GRAVIDA) {
@@ -391,15 +410,8 @@ class Rm_detail extends Web_Controller
             $data[$field] = (int) $value;
         }
 
-        // Aturan konsistensi GPA sama dengan CHECK di database.
         if (!$errors) {
-            if ($data['gravida'] < 1) {
-                $errors[] = 'Gravida minimal 1 (termasuk kehamilan saat ini).';
-            }
-
-            if ($data['partus'] + $data['abortus'] >= $data['gravida']) {
-                $errors[] = 'Partus + abortus harus lebih kecil dari gravida.';
-            }
+            $errors = $this->obstetri->validasi_gpa($data, self::MAX_GRAVIDA);
         }
 
         if ($errors) {
@@ -420,7 +432,7 @@ class Rm_detail extends Web_Controller
             $patient,
             'obstetri',
             'Status obstetri berhasil disimpan.',
-            $data['gravida'] > 1 ? [] : ['riwayat']
+            $this->obstetri->jumlah_riwayat($data) > 0 ? [] : ['riwayat']
         );
     }
 
@@ -431,10 +443,10 @@ class Rm_detail extends Web_Controller
         $id = (int) $patient['id_kunjungan'];
 
         $gpa = $this->obstetri->find_gpa($id);
-        $jumlah = $gpa ? (int) $gpa['gravida'] - 1 : 0;
+        $jumlah = $this->obstetri->jumlah_riwayat($gpa);
 
         if ($jumlah < 1) {
-            $this->session->set_flashdata('error', 'Isi status obstetri dengan gravida lebih dari 1 terlebih dahulu.');
+            $this->session->set_flashdata('error', 'Tidak ada riwayat kehamilan untuk dicatat. Periksa status obstetri terlebih dahulu.');
             $this->redirect_tab($id, 'obstetri');
 
             return;
@@ -1800,13 +1812,13 @@ class Rm_detail extends Web_Controller
             return is_string($raw) ? trim($raw) : '';
         };
 
-        // Status gravida ibu dengan format yang sama seperti rekam medis ibu (GxPxAx).
+        // Format sama seperti rekam medis ibu: GxPxAx saat hamil, PxAx setelah melahirkan.
         $gravida = strtoupper($teks('gravida_ibu'));
         $state['gravida_ibu'] = $gravida;
         $data['gravida_ibu'] = $gravida === '' ? null : $gravida;
 
-        if ($gravida !== '' && !preg_match('/^G[0-9]{1,2}P[0-9]{1,2}A[0-9]{1,2}$/D', $gravida)) {
-            $errors[] = 'Status gravida ibu harus berformat GxPxAx, contoh G2P1A0.';
+        if ($gravida !== '' && !preg_match('/^(G[0-9]{1,2})?P[0-9]{1,2}A[0-9]{1,2}$/D', $gravida)) {
+            $errors[] = 'Status gravida ibu harus berformat PxAx atau GxPxAx, contoh P1A0 atau G2P1A0.';
         }
 
         foreach ($rules['pilihan'] as $field => $pilihan) {

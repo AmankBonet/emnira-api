@@ -116,6 +116,7 @@ body { background: #f8f0f4; color: #243746; }
 
 /* Tab status obstetri, riwayat, dan kondisi ibu */
 .gpa-row { display: grid; grid-template-columns: minmax(0, 1fr) 140px minmax(0, 1fr); gap: 1rem; align-items: center; padding: .6rem .9rem; border: 1px solid #e4ebef; border-radius: .75rem; }
+.gpa-row[hidden] { display: none; }
 .stepper input::-webkit-inner-spin-button, .stepper input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .stepper input { -moz-appearance: textfield; }
 .riwayat-card { border: 1px solid #e4ebef; border-radius: .75rem; padding: .75rem 1rem 1rem; }

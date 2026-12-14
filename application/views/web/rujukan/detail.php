@@ -168,7 +168,7 @@ $skor_maks = max(10, $tren ? max(array_map('intval', array_column($tren, 'meows_
                     <dt>Diagnosa kerja</dt>
                     <dd><?= $diagnosis ? html_escape(implode(', ', array_map(function ($d) { return $d['kode'] . ' ' . $d['nama']; }, $diagnosis))) : '—' ?></dd>
                     <dt>Usia kehamilan</dt>
-                    <dd><?= html_escape($patient['usia_kehamilan'] ?: '—') ?><?php if ($patient['usia_kehamilan'] && $patient['dasar_usia_kehamilan'] === 'usg'): ?> <span class="badge text-bg-light border">dasar USG <?= html_escape($format_tanggal($patient['tgl_usg'])) ?></span><?php endif; ?> · HPHT <?= html_escape($format_tanggal($patient['hpht'])) ?> · HPL <?= html_escape($format_tanggal($patient['hpl'])) ?></dd>
+                    <dd><?= html_escape(Kunjungan_model::label_usia_kehamilan($patient) ?: '—') ?><?php if (Kunjungan_model::masih_hamil($patient) && $patient['usia_kehamilan'] && $patient['dasar_usia_kehamilan'] === 'usg'): ?> <span class="badge text-bg-light border">dasar USG <?= html_escape($format_tanggal($patient['tgl_usg'])) ?></span><?php endif; ?> · HPHT <?= html_escape($format_tanggal($patient['hpht'])) ?><?php if (Kunjungan_model::masih_hamil($patient)): ?> · HPL <?= html_escape($format_tanggal($patient['hpl'])) ?><?php endif; ?></dd>
                     <dt>Lokasi asal</dt>
                     <dd><?= html_escape($patient['lokasi'] ?: '—') ?></dd>
                     <dt>Alamat</dt>

@@ -2,6 +2,15 @@
 <?php
 $values = $state_data ? $state_data['riwayat'] : $riwayat;
 
+// Setelah kehamilan berakhir, baris terakhir adalah persalinan atau keguguran yang baru terjadi.
+$label_pasca = [
+    'pascasalin' => 'persalinan yang baru terjadi',
+    'pascakeguguran' => 'keguguran yang baru terjadi'
+];
+$label_terakhir = $gpa && isset($label_pasca[$gpa['status_ibu']])
+    ? $label_pasca[$gpa['status_ibu']]
+    : null;
+
 $select_fields = [
     'luaran' => 'Luaran kehamilan',
     'usia_kehamilan_lahir' => 'Usia kehamilan saat lahir',
@@ -40,7 +49,7 @@ $select = function ($ke, $field, $label, $value, $choices) {
 <?php if (!$gpa): ?>
     <div class="card-body p-5 text-center">
         <h2 class="h5">Status obstetri belum diisi</h2>
-        <p class="text-secondary">Jumlah kolom riwayat kehamilan mengikuti nilai gravida.</p>
+        <p class="text-secondary">Jumlah kolom riwayat kehamilan mengikuti status obstetri.</p>
         <a class="btn btn-primary" href="<?= html_escape(site_url('web/rm/' . $id) . '?tab=obstetri') ?>">Isi status obstetri</a>
     </div>
 <?php elseif ($jumlah_riwayat < 1): ?>
@@ -56,9 +65,9 @@ $select = function ($ke, $field, $label, $value, $choices) {
         'data-tanpa-bayi' => html_escape(json_encode($luaran_tanpa_bayi))
     ]) ?>
         <div class="card-body p-4">
-            <h2 class="h5 mb-1">Riwayat kehamilan terdahulu</h2>
+            <h2 class="h5 mb-1">Riwayat kehamilan<?= $label_terakhir ? '' : ' terdahulu' ?></h2>
             <p class="text-secondary small mb-4">
-                <?= html_escape($gpa['kode_gpa']) ?>: tersedia <?= $jumlah_riwayat ?> kolom kehamilan terdahulu.
+                <?= html_escape($gpa['kode_gpa']) ?>: tersedia <?= $jumlah_riwayat ?> kolom kehamilan<?= $label_terakhir ? ', termasuk ' . $label_terakhir : ' terdahulu' ?>.
                 Isian boleh disimpan bertahap.
             </p>
 
@@ -67,7 +76,7 @@ $select = function ($ke, $field, $label, $value, $choices) {
                     <?php $row = isset($values[$ke]) ? $values[$ke] : []; ?>
                     <fieldset class="riwayat-card" data-riwayat="<?= $ke ?>">
                         <legend class="riwayat-head">
-                            <span class="fw-semibold">Kehamilan ke-<?= $ke ?></span>
+                            <span class="fw-semibold">Kehamilan ke-<?= $ke ?><?= $label_terakhir && $ke === $jumlah_riwayat ? ' (' . $label_terakhir . ')' : '' ?></span>
                             <span class="text-secondary small" data-riwayat-summary></span>
                         </legend>
                         <div class="row g-3">

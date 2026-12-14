@@ -38,6 +38,12 @@ $rows = $is_bayi ? [
         ? $patient['usia_kehamilan'] . ' (dasar ' . ($patient['dasar_usia_kehamilan'] === 'usg' ? 'USG' : 'HPHT') . ')'
         : null
 ];
+
+// Setelah kehamilan berakhir, HPL dan usia kehamilan tidak berlaku lagi.
+if (!$is_bayi && !Kunjungan_model::masih_hamil($patient)) {
+    $rows['HPL'] = null;
+    $rows['Usia kehamilan'] = Kunjungan_model::label_usia_kehamilan($patient);
+}
 ?>
 <div class="card-body p-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">

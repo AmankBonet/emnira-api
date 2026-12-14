@@ -265,16 +265,20 @@ foreach ($status_rujukan as $key => $definisi) {
                             <?php if ($patient['status_obstetri']): ?>
                                 <span class="patient-chip"><?= html_escape($patient['status_obstetri']) ?></span>
                             <?php endif; ?>
-                            <?php if ($patient['usia_kehamilan']): ?>
-                                <span class="fw-semibold text-nowrap"><?= html_escape($patient['usia_kehamilan']) ?></span>
-                                <?php if ($patient['dasar_usia_kehamilan'] === 'usg'): ?>
+                            <?php
+                            $masih_hamil = Kunjungan_model::masih_hamil($patient);
+                            $label_usia = Kunjungan_model::label_usia_kehamilan($patient);
+                            ?>
+                            <?php if ($label_usia): ?>
+                                <span class="fw-semibold text-nowrap"><?= html_escape($label_usia) ?></span>
+                                <?php if ($masih_hamil && $patient['dasar_usia_kehamilan'] === 'usg'): ?>
                                     <span class="patient-chip patient-chip-muted" title="Usia kehamilan berdasarkan USG">USG</span>
                                 <?php endif; ?>
                             <?php elseif (!$patient['status_obstetri']): ?>
                                 <span class="text-secondary">—</span>
                             <?php endif; ?>
                         </div>
-                        <?php if ($patient['hpl']): ?>
+                        <?php if ($masih_hamil && $patient['hpl']): ?>
                             <div class="data-sub">HPL <?= html_escape($format_date($patient['hpl'])) ?></div>
                         <?php endif; ?>
                     </td>

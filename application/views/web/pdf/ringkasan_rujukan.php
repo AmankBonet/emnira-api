@@ -288,7 +288,7 @@ $flag_warna = [
         </tr>
         <tr>
             <td class="label">Usia kehamilan</td>
-            <td><?= $e($patient['usia_kehamilan']) ?><?= $patient['usia_kehamilan'] && $patient['dasar_usia_kehamilan'] === 'usg' ? ' (dasar USG ' . $e($tanggal($patient['tgl_usg'])) . ')' : '' ?> · HPHT <?= $e($tanggal($patient['hpht'])) ?> · HPL <?= $e($tanggal($patient['hpl'])) ?></td>
+            <td><?= $e(Kunjungan_model::label_usia_kehamilan($patient)) ?><?= Kunjungan_model::masih_hamil($patient) && $patient['usia_kehamilan'] && $patient['dasar_usia_kehamilan'] === 'usg' ? ' (dasar USG ' . $e($tanggal($patient['tgl_usg'])) . ')' : '' ?> · HPHT <?= $e($tanggal($patient['hpht'])) ?><?= Kunjungan_model::masih_hamil($patient) ? ' · HPL ' . $e($tanggal($patient['hpl'])) : '' ?></td>
         </tr>
         <tr>
             <td class="label">Lokasi asal</td>

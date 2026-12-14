@@ -31,6 +31,34 @@
         const input = (name) => form.elements[name];
         const value = (name) => Math.max(0, parseInt(input(name).value, 10) || 0);
         const riwayatTersimpan = Number(form.dataset.riwayatTersimpan || 0);
+        const statusIbu = () => form.elements.status_ibu.value;
+
+        // Kolom yang bertambah karena kehamilan yang baru berakhir.
+        const kolomPasca = {
+            pascasalin: 'partus',
+            pascakeguguran: 'abortus'
+        };
+
+        // Aturannya sama dengan Obstetri_model::validasi_gpa().
+        const cekPartus = (status, g, p, a) => {
+            const maksimal = Number(input('partus').max);
+
+            if (status === 'hamil') {
+                return p + a < g ? '' : 'P + A harus lebih kecil dari G.';
+            }
+
+            if (status === 'pascasalin' && p < 1) {
+                return 'P minimal 1, termasuk persalinan yang baru terjadi.';
+            }
+
+            return p + a > maksimal ? `P + A maksimal ${maksimal}.` : '';
+        };
+
+        const cekAbortus = (status, a) => (
+            status === 'pascakeguguran' && a < 1
+                ? 'A minimal 1, termasuk keguguran yang baru terjadi.'
+                : ''
+        );
 
         const note = (name, text, tone = 'secondary') => {
             const element = form.querySelector(`[data-gpa-note="${name}"]`);
@@ -44,10 +72,18 @@
             const a = value('abortus');
             const ah = value('anak_hidup');
             const meninggal = Math.max(p - ah, 0);
-            const gpaValid = g >= 1 && p + a < g;
+            const status = statusIbu();
+            const hamil = status === 'hamil';
+            const galatPartus = cekPartus(status, g, p, a);
+            const galatAbortus = cekAbortus(status, a);
+
+            // Ibu yang sudah tidak hamil ditulis tanpa G, sehingga isiannya tidak dikirim.
+            form.querySelector('[data-gpa-row="gravida"]').hidden = !hamil;
+            input('gravida').disabled = !hamil;
 
             input('gravida').setCustomValidity(g >= 1 ? '' : 'Gravida minimal 1.');
-            input('partus').setCustomValidity(gpaValid ? '' : 'Partus + abortus harus lebih kecil dari gravida.');
+            input('partus').setCustomValidity(galatPartus);
+            input('abortus').setCustomValidity(galatAbortus);
 
             if (g <= 1) {
                 note('gravida', 'Primigravida (hamil ke-1).');
@@ -57,19 +93,23 @@
                 note('gravida', `Multigravida (hamil ke-${g}).`);
             }
 
-            note(
-                'partus',
-                gpaValid
-                    ? (p > 0 ? `Pernah melahirkan ${p} kali.` : 'Belum pernah melahirkan.')
-                    : 'Tidak valid: P + A harus lebih kecil dari G.',
-                gpaValid ? 'secondary' : 'danger'
-            );
+            if (galatPartus) {
+                note('partus', `Tidak valid: ${galatPartus}`, 'danger');
+            } else if (p > 0) {
+                const termasuk = status === 'pascasalin' ? ', termasuk persalinan yang baru terjadi' : '';
+                note('partus', `Pernah melahirkan ${p} kali${termasuk}.`);
+            } else {
+                note('partus', 'Belum pernah melahirkan.');
+            }
 
-            note(
-                'abortus',
-                a > 0 ? `Riwayat abortus ${a}× terdata.` : 'Tidak ada riwayat abortus.',
-                a > 0 ? 'warning' : 'secondary'
-            );
+            if (galatAbortus) {
+                note('abortus', `Tidak valid: ${galatAbortus}`, 'danger');
+            } else if (a > 0) {
+                const termasuk = status === 'pascakeguguran' ? ', termasuk keguguran yang baru terjadi' : '';
+                note('abortus', `Riwayat abortus ${a}× terdata${termasuk}.`, 'warning');
+            } else {
+                note('abortus', 'Tidak ada riwayat abortus.');
+            }
 
             // AH > P sah pada kehamilan kembar, jadi hanya diberi peringatan.
             note(
@@ -85,23 +125,28 @@
                 meninggal > 0 ? 'danger' : 'secondary'
             );
 
-            document.getElementById('kodeGpa').textContent = `G${g}P${p}A${a}`;
+            document.getElementById('kodeGpa').textContent = `${hamil ? `G${g}` : ''}P${p}A${a}`;
 
+            // Harus sama dengan Obstetri_model::jumlah_riwayat().
+            const jumlahRiwayat = hamil ? Math.max(g - 1, 0) : p + a;
             const routing = document.getElementById('gpaRouting');
             routing.className = 'alert mt-4 mb-0';
-            if (g - 1 < riwayatTersimpan) {
+            if (jumlahRiwayat < riwayatTersimpan) {
                 routing.classList.add('alert-warning');
-                routing.textContent = `Riwayat kehamilan ke-${g} s.d. ke-${riwayatTersimpan} yang sudah tersimpan akan dihapus saat disimpan.`;
+                routing.textContent = `Riwayat kehamilan ke-${jumlahRiwayat + 1} s.d. ke-${riwayatTersimpan} yang sudah tersimpan akan dihapus saat disimpan.`;
+            } else if (!hamil) {
+                routing.classList.add('alert-info');
+                routing.textContent = `Tersedia ${jumlahRiwayat} kolom riwayat setelah disimpan, termasuk kehamilan yang baru berakhir.`;
             } else if (g > 1) {
                 routing.classList.add('alert-info');
-                routing.textContent = `Tersedia ${g - 1} kolom riwayat kehamilan terdahulu setelah disimpan.`;
+                routing.textContent = `Tersedia ${jumlahRiwayat} kolom riwayat kehamilan terdahulu setelah disimpan.`;
             } else {
                 routing.classList.add('alert-info');
                 routing.textContent = 'Primigravida: tidak ada riwayat kehamilan terdahulu.';
             }
 
             // Konfirmasi lewat alerts.js hanya bila ada riwayat yang akan terhapus.
-            if (g - 1 < riwayatTersimpan) {
+            if (jumlahRiwayat < riwayatTersimpan) {
                 form.dataset.confirmTitle = 'Hapus sebagian riwayat kehamilan?';
                 form.dataset.confirm = routing.textContent;
                 form.dataset.confirmButton = 'Ya, simpan';
@@ -119,6 +164,30 @@
 
                 target.value = String(Math.min(max, Math.max(min, next)));
                 target.dispatchEvent(new Event('input', { bubbles: true }));
+            });
+        });
+
+        // Kehamilan yang baru berakhir langsung ditambahkan ke P atau A agar tidak lupa dihitung,
+        // dan dikurangi lagi bila statusnya diganti.
+        let statusSebelum = statusIbu();
+        form.querySelectorAll('[name="status_ibu"]').forEach((radio) => {
+            radio.addEventListener('change', () => {
+                const lama = kolomPasca[statusSebelum];
+                const baru = kolomPasca[radio.value];
+
+                if (lama) {
+                    input(lama).value = String(Math.max(0, value(lama) - 1));
+                }
+
+                if (baru) {
+                    input(baru).value = String(value(baru) + 1);
+                } else {
+                    const gMinimal = value('partus') + value('abortus') + 1;
+                    input('gravida').value = String(Math.max(value('gravida'), gMinimal));
+                }
+
+                statusSebelum = radio.value;
+                update();
             });
         });
 

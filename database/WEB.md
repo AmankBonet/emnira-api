@@ -58,6 +58,16 @@ menampilkan Tidak ada atau Belum dikaji; data lama yang kosong tampil Belum dika
 alergi baru di master data harus memakai kode berawalan `ibu_alergi` agar masuk bagian Alergi.
 Uji logikanya dengan `php tests/kondisi_ibu_status.php`.
 
+## Status obstetri ibu pascasalin
+
+Jalankan `database/obstetri_status_ibu.sql` sebelum kode dipasang. Status obstetri dimulai dari
+kondisi ibu: hamil / bersalin, sudah melahirkan (nifas), atau pascakeguguran. Ibu yang sudah
+tidak hamil ditulis tanpa G, contoh `P1A0` pada rujukan perdarahan postpartum. P atau A sudah
+termasuk kehamilan yang baru berakhir, dan kehamilan itu mendapat baris di Riwayat kehamilan.
+Ektopik dan mola dihitung dalam A. Usia kehamilan dan HPL pada tampilan diganti Pascasalin atau
+Pascakeguguran. Kolom `t_kunjungan.status_obstetri` mengikuti kode yang sama, jadi pembacanya
+tidak boleh menganggap nilainya selalu berawalan G. Uji dengan `php tests/gpa_status_ibu.php`.
+
 ## Nonaktifkan pasien (khusus administrator)
 
 Jalankan `database/kunjungan_nonaktif.sql` sebelum kode dipasang; tanpa kolom `id_active`
