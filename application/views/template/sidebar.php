@@ -50,6 +50,10 @@ $menu_buka = function ($key, $url) use ($active_menu) {
                     <?php // Elemen selalu ada agar angkanya dapat diperbarui notifikasi tanpa muat ulang. ?>
                     <span class="sidebar-badge" title="Rujukan menunggu diterima" data-rujukan-badge <?= empty($rujukan_baru) ? 'hidden' : '' ?>><?= (int) $rujukan_baru ?></span>
                 </a>
+                <?= $menu_buka('dokter', 'web/dokter') ?>
+                    <?php $this->load->view('template/icon', ['icon' => 'dokter']); ?>
+                    <span>Dokter</span>
+                </a>
             <?php endif; ?>
 
             <div class="sidebar-section">Panduan klinis</div>

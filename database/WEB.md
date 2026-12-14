@@ -68,6 +68,15 @@ Ektopik dan mola dihitung dalam A. Usia kehamilan dan HPL pada tampilan diganti 
 Pascakeguguran. Kolom `t_kunjungan.status_obstetri` mengikuti kode yang sama, jadi pembacanya
 tidak boleh menganggap nilainya selalu berawalan G. Uji dengan `php tests/gpa_status_ibu.php`.
 
+## Dokter pemberi arahan
+
+Jalankan `database/dokter.sql` sebelum kode dipasang. Menu Dokter berisi daftar dokter per rumah
+sakit: akun FKRTL mengelola dokter faskesnya sendiri, administrator mengelola semua. Saat
+menerima rujukan, petugas memilih dokter aktif dari faskes tujuan atau "Dokter lain" untuk
+mengetik nama, misalnya dokter jaga pengganti. Bila daftar faskes masih kosong, form kembali ke
+isian ketik. Nama dokter disalin ke `t_kunjungan.dokter_arahan`, jadi perubahan daftar tidak
+mengubah rujukan yang sudah diterima.
+
 ## Nonaktifkan pasien (khusus administrator)
 
 Jalankan `database/kunjungan_nonaktif.sql` sebelum kode dipasang; tanpa kolom `id_active`

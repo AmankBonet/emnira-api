@@ -33,6 +33,7 @@ class Rujukan_masuk extends Web_Controller
         $this->config->load('obstetri');
         $this->config->load('stabilisasi');
         $this->load->model('web/Kunjungan_model', 'kunjungan');
+        $this->load->model('web/Dokter_model', 'dokter_m');
         $this->load->model('web/Obstetri_model', 'obstetri');
         $this->load->model('web/Observasi_model', 'observasi');
         $this->load->model('web/Stabilisasi_model', 'stabilisasi');
@@ -95,6 +96,7 @@ class Rujukan_masuk extends Web_Controller
         $is_bayi = $patient['jenis'] === 'neonatal';
         $data['is_bayi'] = $is_bayi;
         $data['lembar_bayi'] = null;
+        $data['page_scripts'] = ['assets/web/rujukan.js'];
 
         if ($is_bayi) {
             $this->load->library('ringkasan_neonatal');
@@ -102,7 +104,7 @@ class Rujukan_masuk extends Web_Controller
             $data['lembar_bayi'] = $lembar;
             $data['flags'] = $lembar['flags'];
             $data['umur'] = $lembar['umur'];
-            $data['page_scripts'] = ['assets/web/sbar-salin.js'];
+            $data['page_scripts'][] = 'assets/web/sbar-salin.js';
         }
 
         $this->audit('lihat_rujukan', (int) $patient['id_kunjungan']);
@@ -116,12 +118,18 @@ class Rujukan_masuk extends Web_Controller
             }
         ));
 
+        $boleh_terima = $this->akses->can_receive($patient);
+
         $this->render('web/rujukan/detail', array_merge($data, [
             'page_title' => 'Rujukan · ' . $patient['nama'],
             'active_menu' => 'rujukan',
             'patient' => $patient,
             'peran' => $this->akses->peran($patient),
-            'boleh_terima' => $this->akses->can_receive($patient),
+            'boleh_terima' => $boleh_terima,
+            // Dokter mengikuti faskes tujuan, bukan faskes user, agar benar saat dibuka administrator.
+            'dokter_options' => $boleh_terima
+                ? $this->dokter_m->aktif((int) $patient['id_faskes_tujuan'])
+                : [],
             'boleh_tolak' => $this->akses->can_reject($patient),
             'boleh_tiba' => $this->akses->can_record_arrival($patient),
             'boleh_umpan_balik' => $this->akses->can_give_feedback($patient),
@@ -142,16 +150,21 @@ class Rujukan_masuk extends Web_Controller
         }
 
         $catatan = $this->teks_post('catatan_penerimaan');
-        $dokter = $this->teks_post('dokter_arahan');
+        $dokter = $this->dokter_arahan((int) $patient['id_faskes_tujuan']);
 
         if (mb_strlen($catatan) > 500) {
             $this->session->set_flashdata('error', 'Catatan penerimaan maksimal 500 karakter.');
             redirect('web/rujukan/' . $id);
         }
 
+        if ($dokter === null) {
+            $this->session->set_flashdata('error', 'Dokter yang dipilih tidak tersedia lagi. Pilih kembali.');
+            redirect('web/rujukan/' . $id);
+        }
+
         // Dokter yang memberi arahan wajib dicatat agar perujuk tahu siapa penanggung jawab klinisnya.
         if ($dokter === '' || mb_strlen($dokter) > 150) {
-            $this->session->set_flashdata('error', 'Nama dokter pemberi arahan wajib diisi (maksimal 150 karakter).');
+            $this->session->set_flashdata('error', 'Dokter pemberi arahan wajib dipilih atau diketik (maksimal 150 karakter).');
             redirect('web/rujukan/' . $id);
         }
 
@@ -192,6 +205,29 @@ class Rujukan_masuk extends Web_Controller
                 : 'Rujukan gagal diterima; status sudah berubah. Muat ulang halaman.'
         );
         redirect('web/rujukan/' . $id);
+    }
+
+    /**
+     * Nama dokter dari daftar faskes tujuan, atau dari isian ketik untuk "Dokter lain"
+     * (contoh dokter jaga pengganti) dan faskes yang belum punya daftar dokter.
+     *
+     * @return string|null null bila dokter yang dipilih tidak aktif atau bukan milik faskes tujuan
+     */
+    private function dokter_arahan($id_faskes_tujuan)
+    {
+        $pilihan = $this->teks_post('id_dokter');
+
+        if ($pilihan === '' || $pilihan === 'lain') {
+            return $this->teks_post('dokter_arahan');
+        }
+
+        foreach ($this->dokter_m->aktif($id_faskes_tujuan) as $dokter) {
+            if ((string) $dokter['id_dokter'] === $pilihan) {
+                return $dokter['nama'];
+            }
+        }
+
+        return null;
     }
 
     public function tiba($id = '')

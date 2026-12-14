@@ -542,8 +542,21 @@ $skor_maks = max(10, $tren ? max(array_map('intval', array_column($tren, 'meows_
 
                 <?php if ($boleh_terima): ?>
                     <?= form_open('web/rujukan/' . $id . '/terima', ['class' => 'mt-3']) ?>
-                        <label class="form-label small" for="dokter_arahan">Dokter pemberi arahan <span class="text-danger">*</span></label>
-                        <input class="form-control form-control-sm mb-2" id="dokter_arahan" name="dokter_arahan" maxlength="150" placeholder="Contoh: dr. A, Sp.OG" required>
+                        <?php if ($dokter_options): ?>
+                            <label class="form-label small" for="id_dokter">Dokter pemberi arahan <span class="text-danger">*</span></label>
+                            <select class="form-select form-select-sm mb-2" id="id_dokter" name="id_dokter" required data-dokter-pilihan>
+                                <option value="">— Pilih dokter —</option>
+                                <?php foreach ($dokter_options as $dokter): ?>
+                                    <option value="<?= (int) $dokter['id_dokter'] ?>"><?= html_escape($dokter['nama'] . ($dokter['spesialisasi'] ? ' — ' . $dokter['spesialisasi'] : '')) ?></option>
+                                <?php endforeach; ?>
+                                <option value="lain">Dokter lain (ketik nama)…</option>
+                            </select>
+                            <input class="form-control form-control-sm mb-2" id="dokter_arahan" name="dokter_arahan" maxlength="150" placeholder="Nama dokter lain, contoh: dr. A, Sp.OG" aria-label="Nama dokter lain" hidden disabled required>
+                        <?php else: ?>
+                            <label class="form-label small" for="dokter_arahan">Dokter pemberi arahan <span class="text-danger">*</span></label>
+                            <input class="form-control form-control-sm mb-1" id="dokter_arahan" name="dokter_arahan" maxlength="150" placeholder="Contoh: dr. A, Sp.OG" required aria-describedby="dokterHelp">
+                            <div class="form-text mt-0 mb-2" id="dokterHelp">Isi daftar di menu <a href="<?= html_escape(site_url('web/dokter')) ?>">Dokter</a> agar dapat dipilih.</div>
+                        <?php endif; ?>
                         <fieldset class="mb-2">
                             <legend class="form-label small mb-1">Kesiapan RS <span class="text-danger">*</span></legend>
                             <?php foreach ($kesiapan_rs as $field => $label): ?>

@@ -37,6 +37,7 @@ $config['master'] = [
         ],
         'dipakai' => [
             ['m_user', 'id_faskes', 'pengguna'],
+            ['m_dokter', 'id_faskes', 'dokter'],
             ['t_kunjungan', 'id_faskes_perujuk', 'kunjungan (perujuk)'],
             ['t_kunjungan', 'id_faskes_tujuan', 'kunjungan (tujuan)'],
             ['t_rm', 'id_faskes_asal', 'rujukan API (asal)'],
