@@ -36,11 +36,14 @@
     }
 
     // Muat ulang hanya saat tab terlihat, agar rujukan baru segera tampil tanpa membebani server.
-    // Ditunda selama popup rujukan baru terbuka supaya alarmnya tidak terputus.
+    // Ditunda selama popup rujukan baru terbuka supaya alarmnya tidak terputus,
+    // dan selama kata pencarian belum dikirim supaya ketikan petugas tidak hilang.
     window.setInterval(() => {
         const popupTerbuka = document.getElementById('notifRujukan')?.open;
+        const cari = list.querySelector('input[type="search"]');
+        const sedangMengetik = cari && cari.value !== cari.defaultValue;
 
-        if (document.visibilityState === 'visible' && !popupTerbuka) {
+        if (document.visibilityState === 'visible' && !popupTerbuka && !sedangMengetik) {
             window.location.reload();
         }
     }, detik * 1000);

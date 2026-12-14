@@ -15,11 +15,14 @@ class Rujukan_masuk extends Web_Controller
 
     const MAKS_UMPAN_BALIK = 2000;
 
-    // Urutan kegawatan untuk mengurutkan daftar: zona merah paling atas.
-    private $urutan_zona = [
-        'merah' => 0,
-        'kuning' => 1,
-        'normal' => 2
+    const PER_PAGE = 25;
+
+    // Tab daftar dan status rujukan yang ditampilkan; kunci = nilai ?status= pada URL.
+    private $tab_status = [
+        'aktif' => ['dikirim', 'diterima'],
+        'dikirim' => ['dikirim'],
+        'diterima' => ['diterima'],
+        'selesai' => ['tiba']
     ];
 
     public function __construct()
@@ -36,46 +39,45 @@ class Rujukan_masuk extends Web_Controller
         $this->load->model('web/Dokter_model', 'dokter_m');
         $this->load->model('web/Obstetri_model', 'obstetri');
         $this->load->model('web/Observasi_model', 'observasi');
+        $this->load->model('web/Neonatus_monitoring_model', 'monitoring_bayi');
         $this->load->model('web/Stabilisasi_model', 'stabilisasi');
         $this->load->library('meows');
     }
 
     public function index()
     {
-        $mode = $this->input->get('status');
-        $mode = $mode === 'selesai' ? 'selesai' : 'aktif';
         $faskes_id = $this->akses->faskes_id();
+        $daftar_perujuk = $this->kunjungan->perujuk_masuk($faskes_id);
+        $filter = $this->filter_get(array_column($daftar_perujuk, 'id_faskes'));
 
-        $rows = $this->kunjungan->listing_masuk($faskes_id, $mode);
-        $observasi = $this->observasi->terakhir_per_kunjungan(array_column($rows, 'id_kunjungan'));
+        list($jumlah_tab, $jumlah_jenis) = $this->jumlah_masuk($faskes_id, $filter);
+        $total = $jumlah_tab[$filter['tab']];
 
-        foreach ($rows as &$row) {
-            $id = (int) $row['id_kunjungan'];
-            $row['observasi'] = isset($observasi[$id]) ? $observasi[$id] : [];
-            $row['diagnosis'] = array_column($this->stabilisasi->diagnosis_kunjungan($id), 'nama');
-            $row['kepatuhan'] = $this->kepatuhan($id);
-        }
-        unset($row);
+        $page = $this->input->get('page');
+        $page = is_string($page) && ctype_digit($page) ? max(1, (int) $page) : 1;
+        $pages = max(1, (int) ceil($total / self::PER_PAGE));
+        $page = min($page, $pages);
 
-        // Yang belum diterima paling atas, lalu zona paling gawat, lalu yang paling baru dikirim.
-        if ($mode === 'aktif') {
-            usort($rows, function ($a, $b) {
-                $status = strcmp($a['status_rujukan'] === 'dikirim' ? '0' : '1', $b['status_rujukan'] === 'dikirim' ? '0' : '1');
-                if ($status !== 0) {
-                    return $status;
-                }
-
-                $zona = $this->rank_zona($a) - $this->rank_zona($b);
-
-                return $zona !== 0 ? $zona : strcmp($b['waktu_dikirim'], $a['waktu_dikirim']);
-            });
-        }
+        $rows = $this->kunjungan->listing_masuk(
+            $faskes_id,
+            $filter,
+            self::PER_PAGE,
+            ($page - 1) * self::PER_PAGE
+        );
 
         $this->render('web/rujukan/index', [
             'page_title' => 'Rujukan masuk',
             'active_menu' => 'rujukan',
-            'rows' => $rows,
-            'mode' => $mode,
+            'rows' => $this->lengkapi_penilaian($rows),
+            'filter' => $filter,
+            'jumlah_tab' => $jumlah_tab,
+            'jumlah_jenis' => $jumlah_jenis,
+            'daftar_perujuk' => $daftar_perujuk,
+            'total' => $total,
+            'page' => $page,
+            'pages' => $pages,
+            'per_page' => self::PER_PAGE,
+            'semua_faskes' => $faskes_id === null,
             'status_rujukan' => $this->config->item('status_rujukan'),
             'target_tiba_menit' => (int) $this->config->item('target_tiba_menit'),
             'page_scripts' => [
@@ -409,16 +411,89 @@ class Rujukan_masuk extends Web_Controller
         return $ringkasan['persen'];
     }
 
-    private function rank_zona(array $row)
+    /**
+     * Filter daftar dari URL; nilai yang tidak dikenal diabaikan.
+     */
+    private function filter_get(array $ids_perujuk)
     {
-        $zona = $row['observasi'] ? $row['observasi'][0]['meows_zona'] : null;
+        $tab = $this->input->get('status');
+        $tab = is_string($tab) && isset($this->tab_status[$tab]) ? $tab : 'aktif';
 
-        // Pasien tanpa observasi MEOWS diurutkan paling akhir; null tidak boleh dipakai sebagai key array (PHP 8.5).
-        if ($zona === null || !isset($this->urutan_zona[$zona])) {
-            return 3;
+        $search = $this->input->get('q');
+        $jenis = $this->input->get('jenis');
+        $zona = $this->input->get('zona');
+        $id_perujuk = $this->input->get('perujuk');
+
+        $perujuk_dikenal = is_string($id_perujuk)
+            && ctype_digit($id_perujuk)
+            && in_array((int) $id_perujuk, array_map('intval', $ids_perujuk), true);
+
+        return [
+            'tab' => $tab,
+            'status' => $this->tab_status[$tab],
+            'search' => is_string($search) ? mb_substr(trim($search), 0, 255) : '',
+            'jenis' => in_array($jenis, ['maternal', 'neonatal'], true) ? $jenis : null,
+            'zona' => in_array($zona, ['merah', 'kuning', 'normal', 'belum'], true) ? $zona : null,
+            'id_perujuk' => $perujuk_dikenal ? (int) $id_perujuk : null
+        ];
+    }
+
+    /**
+     * Angka tab status mengikuti filter jenis, dan angka jenis mengikuti tab status yang dibuka.
+     *
+     * @return array [jumlah per tab, jumlah per jenis]
+     */
+    private function jumlah_masuk($faskes_id, array $filter)
+    {
+        $baris = $this->kunjungan->count_masuk($faskes_id, array_merge($filter, [
+            'status' => ['dikirim', 'diterima', 'tiba'],
+            'jenis' => null
+        ]));
+
+        $per_tab = array_fill_keys(array_keys($this->tab_status), 0);
+        $per_jenis = [
+            'maternal' => 0,
+            'neonatal' => 0
+        ];
+
+        foreach ($baris as $row) {
+            if (in_array($row['status_rujukan'], $filter['status'], true)) {
+                $per_jenis[$row['jenis']] += (int) $row['jumlah'];
+            }
+
+            if ($filter['jenis'] !== null && $row['jenis'] !== $filter['jenis']) {
+                continue;
+            }
+
+            foreach ($this->tab_status as $tab => $status) {
+                if (in_array($row['status_rujukan'], $status, true)) {
+                    $per_tab[$tab] += (int) $row['jumlah'];
+                }
+            }
         }
 
-        return $this->urutan_zona[$zona];
+        return [$per_tab, $per_jenis];
+    }
+
+    /**
+     * Tambahkan skor terakhir, diagnosa kerja, dan capaian stabilisasi pada tiap baris.
+     */
+    private function lengkapi_penilaian(array $rows)
+    {
+        $ids = array_column($rows, 'id_kunjungan');
+        $observasi = $this->observasi->terakhir_per_kunjungan($ids);
+        $monitoring = $this->monitoring_bayi->terakhir_per_kunjungan($ids);
+
+        foreach ($rows as &$row) {
+            $id = (int) $row['id_kunjungan'];
+            $row['observasi'] = isset($observasi[$id]) ? $observasi[$id] : [];
+            $row['downes'] = isset($monitoring[$id]) ? $monitoring[$id] : null;
+            $row['diagnosis'] = array_column($this->stabilisasi->diagnosis_kunjungan($id), 'nama');
+            $row['kepatuhan'] = $this->kepatuhan($id);
+        }
+        unset($row);
+
+        return $rows;
     }
 
     private function load_kunjungan($id)

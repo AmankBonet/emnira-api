@@ -234,24 +234,38 @@ body { background: #f8f0f4; color: #243746; }
 .rm-fieldset.is-readonly .form-control:disabled,
 .rm-fieldset.is-readonly .form-select:disabled { background-color: #fafbfc; color: #243746; opacity: 1; }
 
-/* Daftar rujukan masuk */
-.rujukan-list { display: flex; flex-direction: column; gap: .6rem; max-width: 1100px; }
-.rujukan-card { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; gap: 1rem; align-items: center; padding: .75rem 1rem; background: #fff; border: 1px solid #e4ebef; border-left: 5px solid #ced4da; border-radius: 1rem; color: inherit; text-decoration: none; box-shadow: 0 .125rem .25rem rgba(0, 0, 0, .05); }
-.rujukan-card:hover { border-color: #e2bccf; color: inherit; box-shadow: 0 .25rem .75rem rgba(139, 44, 95, .12); }
-.rujukan-card.is-new { background: #fffdf5; }
-.rujukan-danger { border-left-color: #dc3545; }
-.rujukan-warning { border-left-color: #e0a800; }
-.rujukan-success { border-left-color: #198754; }
-.rujukan-meows { display: flex; flex-direction: column; align-items: center; padding: .35rem; border-radius: .75rem; background: #f8f0f4; }
-.rujukan-danger .rujukan-meows { background: #fdecee; color: #842029; }
-.rujukan-warning .rujukan-meows { background: #fff7e0; color: #664d03; }
-.rujukan-success .rujukan-meows { background: #e7f5ee; color: #0f5132; }
-.rujukan-meows span { font-size: .62rem; font-weight: 700; letter-spacing: .08em; }
-.rujukan-meows strong { font-size: 1.6rem; line-height: 1.1; }
-.rujukan-meows small { font-size: .68rem; white-space: nowrap; }
-@media (max-width: 575.98px) {
-    .rujukan-card { grid-template-columns: 70px minmax(0, 1fr); }
-    .rujukan-status { grid-column: 1 / -1; }
+/* Tabel rujukan masuk: garis kiri mengikuti zona, seluruh baris dapat diklik */
+.rujukan-filter { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; padding: .75rem 1.25rem; border-bottom: 1px solid #e4ebef; }
+.rujukan-filter .data-search { flex: 1 1 240px; }
+.rujukan-filter .btn { height: 38px; padding-inline: 1rem; border-radius: .6rem; display: inline-flex; align-items: center; }
+.rujukan-table tbody tr[class] { --zona-garis: #ced4da; position: relative; }
+.rujukan-table tbody tr.zona-merah { --zona-garis: #dc3545; }
+.rujukan-table tbody tr.zona-kuning { --zona-garis: #e0a800; }
+.rujukan-table tbody tr.zona-normal { --zona-garis: #198754; }
+.rujukan-table .is-new { --bs-table-bg: #fffdf5; }
+.rujukan-stabil { display: flex; align-items: center; gap: .5rem; min-width: 5.5rem; font-size: .82rem; font-weight: 600; }
+.rujukan-stabil .progress { flex: 1; height: .4rem; }
+@media (min-width: 768px) {
+    .rujukan-table tbody tr > td:first-child { box-shadow: inset 4px 0 0 var(--zona-garis); }
+    .rujukan-table > :not(caption) > * > * { padding-left: .75rem; padding-right: .75rem; }
+    .rujukan-table > :not(caption) > * > :first-child { padding-left: 1.25rem; }
+    .rujukan-table .rujukan-pasien { min-width: 10.5rem; }
+    .rujukan-table .rujukan-diagnosis { min-width: 9rem; max-width: 22rem; }
+}
+/* Seluruh baris dapat diklik, jadi tombol Buka dilepas lebih dulu saat layar sempit. */
+@media (max-width: 1399.98px) {
+    .rujukan-table .rujukan-buka { display: none; }
+}
+/* Di ponsel tiap rujukan menjadi satu blok agar tidak perlu digeser ke samping. */
+@media (max-width: 767.98px) {
+    .rujukan-filter .data-search, .rujukan-filter .data-filter { flex: 1 1 100%; max-width: none; }
+    .rujukan-table, .rujukan-table tbody { display: block; }
+    .rujukan-table thead { display: none; }
+    .rujukan-table tbody tr { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem 1rem; padding: .85rem 1rem .85rem 1.25rem; border-bottom: 1px solid #e4ebef; background: var(--bs-table-bg); box-shadow: inset 4px 0 0 var(--zona-garis); }
+    .rujukan-table tbody tr > td { padding: 0; border: 0; background: transparent; box-shadow: none; }
+    .rujukan-table .rujukan-status { grid-area: 1 / 2; text-align: right; }
+    .rujukan-table .rujukan-pasien, .rujukan-table .rujukan-diagnosis, .rujukan-table .rujukan-persen, .rujukan-table td[colspan] { grid-column: 1 / -1; }
+    .rujukan-table td[data-label]::before { content: attr(data-label); display: block; color: var(--app-muted); font-size: .7rem; font-weight: 600; }
 }
 
 /* Ringkasan SBAR untuk faskes tujuan */
@@ -653,6 +667,8 @@ a.landing-card:focus-visible { outline: 3px solid rgba(139, 44, 95, .35); outlin
 
 /* Daftar data (pasien, pengguna, master) */
 [data-bs-theme="dark"] .data-toolbar,
+[data-bs-theme="dark"] .rujukan-filter,
+[data-bs-theme="dark"] .rujukan-table tbody tr,
 [data-bs-theme="dark"] .data-footer { border-color: var(--bs-border-color); }
 [data-bs-theme="dark"] .data-toolbar-title,
 [data-bs-theme="dark"] .data-title,
@@ -685,12 +701,7 @@ a.landing-card:focus-visible { outline: 3px solid rgba(139, 44, 95, .35); outlin
 [data-bs-theme="dark"] .rm-stepnav,
 [data-bs-theme="dark"] .rm-alerts,
 [data-bs-theme="dark"] .rm-status,
-[data-bs-theme="dark"] .rujukan-card,
 [data-bs-theme="dark"] .master-card { background: var(--bs-body-bg); border-color: var(--bs-border-color); box-shadow: none; }
-[data-bs-theme="dark"] .rujukan-card { border-left-color: #3a4f5e; }
-[data-bs-theme="dark"] .rujukan-danger { border-left-color: #dc3545; }
-[data-bs-theme="dark"] .rujukan-warning { border-left-color: #e0a800; }
-[data-bs-theme="dark"] .rujukan-success { border-left-color: #198754; }
 [data-bs-theme="dark"] .gpa-row,
 [data-bs-theme="dark"] .riwayat-card,
 [data-bs-theme="dark"] .kondisi-bagian,
@@ -741,7 +752,6 @@ a.landing-card:focus-visible { outline: 3px solid rgba(139, 44, 95, .35); outlin
 [data-bs-theme="dark"] .rm-meows-danger,
 [data-bs-theme="dark"] .flag-danger,
 [data-bs-theme="dark"] .meows-last-danger,
-[data-bs-theme="dark"] .rujukan-danger .rujukan-meows,
 [data-bs-theme="dark"] .sbar-metric.is-late,
 [data-bs-theme="dark"] .meows-algo-pemicu { background: var(--app-tint-danger); color: #f1a7af; }
 [data-bs-theme="dark"] .vital-row[data-zona="merah"],
@@ -752,26 +762,20 @@ a.landing-card:focus-visible { outline: 3px solid rgba(139, 44, 95, .35); outlin
 [data-bs-theme="dark"] .rm-meows-warning,
 [data-bs-theme="dark"] .flag-warning,
 [data-bs-theme="dark"] .meows-last-warning,
-[data-bs-theme="dark"] .rujukan-warning .rujukan-meows,
 [data-bs-theme="dark"] .kondisi-summary { background: var(--app-tint-warning); color: #f3d27a; }
 [data-bs-theme="dark"] .vital-row[data-zona="kuning"],
 [data-bs-theme="dark"] .meows-total[data-zona="kuning"],
 [data-bs-theme="dark"] .stab-row[data-status="dalam_proses"],
 [data-bs-theme="dark"] .meows-chip-kuning,
-[data-bs-theme="dark"] .kondisi-item.is-checked,
-[data-bs-theme="dark"] .rujukan-card.is-new { background: var(--app-tint-warning); }
+[data-bs-theme="dark"] .kondisi-item.is-checked { background: var(--app-tint-warning); }
+[data-bs-theme="dark"] .rujukan-table .is-new { --bs-table-bg: rgba(224, 168, 0, .06); }
 [data-bs-theme="dark"] .rm-meows-success,
 [data-bs-theme="dark"] .meows-last-success,
-[data-bs-theme="dark"] .rujukan-success .rujukan-meows,
 [data-bs-theme="dark"] .sbar-metric { background: var(--app-tint-success); color: #7fd3a5; }
 [data-bs-theme="dark"] .sbar-metric.is-late { background: var(--app-tint-danger); color: #f1a7af; }
 [data-bs-theme="dark"] .sbar-timeline li { background: var(--app-tint-success); }
 [data-bs-theme="dark"] .sbar-time { color: #7fd3a5; }
 [data-bs-theme="dark"] .flag-info { background: var(--app-tint-info); color: #9cc8ef; }
-[data-bs-theme="dark"] .rujukan-meows { background: var(--bs-tertiary-bg); }
-[data-bs-theme="dark"] .rujukan-danger .rujukan-meows { background: var(--app-tint-danger); }
-[data-bs-theme="dark"] .rujukan-warning .rujukan-meows { background: var(--app-tint-warning); }
-[data-bs-theme="dark"] .rujukan-success .rujukan-meows { background: var(--app-tint-success); }
 
 /* Tabel algoritma MEOWS: warna pemicu mengikuti formulir resmi, hanya permukaan putih yang diganti. */
 [data-bs-theme="dark"] .meows-algo,

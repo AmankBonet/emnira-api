@@ -66,6 +66,24 @@ class Kunjungan_model extends CI_Model
         'k.waktu_nonaktif'
     ];
 
+    // Zona penilaian terakhir: MEOWS untuk ibu, pemantauan Downes untuk bayi.
+    // Zona hijau bayi disamakan dengan normal agar satu filter berlaku untuk keduanya.
+    private $zona_terakhir = "(
+        CASE WHEN k.jenis = 'neonatal' THEN (
+            SELECT IF(m.zona = 'hijau', 'normal', m.zona)
+            FROM t_neonatus_monitoring m
+            WHERE m.id_kunjungan = k.id_kunjungan
+            ORDER BY m.waktu_monitoring DESC, m.id_monitoring DESC
+            LIMIT 1
+        ) ELSE (
+            SELECT obs.meows_zona
+            FROM t_kunjungan_observasi obs
+            WHERE obs.id_kunjungan = k.id_kunjungan
+            ORDER BY obs.waktu_observasi DESC, obs.id_observasi DESC
+            LIMIT 1
+        ) END
+    )";
+
     /**
      * Label penjamin untuk tampilan; nama penjamin "lainnya" ikut ditampilkan bila diisi.
      */
@@ -316,32 +334,94 @@ class Kunjungan_model extends CI_Model
     /**
      * Rujukan yang sudah dikirim ke faskes tujuan.
      *
-     * @param string $mode aktif (dikirim/diterima) atau selesai (tiba)
+     * @param array $filter status (daftar status), search, jenis, zona, dan id_perujuk;
+     *                      nilai kosong berarti tidak difilter
      */
-    public function listing_masuk($faskes_id, $mode, $limit = 100)
+    public function listing_masuk($faskes_id, array $filter, $limit, $offset)
+    {
+        $this->filter_masuk($faskes_id, $filter);
+
+        if ($filter['status'] === ['tiba']) {
+            $this->db->order_by('k.waktu_tiba', 'DESC');
+        } else {
+            // Yang belum diterima paling atas, lalu zona paling gawat, lalu yang paling baru dikirim.
+            // Pasien tanpa penilaian (zona NULL) diurutkan paling akhir.
+            $urutan_zona = "FIELD(COALESCE({$this->zona_terakhir}, 'belum'), 'merah', 'kuning', 'normal', 'belum')";
+
+            $this->db
+                ->order_by("FIELD(k.status_rujukan, 'dikirim', 'diterima', 'tiba')", '', false)
+                ->order_by($urutan_zona, '', false)
+                ->order_by('k.waktu_dikirim', 'DESC');
+        }
+
+        return $this->with_faskes()
+            ->order_by('k.id_kunjungan', 'DESC')
+            ->limit($limit, $offset)
+            ->get()
+            ->result_array();
+    }
+
+    /**
+     * Jumlah rujukan masuk per status dan jenis pasien untuk angka pada tab.
+     *
+     * @return array daftar baris status_rujukan, jenis, jumlah
+     */
+    public function count_masuk($faskes_id, array $filter)
+    {
+        $this->filter_masuk($faskes_id, $filter);
+
+        return $this->db
+            ->select('k.status_rujukan, k.jenis, COUNT(*) AS jumlah')
+            ->from('t_kunjungan k')
+            ->group_by('k.status_rujukan, k.jenis')
+            ->get()
+            ->result_array();
+    }
+
+    /**
+     * Faskes yang pernah mengirim rujukan, untuk pilihan filter.
+     */
+    public function perujuk_masuk($faskes_id)
+    {
+        $this->filter_masuk($faskes_id, [
+            'status' => ['dikirim', 'diterima', 'tiba']
+        ]);
+
+        return $this->db
+            ->select('f.id_faskes, f.nama_faskes')
+            ->distinct()
+            ->from('t_kunjungan k')
+            ->join('m_faskes f', 'f.id_faskes = k.id_faskes_perujuk')
+            ->order_by('f.nama_faskes', 'ASC')
+            ->get()
+            ->result_array();
+    }
+
+    private function filter_masuk($faskes_id, array $filter)
     {
         $this->filter_aktif();
+        $this->db->where_in('k.status_rujukan', $filter['status']);
 
         if ($faskes_id !== null) {
             $this->db->where('k.id_faskes_tujuan', $faskes_id);
         }
 
-        if ($mode === 'selesai') {
-            $this->db
-                ->where('k.status_rujukan', 'tiba')
-                ->order_by('k.waktu_tiba', 'DESC');
-        } else {
-            // Rujukan yang belum diterima tampil paling atas agar segera ditanggapi.
-            $this->db
-                ->where_in('k.status_rujukan', ['dikirim', 'diterima'])
-                ->order_by("FIELD(k.status_rujukan, 'dikirim', 'diterima')", '', false)
-                ->order_by('k.waktu_dikirim', 'DESC');
+        if (!empty($filter['search'])) {
+            $this->search($filter['search']);
         }
 
-        return $this->with_faskes()
-            ->limit($limit)
-            ->get()
-            ->result_array();
+        if (!empty($filter['jenis'])) {
+            $this->filter_jenis($filter['jenis']);
+        }
+
+        if (!empty($filter['id_perujuk'])) {
+            $this->filter_perujuk($filter['id_perujuk']);
+        }
+
+        if (!empty($filter['zona'])) {
+            $zona = $this->db->escape($filter['zona']);
+            $this->db->where("COALESCE({$this->zona_terakhir}, 'belum') = {$zona}", null, false);
+        }
     }
 
     /**
