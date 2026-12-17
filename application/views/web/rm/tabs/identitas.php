@@ -52,7 +52,7 @@ if (!$is_bayi && !Kunjungan_model::masih_hamil($patient)) {
             <p class="text-secondary small mb-0">Data kunjungan dari menu Identitas pasien.</p>
         </div>
         <?php if ($boleh_edit): ?>
-            <a class="btn btn-outline-secondary" href="<?= html_escape(site_url('web/rm') . '?' . http_build_query(array_filter(['q' => $patient['no_rm'], 'jenis' => $is_bayi ? 'neonatal' : null]))) ?>">Ubah identitas</a>
+            <a class="btn btn-outline-secondary" href="<?= html_escape(site_url('web/rm') . '?' . http_build_query(array_filter(['q' => $patient['no_rm'], 'jenis' => $is_bayi ? 'neonatal' : null]) + ['tanggal' => ''])) ?>">Ubah identitas</a>
         <?php endif; ?>
     </div>
     <dl class="row mb-0">

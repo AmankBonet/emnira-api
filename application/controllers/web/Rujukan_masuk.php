@@ -434,7 +434,8 @@ class Rujukan_masuk extends Web_Controller
             'search' => is_string($search) ? mb_substr(trim($search), 0, 255) : '',
             'jenis' => in_array($jenis, ['maternal', 'neonatal'], true) ? $jenis : null,
             'zona' => in_array($zona, ['merah', 'kuning', 'normal', 'belum'], true) ? $zona : null,
-            'id_perujuk' => $perujuk_dikenal ? (int) $id_perujuk : null
+            'id_perujuk' => $perujuk_dikenal ? (int) $id_perujuk : null,
+            'tanggal' => $this->tanggal_get()
         ];
     }
 

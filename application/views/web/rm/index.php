@@ -46,14 +46,22 @@ $faskes_label = function (array $faskes) {
 };
 
 // URL daftar dengan filter yang sedang aktif; parameter kosong tidak ditulis.
-$list_url = function (array $ubah = []) use ($search, $status_aktif, $jenis_aktif) {
-    $query = array_filter(array_merge([
+$list_url = function (array $ubah = []) use ($search, $tanggal, $status_aktif, $jenis_aktif) {
+    $query = array_merge([
         'q' => $search,
+        'tanggal' => (string) $tanggal,
         'jenis' => $jenis_aktif,
         'status' => $status_aktif
-    ], $ubah), function ($value) {
-        return $value !== null && $value !== '' && $value !== 1;
-    });
+    ], $ubah);
+
+    // Hari ini adalah bawaan sehingga tidak ditulis; semua tanggal ditulis sebagai ?tanggal= kosong.
+    if ($query['tanggal'] === date('Y-m-d')) {
+        unset($query['tanggal']);
+    }
+
+    $query = array_filter($query, function ($value, $key) {
+        return $key === 'tanggal' || ($value !== null && $value !== '' && $value !== 1);
+    }, ARRAY_FILTER_USE_BOTH);
 
     return site_url('web/rm') . ($query ? '?' . http_build_query($query) : '');
 };
@@ -138,18 +146,29 @@ foreach ($status_rujukan as $key => $definisi) {
         </nav>
         </div>
 
-        <form method="get" action="<?= html_escape(site_url('web/rm')) ?>" class="data-search" role="search">
+        <form method="get" action="<?= html_escape(site_url('web/rm')) ?>" class="data-search-form" role="search">
             <?php if ($jenis_aktif !== null): ?>
                 <input type="hidden" name="jenis" value="<?= html_escape($jenis_aktif) ?>">
             <?php endif; ?>
             <?php if ($status_aktif !== null): ?>
                 <input type="hidden" name="status" value="<?= html_escape($status_aktif) ?>">
             <?php endif; ?>
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <input type="search" class="form-control" name="q" value="<?= html_escape($search) ?>" placeholder="Cari no. RM, nama, atau NIK…" aria-label="Cari no. RM, nama, atau NIK" maxlength="255">
-            <?php if ($search !== ''): ?>
-                <a class="data-search-reset" href="<?= html_escape($list_url(['q' => null, 'page' => null])) ?>" aria-label="Hapus pencarian">×</a>
-            <?php endif; ?>
+
+            <?php $this->load->view('template/filter_tanggal', [
+                'ft_tanggal' => $tanggal,
+                'ft_label' => 'Filter tanggal registrasi',
+                'ft_url' => $list_url
+            ]); ?>
+
+            <div class="data-search">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <input type="search" class="form-control" name="q" value="<?= html_escape($search) ?>" placeholder="Cari no. RM, nama, atau NIK…" aria-label="Cari no. RM, nama, atau NIK" maxlength="255">
+                <?php if ($search !== ''): ?>
+                    <a class="data-search-reset" href="<?= html_escape($list_url(['q' => null, 'page' => null])) ?>" aria-label="Hapus pencarian">×</a>
+                <?php endif; ?>
+            </div>
+
+            <button type="submit" class="btn btn-sm btn-outline-primary">Cari</button>
         </form>
     </div>
 
@@ -365,10 +384,15 @@ foreach ($status_rujukan as $key => $definisi) {
                 <tr>
                     <td colspan="6" class="text-center py-5">
                         <?php $difilter = $search !== '' || $status_aktif !== null || $jenis_aktif !== null; ?>
-                        <h2 class="h5">Belum ada pasien<?= $difilter ? ' yang sesuai' : '' ?></h2>
-                        <p class="text-secondary mb-0">
-                            <?= $difilter ? 'Coba kata pencarian atau filter lain.' : 'Klik Tambah pasien untuk menambahkan data pertama.' ?>
-                        </p>
+                        <?php if ($tanggal !== null): ?>
+                            <h2 class="h5">Tidak ada pasien pada tanggal ini</h2>
+                            <p class="text-secondary mb-0"><a href="<?= html_escape($list_url(['tanggal' => ''])) ?>">Tampilkan semua tanggal</a></p>
+                        <?php else: ?>
+                            <h2 class="h5">Belum ada pasien<?= $difilter ? ' yang sesuai' : '' ?></h2>
+                            <p class="text-secondary mb-0">
+                                <?= $difilter ? 'Coba kata pencarian atau filter lain.' : 'Klik Tambah pasien untuk menambahkan data pertama.' ?>
+                            </p>
+                        <?php endif; ?>
                     </td>
                 </tr>
             <?php endif; ?>

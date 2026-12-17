@@ -165,13 +165,14 @@ class Kunjungan_model extends CI_Model
     /**
      * @param bool $nonaktif true = hanya kunjungan yang dinonaktifkan (tampilan administrator)
      */
-    public function listing($search, $limit, $offset, $faskes_id = null, $status = null, $jenis = null, $nonaktif = false)
+    public function listing($search, $limit, $offset, $faskes_id = null, $status = null, $jenis = null, $nonaktif = false, $tanggal = null)
     {
         $this->filter_aktif($nonaktif);
         $this->search($search);
         $this->filter_perujuk($faskes_id);
         $this->filter_status($status);
         $this->filter_jenis($jenis);
+        $this->filter_tanggal_reg($tanggal);
 
         return $this->with_faskes()
             ->order_by('k.id_kunjungan', 'DESC')
@@ -180,13 +181,14 @@ class Kunjungan_model extends CI_Model
             ->result_array();
     }
 
-    public function count_filtered($search, $faskes_id = null, $status = null, $jenis = null, $nonaktif = false)
+    public function count_filtered($search, $faskes_id = null, $status = null, $jenis = null, $nonaktif = false, $tanggal = null)
     {
         $this->filter_aktif($nonaktif);
         $this->search($search);
         $this->filter_perujuk($faskes_id);
         $this->filter_status($status);
         $this->filter_jenis($jenis);
+        $this->filter_tanggal_reg($tanggal);
 
         return $this->db
             ->from('t_kunjungan k')
@@ -198,11 +200,12 @@ class Kunjungan_model extends CI_Model
      *
      * @return array [maternal => jumlah, neonatal => jumlah]
      */
-    public function count_per_jenis($search, $faskes_id = null, $nonaktif = false)
+    public function count_per_jenis($search, $faskes_id = null, $nonaktif = false, $tanggal = null)
     {
         $this->filter_aktif($nonaktif);
         $this->search($search);
         $this->filter_perujuk($faskes_id);
+        $this->filter_tanggal_reg($tanggal);
 
         $rows = $this->db
             ->select('k.jenis, COUNT(*) AS jumlah')
@@ -299,12 +302,13 @@ class Kunjungan_model extends CI_Model
      *
      * @return array [status_rujukan => jumlah]
      */
-    public function count_per_status($search, $faskes_id = null, $jenis = null)
+    public function count_per_status($search, $faskes_id = null, $jenis = null, $tanggal = null)
     {
         $this->filter_aktif();
         $this->search($search);
         $this->filter_perujuk($faskes_id);
         $this->filter_jenis($jenis);
+        $this->filter_tanggal_reg($tanggal);
 
         $rows = $this->db
             ->select('k.status_rujukan, COUNT(*) AS jumlah')
@@ -319,12 +323,13 @@ class Kunjungan_model extends CI_Model
     /**
      * Jumlah kunjungan nonaktif untuk tab administrator.
      */
-    public function count_nonaktif($search, $faskes_id = null, $jenis = null)
+    public function count_nonaktif($search, $faskes_id = null, $jenis = null, $tanggal = null)
     {
         $this->filter_aktif(true);
         $this->search($search);
         $this->filter_perujuk($faskes_id);
         $this->filter_jenis($jenis);
+        $this->filter_tanggal_reg($tanggal);
 
         return $this->db
             ->from('t_kunjungan k')
@@ -334,7 +339,7 @@ class Kunjungan_model extends CI_Model
     /**
      * Rujukan yang sudah dikirim ke faskes tujuan.
      *
-     * @param array $filter status (daftar status), search, jenis, zona, dan id_perujuk;
+     * @param array $filter status (daftar status), search, jenis, zona, id_perujuk, dan tanggal;
      *                      nilai kosong berarti tidak difilter
      */
     public function listing_masuk($faskes_id, array $filter, $limit, $offset)
@@ -416,6 +421,20 @@ class Kunjungan_model extends CI_Model
 
         if (!empty($filter['id_perujuk'])) {
             $this->filter_perujuk($filter['id_perujuk']);
+        }
+
+        if (!empty($filter['tanggal'])) {
+            // Mengikuti kolom waktu di daftar: waktu tiba untuk riwayat, waktu dikirim untuk lainnya.
+            $tanggal = $this->db->escape($filter['tanggal']);
+            $waktu = "IF(k.status_rujukan = 'tiba', k.waktu_tiba, k.waktu_dikirim)";
+            $kondisi = "DATE({$waktu}) = {$tanggal}";
+
+            // Rujukan kemarin yang belum dijawab tetap tampil di daftar hari ini agar tidak terlewat.
+            if ($filter['tanggal'] === date('Y-m-d')) {
+                $kondisi = "({$kondisi} OR k.status_rujukan = 'dikirim')";
+            }
+
+            $this->db->where($kondisi, null, false);
         }
 
         if (!empty($filter['zona'])) {
@@ -556,6 +575,16 @@ class Kunjungan_model extends CI_Model
     {
         if ($jenis !== null) {
             $this->db->where('k.jenis', $jenis);
+        }
+    }
+
+    /**
+     * Tanggal registrasi dipakai karena pasien draf belum punya waktu pengiriman.
+     */
+    private function filter_tanggal_reg($tanggal)
+    {
+        if ($tanggal !== null) {
+            $this->db->where('k.tgl_reg', $tanggal);
         }
     }
 

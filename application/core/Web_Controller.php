@@ -51,6 +51,25 @@ class Web_Controller extends CI_Controller
     }
 
     /**
+     * Filter tanggal (Y-m-d) dari URL. Tanpa parameter daftar menampilkan hari ini;
+     * parameter kosong (?tanggal=) berarti semua tanggal.
+     *
+     * @return string|null null = semua tanggal
+     */
+    protected function tanggal_get($field = 'tanggal')
+    {
+        $value = $this->input->get($field);
+
+        if ($value === '') {
+            return null;
+        }
+
+        $date = is_string($value) ? DateTime::createFromFormat('!Y-m-d', $value) : false;
+
+        return $date && $date->format('Y-m-d') === $value ? $value : date('Y-m-d');
+    }
+
+    /**
      * Mencatat aksi user ke jejak audit (lihat, ubah, kirim, unduh data pasien).
      */
     protected function audit($aksi, $id_kunjungan = null, $keterangan = null)

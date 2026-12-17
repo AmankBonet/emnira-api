@@ -76,6 +76,24 @@
         label();
     };
 
+    const initFilterTanggal = () => {
+        document.querySelectorAll('[data-filter-tanggal]').forEach((input) => {
+            let tunda = null;
+
+            // Ditunda karena browser memicu change di setiap angka saat tanggal diketik;
+            // tahun yang belum lengkap tertahan oleh batas min pada isian.
+            input.addEventListener('change', () => {
+                window.clearTimeout(tunda);
+                tunda = window.setTimeout(() => {
+                    if (input.value !== input.defaultValue && input.validity.valid) {
+                        input.form.submit();
+                    }
+                }, 700);
+            });
+        });
+    };
+
     initClock();
     initTheme();
+    initFilterTanggal();
 })();

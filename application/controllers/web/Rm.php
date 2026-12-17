@@ -108,12 +108,14 @@ class Rm extends Web_Controller
         $jenis = $this->input->get('jenis');
         $jenis = in_array($jenis, ['maternal', 'neonatal'], true) ? $jenis : null;
 
+        $tanggal = $this->tanggal_get();
+
         // Daftar ini berisi pasien yang dirujuk OLEH faskes user; rujukan yang diterima ada di menu Rujukan masuk.
         $faskes_id = $this->akses->faskes_id();
-        $jumlah_jenis = $this->kunjungan->count_per_jenis($search, $faskes_id, $nonaktif);
-        $jumlah_status = $this->kunjungan->count_per_status($search, $faskes_id, $jenis);
+        $jumlah_jenis = $this->kunjungan->count_per_jenis($search, $faskes_id, $nonaktif, $tanggal);
+        $jumlah_status = $this->kunjungan->count_per_status($search, $faskes_id, $jenis, $tanggal);
         $jumlah_nonaktif = $this->akses->is_admin()
-            ? $this->kunjungan->count_nonaktif($search, $faskes_id, $jenis)
+            ? $this->kunjungan->count_nonaktif($search, $faskes_id, $jenis, $tanggal)
             : 0;
 
         if ($nonaktif) {
@@ -134,7 +136,8 @@ class Rm extends Web_Controller
             $faskes_id,
             $status,
             $jenis,
-            $nonaktif
+            $nonaktif,
+            $tanggal
         );
         $ids = array_column($patients, 'id_kunjungan');
         $ditolak = $this->kunjungan->ids_ditolak($ids);
@@ -178,6 +181,7 @@ class Rm extends Web_Controller
             'penjamin_options' => Kunjungan_model::PENJAMIN,
             'maks_bayi' => self::MAKS_BAYI,
             'search' => $search,
+            'tanggal' => $tanggal,
             'total' => $total,
             'page' => $page,
             'pages' => $pages,
@@ -574,21 +578,21 @@ class Rm extends Web_Controller
 
         if (!$this->akses->can_restore($existing)) {
             $this->session->set_flashdata('error', 'Data pasien masih aktif.');
-            redirect('web/rm?status=nonaktif');
+            redirect('web/rm?status=nonaktif&tanggal=');
 
             return;
         }
 
         if (!$this->kunjungan->pulihkan((int) $existing['id_kunjungan'])) {
             $this->session->set_flashdata('error', 'Data pasien gagal dipulihkan. Coba lagi.');
-            redirect('web/rm?status=nonaktif');
+            redirect('web/rm?status=nonaktif&tanggal=');
 
             return;
         }
 
         $this->audit('pulihkan_pasien', (int) $existing['id_kunjungan'], 'RM ' . $existing['no_rm']);
         $this->session->set_flashdata('success', 'Data pasien ' . $existing['nama'] . ' berhasil dipulihkan.');
-        redirect('web/rm?status=nonaktif');
+        redirect('web/rm?status=nonaktif&tanggal=');
     }
 
     /**

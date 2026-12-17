@@ -30,6 +30,7 @@ $list_url = function (array $ubah = []) use ($filter) {
         'jenis' => $filter['jenis'],
         'zona' => $filter['zona'],
         'perujuk' => $filter['id_perujuk'],
+        'tanggal' => (string) $filter['tanggal'],
         'q' => $filter['search']
     ], $ubah);
 
@@ -37,9 +38,14 @@ $list_url = function (array $ubah = []) use ($filter) {
         $query['status'] = null;
     }
 
-    $query = array_filter($query, function ($value) {
-        return $value !== null && $value !== '';
-    });
+    // Hari ini adalah bawaan sehingga tidak ditulis; semua tanggal ditulis sebagai ?tanggal= kosong.
+    if ($query['tanggal'] === date('Y-m-d')) {
+        unset($query['tanggal']);
+    }
+
+    $query = array_filter($query, function ($value, $key) {
+        return $key === 'tanggal' || ($value !== null && $value !== '');
+    }, ARRAY_FILTER_USE_BOTH);
 
     return site_url('web/rujukan') . ($query ? '?' . http_build_query($query) : '');
 };
@@ -76,7 +82,8 @@ $is_selesai = $filter['tab'] === 'selesai';
 $difilter = $filter['search'] !== ''
     || $filter['jenis'] !== null
     || $filter['zona'] !== null
-    || $filter['id_perujuk'] !== null;
+    || $filter['id_perujuk'] !== null
+    || $filter['tanggal'] !== date('Y-m-d');
 ?>
 <div class="page-head">
     <div>
@@ -126,6 +133,12 @@ $difilter = $filter['search'] !== ''
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             <input type="search" class="form-control" name="q" value="<?= html_escape($filter['search']) ?>" placeholder="Cari no. RM, nama, atau NIK…" aria-label="Cari no. RM, nama, atau NIK" maxlength="255">
         </div>
+
+        <?php $this->load->view('template/filter_tanggal', [
+            'ft_tanggal' => $filter['tanggal'],
+            'ft_label' => $is_selesai ? 'Filter tanggal tiba' : 'Filter tanggal dikirim',
+            'ft_url' => $list_url
+        ]); ?>
 
         <select class="form-select data-filter" name="zona" aria-label="Filter zona kegawatan" onchange="this.form.submit()">
             <option value="">Semua zona</option>
@@ -271,7 +284,10 @@ $difilter = $filter['search'] !== ''
             <?php if (!$rows): ?>
                 <tr>
                     <td colspan="8" class="text-center py-5">
-                        <?php if ($difilter): ?>
+                        <?php if ($filter['tanggal'] !== null): ?>
+                            <h2 class="h5">Tidak ada rujukan pada tanggal ini</h2>
+                            <p class="text-secondary mb-0"><a href="<?= html_escape($list_url(['tanggal' => ''])) ?>">Tampilkan semua tanggal</a></p>
+                        <?php elseif ($difilter): ?>
                             <h2 class="h5">Tidak ada rujukan yang sesuai</h2>
                             <p class="text-secondary mb-0">Coba kata pencarian atau filter lain.</p>
                         <?php elseif ($is_selesai): ?>
