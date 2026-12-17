@@ -7,7 +7,12 @@
     }
 
     const JEDA_CEK = 30000;
-    const JEDA_ALARM = 4000;
+    const JEDA_ALARM = 3000;
+
+    // Volume di atas 0.85 membuat gelombang kotak pecah di sebagian speaker.
+    const VOLUME_ALARM = 0.85;
+    const NADA_SIRENE = [1250, 950, 1250, 950, 1250, 950, 1250, 950];
+    const DURASI_NADA = 0.3;
 
     const config = dialog.dataset;
     const judul = document.getElementById('notifRujukanJudul');
@@ -22,6 +27,7 @@
     let tampil = '';
     let gangguan = '';
     let alarm = null;
+    let sirene = null;
     let memeriksa = false;
     let periksaLagi = false;
 
@@ -51,23 +57,46 @@
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     const audio = AudioContextClass ? new AudioContextClass() : null;
 
+    const hentikanBunyi = () => {
+        if (sirene) {
+            sirene.stop();
+            sirene.disconnect();
+            sirene = null;
+        }
+    };
+
     const bunyikan = () => {
         if (!audio || audio.state !== 'running') {
             return;
         }
 
-        [880, 660, 880].forEach((frekuensi, index) => {
-            const mulai = audio.currentTime + index * 0.25;
-            const nada = audio.createOscillator();
-            const volume = audio.createGain();
+        // Uji suara saat alarm aktif tidak boleh menumpuk dua sirene.
+        hentikanBunyi();
 
-            nada.frequency.value = frekuensi;
-            volume.gain.setValueAtTime(0.35, mulai);
-            volume.gain.exponentialRampToValueAtTime(0.001, mulai + 0.22);
-            nada.connect(volume).connect(audio.destination);
-            nada.start(mulai);
-            nada.stop(mulai + 0.23);
+        const awal = audio.currentTime + 0.02;
+        const volume = audio.createGain();
+
+        sirene = audio.createOscillator();
+
+        // Gelombang kotak terdengar jauh lebih keras dan tegas daripada nada sinus.
+        sirene.type = 'square';
+        volume.gain.setValueAtTime(0, awal);
+
+        NADA_SIRENE.forEach((frekuensi, index) => {
+            const mulai = awal + index * DURASI_NADA;
+            const selesai = mulai + DURASI_NADA - 0.03;
+
+            // Jeda singkat antarnada memberi hentakan; tanjakan volume mencegah bunyi klik.
+            sirene.frequency.setValueAtTime(frekuensi, mulai);
+            volume.gain.setValueAtTime(0, mulai);
+            volume.gain.linearRampToValueAtTime(VOLUME_ALARM, mulai + 0.01);
+            volume.gain.setValueAtTime(VOLUME_ALARM, selesai - 0.01);
+            volume.gain.linearRampToValueAtTime(0, selesai);
         });
+
+        sirene.connect(volume).connect(audio.destination);
+        sirene.start(awal);
+        sirene.stop(awal + NADA_SIRENE.length * DURASI_NADA);
     };
 
     const tampilkanStatus = () => {
@@ -94,6 +123,7 @@
         } else if (!nyala && alarm) {
             window.clearInterval(alarm);
             alarm = null;
+            hentikanBunyi();
         }
     };
 
