@@ -237,9 +237,12 @@ class Obstetri_model extends CI_Model
         return $jumlah;
     }
 
-    public function save_gpa($id_kunjungan, array $data)
+    /**
+     * @param array $kehamilan kolom HPHT/USG, HPL, dan usia kehamilan di t_kunjungan; kosong = tidak diubah
+     */
+    public function save_gpa($id_kunjungan, array $data, array $kehamilan = [])
     {
-        return $this->transaction(function () use ($id_kunjungan, $data) {
+        return $this->transaction(function () use ($id_kunjungan, $data, $kehamilan) {
             if ($this->find_gpa($id_kunjungan)) {
                 $this->db
                     ->where('id_kunjungan', $id_kunjungan)
@@ -257,7 +260,7 @@ class Obstetri_model extends CI_Model
             // status_obstetri tetap diisi agar API lama yang membacanya tidak berubah.
             $this->db
                 ->where('id_kunjungan', $id_kunjungan)
-                ->update('t_kunjungan', [
+                ->update('t_kunjungan', $kehamilan + [
                     'status_obstetri' => $this->kode_gpa($data)
                 ]);
         });

@@ -447,8 +447,7 @@ foreach ($status_rujukan as $key => $definisi) {
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <?= form_open('web/rm/save', [
             'class' => 'modal-content',
-            'id' => 'patientForm',
-            'data-durasi-kehamilan' => $durasi_kehamilan
+            'id' => 'patientForm'
         ]) ?>
             <div class="modal-header">
                 <h2 class="modal-title fs-5" id="patientModalTitle">Tambah pasien</h2>
@@ -500,51 +499,7 @@ foreach ($status_rujukan as $key => $definisi) {
                     <div class="col-12">
                         <label for="lokasi" class="form-label">Lokasi</label>
                         <input class="form-control" id="lokasi" name="lokasi" maxlength="255" placeholder="Contoh: UGD PUSKES">
-                        <div class="form-text">Status obstetri (GPA) diisi dari halaman rekam medis pasien.</div>
-                    </div>
-                </div>
-
-                <h3 class="h6 text-secondary mt-4 mb-3">Kehamilan</h3>
-                <div class="row g-3">
-                    <div class="col-12">
-                        <span class="form-label d-block">Dasar usia kehamilan</span>
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input" type="radio" name="dasar_usia_kehamilan" id="dasar_hpht" value="hpht" checked>
-                            <label class="form-check-label" for="dasar_hpht">HPHT</label>
-                        </div>
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input" type="radio" name="dasar_usia_kehamilan" id="dasar_usg" value="usg">
-                            <label class="form-check-label" for="dasar_usg">USG (HPHT tidak pasti / dikoreksi)</label>
-                        </div>
-                    </div>
-                    <div class="col-md-4">
-                        <label for="hpht" class="form-label">HPHT</label>
-                        <input type="date" class="form-control" id="hpht" name="hpht" max="<?= date('Y-m-d') ?>" aria-describedby="hphtHelp">
-                        <div class="form-text" id="hphtHelp">Hari pertama haid terakhir.</div>
-                    </div>
-                    <div class="col-md-4">
-                        <label for="hpl" class="form-label">HPL</label>
-                        <input type="date" class="form-control bg-body-tertiary" id="hpl" name="hpl" readonly tabindex="-1" aria-describedby="hplHelp">
-                        <div class="form-text" id="hplHelp">Otomatis: HPHT + 40 minggu.</div>
-                    </div>
-                    <div class="col-md-4">
-                        <label for="usia_kehamilan" class="form-label">Usia kehamilan</label>
-                        <input class="form-control bg-body-tertiary" id="usia_kehamilan" name="usia_kehamilan" readonly tabindex="-1" aria-describedby="usiaHelp">
-                        <div class="form-text" id="usiaHelp" aria-live="polite">Otomatis per tanggal registrasi.</div>
-                    </div>
-                    <div class="col-md-4" data-usg-field>
-                        <label for="tgl_usg" class="form-label">Tanggal USG</label>
-                        <input type="date" class="form-control" id="tgl_usg" name="tgl_usg" max="<?= date('Y-m-d') ?>">
-                    </div>
-                    <div class="col-md-8" data-usg-field>
-                        <span class="form-label d-block">Usia kehamilan menurut USG</span>
-                        <div class="input-group">
-                            <input type="number" class="form-control" id="usg_minggu" name="usg_minggu" min="4" max="42" step="1" inputmode="numeric" aria-label="Minggu">
-                            <span class="input-group-text">minggu</span>
-                            <input type="number" class="form-control" id="usg_hari" name="usg_hari" min="0" max="6" step="1" inputmode="numeric" aria-label="Hari">
-                            <span class="input-group-text">hari</span>
-                        </div>
-                        <div class="form-text">Usia kehamilan pada tanggal USG; dihitung maju ke tanggal registrasi.</div>
+                        <div class="form-text">Status obstetri (GPA), HPHT, dan usia kehamilan diisi di rekam medis, tab Status obstetri.</div>
                     </div>
                 </div>
 

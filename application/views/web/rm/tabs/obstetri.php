@@ -15,6 +15,10 @@ if (!$sedang_hamil) {
     $values['gravida'] = max(1, (int) $values['partus'] + (int) $values['abortus']);
 }
 
+// Setelah validasi gagal, isian petugas didahulukan dari nilai tersimpan.
+$kehamilan = array_merge($patient, $state_data ?: []);
+$dasar_usg = $kehamilan['dasar_usia_kehamilan'] === 'usg';
+
 $status_options = [
     'hamil' => 'Sedang hamil / bersalin',
     'pascasalin' => 'Sudah melahirkan (nifas)',
@@ -47,6 +51,8 @@ $steppers = [
 <?= form_open('web/rm/' . $id . '/save_gpa', [
     'id' => 'gpaForm',
     'data-dirty-guard' => '1',
+    'data-durasi-kehamilan' => Kehamilan::DURASI_HARI,
+    'data-tgl-reg' => $patient['tgl_reg'],
     'data-riwayat-tersimpan' => count($riwayat) ? max(array_keys($riwayat)) : 0
 ]) ?>
     <div class="card-body p-4">
@@ -93,6 +99,50 @@ $steppers = [
         </div>
 
         <div class="alert alert-info mt-4 mb-0" id="gpaRouting" aria-live="polite"></div>
+
+        <h3 class="h6 mt-4 mb-3">Usia kehamilan</h3>
+        <div class="row g-3">
+            <div class="col-12">
+                <span class="form-label d-block">Dasar usia kehamilan</span>
+                <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="radio" name="dasar_usia_kehamilan" id="dasar_hpht" value="hpht" <?= $dasar_usg ? '' : 'checked' ?>>
+                    <label class="form-check-label" for="dasar_hpht">HPHT</label>
+                </div>
+                <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="radio" name="dasar_usia_kehamilan" id="dasar_usg" value="usg" <?= $dasar_usg ? 'checked' : '' ?>>
+                    <label class="form-check-label" for="dasar_usg">USG (HPHT tidak pasti / dikoreksi)</label>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <label for="hpht" class="form-label">HPHT</label>
+                <input type="date" class="form-control" id="hpht" name="hpht" value="<?= html_escape((string) $kehamilan['hpht']) ?>" max="<?= date('Y-m-d') ?>" aria-describedby="hphtHelp">
+                <div class="form-text" id="hphtHelp">Hari pertama haid terakhir.</div>
+            </div>
+            <div class="col-md-4">
+                <label for="hpl" class="form-label">HPL</label>
+                <input type="date" class="form-control bg-body-tertiary" id="hpl" name="hpl" readonly tabindex="-1" aria-describedby="hplHelp">
+                <div class="form-text" id="hplHelp">Otomatis: HPHT + 40 minggu.</div>
+            </div>
+            <div class="col-md-4">
+                <label for="usia_kehamilan" class="form-label">Usia kehamilan</label>
+                <input class="form-control bg-body-tertiary" id="usia_kehamilan" name="usia_kehamilan" readonly tabindex="-1" aria-describedby="usiaHelp">
+                <div class="form-text" id="usiaHelp" aria-live="polite">Otomatis per tanggal registrasi (<?= html_escape($format_date($patient['tgl_reg'])) ?>).</div>
+            </div>
+            <div class="col-md-4" data-usg-field <?= $dasar_usg ? '' : 'hidden' ?>>
+                <label for="tgl_usg" class="form-label">Tanggal USG</label>
+                <input type="date" class="form-control" id="tgl_usg" name="tgl_usg" value="<?= html_escape((string) $kehamilan['tgl_usg']) ?>" max="<?= date('Y-m-d') ?>">
+            </div>
+            <div class="col-md-8" data-usg-field <?= $dasar_usg ? '' : 'hidden' ?>>
+                <span class="form-label d-block">Usia kehamilan menurut USG</span>
+                <div class="input-group">
+                    <input type="number" class="form-control" id="usg_minggu" name="usg_minggu" value="<?= html_escape((string) $kehamilan['usg_minggu']) ?>" min="<?= Kehamilan::USG_MINGGU_MIN ?>" max="<?= Kehamilan::USG_MINGGU_MAKS ?>" step="1" inputmode="numeric" aria-label="Minggu">
+                    <span class="input-group-text">minggu</span>
+                    <input type="number" class="form-control" id="usg_hari" name="usg_hari" value="<?= html_escape((string) $kehamilan['usg_hari']) ?>" min="0" max="6" step="1" inputmode="numeric" aria-label="Hari">
+                    <span class="input-group-text">hari</span>
+                </div>
+                <div class="form-text">Usia kehamilan pada tanggal USG; dihitung maju ke tanggal registrasi.</div>
+            </div>
+        </div>
     </div>
     <div class="card-footer bg-white d-flex flex-wrap justify-content-between align-items-center gap-3 p-4">
         <span class="text-secondary small">Kode tersimpan sebagai <strong id="kodeGpa">—</strong> pada status obstetri pasien.</span>

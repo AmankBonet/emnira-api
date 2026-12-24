@@ -151,7 +151,7 @@ $persen_class = $persen === null ? 'secondary' : ($persen >= 100 ? 'success' : (
     ]) ?>
         <div class="card-body p-4">
             <?php // Masukan Kesga: protokol tidak boleh terbaca sebagai instruksi yang berlaku untuk semua petugas. ?>
-            <div class="alert alert-warning small mb-3" role="note">Panduan klinis, bukan perintah otomatis. Tindakan dan obat diberikan sesuai kompetensi petugas, kewenangan klinis, kemampuan fasilitas (PONED/non-PONED), ketersediaan obat dan alat, serta SOP setempat, atas keputusan klinisi penanggung jawab. Bila tidak dapat dilakukan, pilih status yang sesuai dan tuliskan alasannya.</div>
+            <div class="alert alert-warning small mb-3" role="note">Panduan klinis, bukan perintah otomatis. Tindakan dan obat diberikan sesuai kompetensi petugas, kewenangan klinis, kemampuan fasilitas (PONED/non-PONED), ketersediaan obat dan alat, serta SOP setempat, atas keputusan klinisi penanggung jawab. Bila tidak dapat dilakukan, klik "Status lain", pilih status yang sesuai, dan tuliskan alasannya.</div>
 
             <?php foreach ($groups as $id_diagnosis => $komponen_list): ?>
                 <?php if (count($groups) > 1): ?>
@@ -170,12 +170,16 @@ $persen_class = $persen === null ? 'secondary' : ($persen >= 100 ? 'success' : (
                             if ($item['jenis'] === 'tindakan' && $item['sifat'] !== 'wajib') {
                                 $options['tidak_diperlukan'] = $stabilisasi_status['tidak_diperlukan'];
                             }
+                            // Checkbox mewakili status utama; status lain tetap lewat pilihan agar alasannya tercatat.
+                            $status_centang = $item['jenis'] === 'kriteria' ? 'terpenuhi' : 'dilakukan';
+                            $tercentang = $value['status'] === $status_centang;
+                            $status_lain = !$tercentang && $value['status'] !== 'belum';
                             $auto = $aturan_otomatis[$id_item];
                             $target = isset($stabilisasi_ringkasan['target'][$id_item]) ? $stabilisasi_ringkasan['target'][$id_item] : null;
                             ?>
                             <div class="stab-row" data-stab-row data-status="<?= html_escape($value['status']) ?>">
                                 <div>
-                                    <label class="fw-semibold d-block" for="<?= $field_id ?>_status"><?= html_escape($item['teks_standar']) ?></label>
+                                    <label class="fw-semibold d-block" for="<?= $field_id ?>_centang"><?= html_escape($item['teks_standar']) ?></label>
                                     <div class="d-flex flex-wrap gap-1 mt-1 small">
                                         <?php if ($item['jenis'] === 'tindakan'): ?>
                                             <span class="badge <?= $sifat_badge[$item['sifat']][1] ?>"><?= $sifat_badge[$item['sifat']][0] ?></span>
@@ -210,11 +214,18 @@ $persen_class = $persen === null ? 'secondary' : ($persen >= 100 ? 'success' : (
                                     <?php endif; ?>
                                 </div>
                                 <div class="stab-controls">
-                                    <select class="form-select form-select-sm" id="<?= $field_id ?>_status" name="<?= $name ?>[status]" data-stab-status>
-                                        <?php foreach ($options as $key => $text): ?>
-                                            <option value="<?= $key ?>" <?= $value['status'] === $key ? 'selected' : '' ?>><?= html_escape($text) ?></option>
-                                        <?php endforeach; ?>
-                                    </select>
+                                    <div>
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" id="<?= $field_id ?>_centang" value="<?= $status_centang ?>" <?= $tercentang ? 'checked' : '' ?> autocomplete="off" data-stab-centang>
+                                            <label class="form-check-label" for="<?= $field_id ?>_centang"><?= html_escape($options[$status_centang]) ?></label>
+                                        </div>
+                                        <button type="button" class="btn btn-link btn-sm p-0" aria-controls="<?= $field_id ?>_status" <?= $status_lain ? 'hidden' : '' ?> data-stab-lain>Status lain</button>
+                                        <select class="form-select form-select-sm mt-1" id="<?= $field_id ?>_status" name="<?= $name ?>[status]" aria-label="Status lain" autocomplete="off" <?= $status_lain ? '' : 'hidden' ?> data-stab-status>
+                                            <?php foreach ($options as $key => $text): ?>
+                                                <option value="<?= $key ?>" <?= $value['status'] === $key ? 'selected' : '' ?>><?= html_escape($text) ?></option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </div>
                                     <input class="form-control form-control-sm" type="datetime-local" name="<?= $name ?>[waktu_pelaksanaan]" value="<?= html_escape($value['waktu_pelaksanaan']) ?>" max="<?= date('Y-m-d\TH:i', time() + 300) ?>" aria-label="Waktu pelaksanaan" data-stab-waktu>
                                     <input class="form-control form-control-sm stab-detail" name="<?= $name ?>[detail_tindakan]" value="<?= html_escape($value['detail_tindakan']) ?>" maxlength="500" placeholder="<?= $item['jenis'] === 'kriteria' ? 'Temuan / catatan' : 'Detail dosis / tindakan terlaksana' ?>" aria-label="Detail">
                                     <input class="form-control form-control-sm stab-detail" name="<?= $name ?>[alasan]" value="<?= html_escape($value['alasan']) ?>" maxlength="255" placeholder="Alasan (wajib)" aria-label="Alasan" data-stab-alasan>
@@ -226,7 +237,7 @@ $persen_class = $persen === null ? 'secondary' : ($persen >= 100 ? 'success' : (
             <?php endforeach; ?>
         </div>
         <div class="card-footer bg-white d-flex flex-wrap justify-content-between align-items-center gap-3 p-4">
-            <span class="small text-secondary">Status "Sudah dilakukan" mengisi waktu sekarang bila kosong.</span>
+            <span class="small text-secondary">Centang "Sudah dilakukan" mengisi waktu sekarang bila kosong; ubah bila tindakan dilakukan lebih awal.</span>
             <button type="submit" class="btn btn-primary px-4">Simpan tindakan</button>
         </div>
     <?= form_close() ?>

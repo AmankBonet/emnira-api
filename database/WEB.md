@@ -68,6 +68,10 @@ Ektopik dan mola dihitung dalam A. Usia kehamilan dan HPL pada tampilan diganti 
 Pascakeguguran. Kolom `t_kunjungan.status_obstetri` mengikuti kode yang sama, jadi pembacanya
 tidak boleh menganggap nilainya selalu berawalan G. Uji dengan `php tests/gpa_status_ibu.php`.
 
+HPHT / USG, HPL, dan usia kehamilan diisi di tab ini, bukan di form tambah pasien. Kolomnya tetap
+di `t_kunjungan`, jadi tidak ada perubahan database. Bila tanggal registrasi diubah dari form
+identitas, HPL dan usia kehamilan dihitung ulang. Uji dengan `php tests/kehamilan.php`.
+
 ## Dokter pemberi arahan
 
 Jalankan `database/dokter.sql` sebelum kode dipasang. Menu Dokter berisi daftar dokter per rumah

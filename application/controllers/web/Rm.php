@@ -8,13 +8,6 @@ class Rm extends Web_Controller
 {
     const PER_PAGE = 15;
 
-    // Rumus Naegele: HPL = HPHT + 280 hari (40 minggu).
-    const DURASI_KEHAMILAN_HARI = 280;
-
-    // Batas usia kehamilan yang masuk akal untuk hasil USG (minggu).
-    const USG_MINGGU_MIN = 4;
-    const USG_MINGGU_MAKS = 42;
-
     // Kehamilan ganda maksimal yang dapat dicatat (bayi ke-x dari y).
     const MAKS_BAYI = 5;
 
@@ -62,12 +55,7 @@ class Rm extends Web_Controller
         'tgl_reg',
         'lokasi',
         'id_faskes_perujuk',
-        'id_faskes_tujuan',
-        'hpht',
-        'dasar_usia_kehamilan',
-        'tgl_usg',
-        'usg_minggu',
-        'usg_hari'
+        'id_faskes_tujuan'
     ];
 
     private $faskes_fields = [
@@ -86,6 +74,7 @@ class Rm extends Web_Controller
         $this->load->model('web/Observasi_model', 'observasi');
         $this->load->model('web/Neonatus_monitoring_model', 'monitoring_bayi');
         $this->load->library('form_validation');
+        $this->load->library('kehamilan');
         $this->config->load('rujukan_status');
     }
 
@@ -186,7 +175,6 @@ class Rm extends Web_Controller
             'page' => $page,
             'pages' => $pages,
             'per_page' => self::PER_PAGE,
-            'durasi_kehamilan' => self::DURASI_KEHAMILAN_HARI,
             'form_state' => $this->session->flashdata('patient_form'),
             'bayi_state' => $this->session->flashdata('bayi_form'),
             'page_scripts' => [
@@ -206,6 +194,7 @@ class Rm extends Web_Controller
         }
 
         $id = (int) $raw_id;
+        $existing = null;
         if ($id > 0) {
             $existing = $this->kunjungan->find($id);
 
@@ -236,11 +225,6 @@ class Rm extends Web_Controller
             $data[$field] = trim((string) $value);
         }
 
-        // Dasar usia kehamilan bawaan HPHT; USG dipakai bila HPHT tidak pasti.
-        if ($data['dasar_usia_kehamilan'] === '') {
-            $data['dasar_usia_kehamilan'] = 'hpht';
-        }
-
         // Faskes perujuk selalu faskes user yang login; hanya administrator yang boleh memilih.
         if (!$this->akses->is_admin()) {
             $data['id_faskes_perujuk'] = (string) $this->akses->faskes_id();
@@ -266,8 +250,18 @@ class Rm extends Web_Controller
         $valid = $this->form_validation->run();
         $errors = array_values($this->form_validation->error_array());
         $errors = array_merge($errors, $this->validate_dates($data));
-        $errors = array_merge($errors, $this->validate_usg($data));
         $errors = array_merge($errors, $this->validate_penjamin($data));
+
+        // Usia kehamilan dihitung per tanggal registrasi, jadi ikut dihitung ulang bila tanggal itu berubah.
+        // HPHT dan USG sendiri diisi di tab Status obstetri.
+        $kehamilan = null;
+        if ($existing && $data['tgl_reg'] !== $existing['tgl_reg']) {
+            $kehamilan = $this->kehamilan->ambil($existing);
+
+            foreach ($this->kehamilan->validasi($kehamilan, $data['tgl_reg']) as $error) {
+                $errors[] = $error . ' Periksa data kehamilan di tab Status obstetri.';
+            }
+        }
 
         if ($valid) {
             $errors = array_merge($errors, $this->validate_faskes($data));
@@ -291,20 +285,15 @@ class Rm extends Web_Controller
             }
         }
 
-        foreach (['usg_minggu', 'usg_hari'] as $field) {
-            if ($data[$field] !== null) {
-                $data[$field] = (int) $data[$field];
-            }
-        }
-
         foreach (array_keys($this->faskes_fields) as $field) {
             if ($data[$field] !== null) {
                 $data[$field] = (int) $data[$field];
             }
         }
 
-        // HPL dan usia kehamilan selalu dihitung ulang di server agar tidak bergantung pada browser.
-        $data = array_merge($data, $this->calculate_pregnancy($data));
+        if ($kehamilan !== null) {
+            $data = array_merge($data, $this->kehamilan->hitung($kehamilan, $data['tgl_reg']));
+        }
 
         if (!$this->kunjungan->save($id, $data)) {
             $this->form_error($id, $data, ['Data gagal disimpan. Periksa kembali isian dan coba lagi.']);
@@ -700,103 +689,7 @@ class Rm extends Web_Controller
             }
         }
 
-        if ($data['hpht'] !== '') {
-            if (!$this->is_valid_date($data['hpht'])) {
-                $errors[] = 'HPHT tidak valid.';
-            } elseif ($data['hpht'] > $today) {
-                $errors[] = 'HPHT tidak boleh melebihi hari ini.';
-            } elseif (
-                $this->is_valid_date($data['tgl_reg'])
-                && $data['hpht'] > $data['tgl_reg']
-            ) {
-                $errors[] = 'HPHT tidak boleh melebihi tanggal registrasi.';
-            }
-        }
-
         return $errors;
-    }
-
-    /**
-     * Data USG wajib lengkap bila dipakai sebagai dasar; bila diisi sebagai catatan, tetap harus sah.
-     */
-    private function validate_usg(array $data)
-    {
-        $errors = [];
-        $dasar = $data['dasar_usia_kehamilan'];
-        $terisi = $data['tgl_usg'] !== '' || $data['usg_minggu'] !== '' || $data['usg_hari'] !== '';
-
-        if (!in_array($dasar, ['hpht', 'usg'], true)) {
-            return ['Dasar usia kehamilan tidak valid.'];
-        }
-
-        if ($dasar === 'usg' && ($data['tgl_usg'] === '' || $data['usg_minggu'] === '')) {
-            $errors[] = 'Tanggal USG dan usia kehamilan menurut USG wajib diisi bila USG dipakai sebagai dasar.';
-        }
-
-        if (!$terisi) {
-            return $errors;
-        }
-
-        if ($data['tgl_usg'] !== '') {
-            if (!$this->is_valid_date($data['tgl_usg'])) {
-                $errors[] = 'Tanggal USG tidak valid.';
-            } elseif ($data['tgl_usg'] > date('Y-m-d')) {
-                $errors[] = 'Tanggal USG tidak boleh melebihi hari ini.';
-            } elseif ($this->is_valid_date($data['tgl_reg']) && $data['tgl_usg'] > $data['tgl_reg']) {
-                $errors[] = 'Tanggal USG tidak boleh melebihi tanggal registrasi.';
-            }
-        }
-
-        if (
-            $data['usg_minggu'] !== ''
-            && (
-                !ctype_digit($data['usg_minggu'])
-                || (int) $data['usg_minggu'] < self::USG_MINGGU_MIN
-                || (int) $data['usg_minggu'] > self::USG_MINGGU_MAKS
-            )
-        ) {
-            $errors[] = 'Usia kehamilan USG harus ' . self::USG_MINGGU_MIN . '–' . self::USG_MINGGU_MAKS . ' minggu.';
-        }
-
-        if ($data['usg_hari'] !== '' && (!ctype_digit($data['usg_hari']) || (int) $data['usg_hari'] > 6)) {
-            $errors[] = 'Hari pada usia kehamilan USG harus 0–6.';
-        }
-
-        return $errors;
-    }
-
-    /**
-     * HPL dan usia kehamilan per tanggal registrasi, dari HPHT (Naegele) atau dari USG.
-     * Dari USG: usia saat registrasi = usia saat USG + selisih hari USG ke registrasi,
-     * dan HPL = tanggal USG + sisa hari menuju 40 minggu.
-     */
-    private function calculate_pregnancy(array $data)
-    {
-        $kosong = [
-            'hpl' => null,
-            'usia_kehamilan' => null
-        ];
-
-        // Usia kehamilan dicatat per tanggal registrasi kunjungan, bukan per hari ini.
-        $reference = DateTime::createFromFormat('!Y-m-d', $data['tgl_reg']);
-
-        if ($data['dasar_usia_kehamilan'] === 'usg') {
-            $tgl_usg = DateTime::createFromFormat('!Y-m-d', $data['tgl_usg']);
-            $hari_saat_usg = $data['usg_minggu'] * 7 + (int) $data['usg_hari'];
-            $days = $hari_saat_usg + (int) $tgl_usg->diff($reference)->days;
-            $hpl = (clone $tgl_usg)->modify('+' . (self::DURASI_KEHAMILAN_HARI - $hari_saat_usg) . ' days');
-        } elseif ($data['hpht'] !== null) {
-            $start = DateTime::createFromFormat('!Y-m-d', $data['hpht']);
-            $days = (int) $start->diff($reference)->days;
-            $hpl = (clone $start)->modify('+' . self::DURASI_KEHAMILAN_HARI . ' days');
-        } else {
-            return $kosong;
-        }
-
-        return [
-            'hpl' => $hpl->format('Y-m-d'),
-            'usia_kehamilan' => intdiv($days, 7) . ' minggu ' . ($days % 7) . ' hari'
-        ];
     }
 
     private function is_valid_id($value, $allow_zero)

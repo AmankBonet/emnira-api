@@ -109,6 +109,7 @@ class Rm_detail extends Web_Controller
         $this->load->model('web/Obstetri_model', 'obstetri');
         $this->load->model('web/Observasi_model', 'observasi');
         $this->load->model('web/Stabilisasi_model', 'stabilisasi');
+        $this->load->library('kehamilan');
         $this->load->library('meows');
         $this->load->library('triase');
         $this->load->model('web/Neonatus_monitoring_model', 'monitoring_bayi');
@@ -414,14 +415,29 @@ class Rm_detail extends Web_Controller
             $errors = $this->obstetri->validasi_gpa($data, self::MAX_GRAVIDA);
         }
 
+        // Halaman yang terbuka sebelum pembaruan belum mengirim data kehamilan; nilai tersimpan dibiarkan.
+        $kehamilan = [];
+        if ($this->input->post('dasar_usia_kehamilan') !== null) {
+            $kehamilan = $this->input_kehamilan();
+            $errors = array_merge(
+                $errors,
+                $this->kehamilan->validasi($kehamilan, $patient['tgl_reg'])
+            );
+        }
+
         if ($errors) {
-            $this->form_error($id, 'obstetri', $data, $errors);
+            $this->form_error($id, 'obstetri', $data + $kehamilan, $errors);
 
             return;
         }
 
-        if (!$this->obstetri->save_gpa($id, $data)) {
-            $this->form_error($id, 'obstetri', $data, ['Status obstetri gagal disimpan. Coba lagi.']);
+        // HPL dan usia kehamilan selalu dihitung ulang di server agar tidak bergantung pada browser.
+        $kolom_kehamilan = $kehamilan
+            ? $this->kehamilan->kolom_simpan($kehamilan, $patient['tgl_reg'])
+            : [];
+
+        if (!$this->obstetri->save_gpa($id, $data, $kolom_kehamilan)) {
+            $this->form_error($id, 'obstetri', $data + $kehamilan, ['Status obstetri gagal disimpan. Coba lagi.']);
 
             return;
         }
@@ -434,6 +450,23 @@ class Rm_detail extends Web_Controller
             'Status obstetri berhasil disimpan.',
             $this->obstetri->jumlah_riwayat($data) > 0 ? [] : ['riwayat']
         );
+    }
+
+    private function input_kehamilan()
+    {
+        $input = [];
+
+        foreach (Kehamilan::FIELDS as $field) {
+            $value = $this->input->post($field);
+
+            if ($value !== null && !is_string($value)) {
+                show_error('Format data tidak valid.', 400);
+            }
+
+            $input[$field] = $value;
+        }
+
+        return $this->kehamilan->ambil($input);
     }
 
     public function save_riwayat($id = '')

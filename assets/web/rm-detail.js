@@ -21,6 +21,104 @@
         });
     };
 
+    // Pratinjau HPL dan usia kehamilan di tab Status obstetri.
+    const initKehamilan = () => {
+        const form = document.getElementById('gpaForm');
+        if (!form) {
+            return;
+        }
+
+        const DAY_MS = 24 * 60 * 60 * 1000;
+        const durasiKehamilan = Number(form.dataset.durasiKehamilan);
+        const usiaHelp = document.getElementById('usiaHelp');
+        const teksBawaan = usiaHelp.textContent;
+
+        // Tanggal diolah dalam UTC agar selisih hari tidak bergeser karena zona waktu.
+        const parseDate = (value) => {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) {
+                return null;
+            }
+
+            const [year, month, day] = value.split('-').map(Number);
+            const time = Date.UTC(year, month - 1, day);
+
+            return Number.isNaN(time) ? null : time;
+        };
+
+        const formatDate = (time) => new Date(time).toISOString().slice(0, 10);
+
+        const dasarUsg = () => form.elements.dasar_usia_kehamilan.value === 'usg';
+
+        // Perhitungan ini hanya pratinjau; nilai yang disimpan dihitung ulang oleh server
+        // (Kehamilan::hitung) dengan rumus yang sama.
+        const updatePregnancy = () => {
+            const reference = parseDate(form.dataset.tglReg);
+
+            form.elements.hpl.value = '';
+            form.elements.usia_kehamilan.value = '';
+            usiaHelp.textContent = teksBawaan;
+            usiaHelp.classList.remove('text-danger');
+
+            // Hari kehamilan pada titik acuan: HPHT = hari ke-0, USG = usia menurut USG.
+            let acuan = parseDate(form.elements.hpht.value);
+            let hariAcuan = 0;
+
+            if (dasarUsg()) {
+                const minggu = parseInt(form.elements.usg_minggu.value, 10);
+                acuan = parseDate(form.elements.tgl_usg.value);
+                hariAcuan = Number.isNaN(minggu) ? NaN : minggu * 7 + (parseInt(form.elements.usg_hari.value, 10) || 0);
+
+                if (acuan === null || Number.isNaN(hariAcuan)) {
+                    return;
+                }
+            }
+
+            if (acuan === null || reference === null) {
+                return;
+            }
+
+            form.elements.hpl.value = formatDate(acuan + (durasiKehamilan - hariAcuan) * DAY_MS);
+
+            const days = hariAcuan + Math.round((reference - acuan) / DAY_MS);
+            if (reference < acuan) {
+                usiaHelp.textContent = dasarUsg()
+                    ? 'Tanggal USG tidak boleh melebihi tanggal registrasi.'
+                    : 'HPHT tidak boleh melebihi tanggal registrasi.';
+                usiaHelp.classList.add('text-danger');
+
+                return;
+            }
+
+            form.elements.usia_kehamilan.value = `${Math.floor(days / 7)} minggu ${days % 7} hari`;
+
+            const sisa = durasiKehamilan - days;
+            usiaHelp.textContent = sisa >= 0
+                ? `${sisa} hari menuju HPL.`
+                : `Melewati HPL ${-sisa} hari.`;
+        };
+
+        // Isian USG hanya tampil bila USG dipilih sebagai dasar, agar form HPHT tetap ringkas.
+        const toggleUsg = () => {
+            form.querySelectorAll('[data-usg-field]').forEach((element) => {
+                element.hidden = !dasarUsg();
+            });
+        };
+
+        ['hpht', 'tgl_usg', 'usg_minggu', 'usg_hari'].forEach((name) => {
+            form.elements[name].addEventListener('input', updatePregnancy);
+        });
+
+        form.querySelectorAll('[name="dasar_usia_kehamilan"]').forEach((radio) => {
+            radio.addEventListener('change', () => {
+                toggleUsg();
+                updatePregnancy();
+            });
+        });
+
+        toggleUsg();
+        updatePregnancy();
+    };
+
     const initGpa = () => {
         const form = document.getElementById('gpaForm');
         if (!form) {
@@ -543,9 +641,13 @@
                 const status = row.querySelector('[data-stab-status]');
                 const waktu = row.querySelector('[data-stab-waktu]');
                 const alasan = row.querySelector('[data-stab-alasan]');
+                const centang = row.querySelector('[data-stab-centang]');
+                const tombolLain = row.querySelector('[data-stab-lain]');
+                let waktuTerakhir = '';
 
                 const update = () => {
                     row.dataset.status = status.value;
+                    centang.checked = status.value === centang.value;
 
                     // Alasan hanya relevan dan wajib untuk status yang tidak dilaksanakan.
                     const perluAlasan = beralasan.includes(status.value);
@@ -560,6 +662,26 @@
                     }
 
                     update();
+                });
+
+                // Yang dikirim ke server tetap nilai pilihan status; checkbox hanya mengubahnya.
+                centang.addEventListener('change', () => {
+                    if (centang.checked) {
+                        waktu.value = waktu.value || waktuTerakhir;
+                    } else {
+                        // Waktu dikosongkan agar tidak tercatat, tetapi diingat bila centang terlepas tidak sengaja.
+                        waktuTerakhir = waktu.value;
+                        waktu.value = '';
+                    }
+
+                    status.value = centang.checked ? centang.value : 'belum';
+                    status.dispatchEvent(new Event('change', { bubbles: true }));
+                });
+
+                tombolLain.addEventListener('click', () => {
+                    tombolLain.hidden = true;
+                    status.hidden = false;
+                    status.focus();
                 });
 
                 update();
@@ -729,6 +851,7 @@
     initPemeriksaan();
     initStabilisasi();
     initGpa();
+    initKehamilan();
     initRiwayat();
     initKondisi();
     initPendamping();
