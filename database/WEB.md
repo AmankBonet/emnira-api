@@ -72,6 +72,14 @@ HPHT / USG, HPL, dan usia kehamilan diisi di tab ini, bukan di form tambah pasie
 di `t_kunjungan`, jadi tidak ada perubahan database. Bila tanggal registrasi diubah dari form
 identitas, HPL dan usia kehamilan dihitung ulang. Uji dengan `php tests/kehamilan.php`.
 
+## Saran dua arah Triase ESI dan tanda bahaya MEOWS
+
+Temuan titik A/B pada triase terakhir diberi label "Ditemukan saat triase" di tanda bahaya MEOWS
+sampai ada observasi sesudahnya. Sebaliknya, tanda bahaya pada observasi terakhir muncul sebagai
+label di titik A/B. Keduanya tidak dicentang otomatis dan tidak mengubah skor atau level. Padanannya
+ada di `padanan_tanda_bahaya` pada `application/config/triase.php` dan perlu validasi klinis.
+Tidak ada perubahan database. Uji dengan `php tests/triase_tanda_bahaya.php`.
+
 ## Dokter pemberi arahan
 
 Jalankan `database/dokter.sql` sebelum kode dipasang. Menu Dokter berisi daftar dokter per rumah

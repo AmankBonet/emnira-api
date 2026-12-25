@@ -157,6 +157,60 @@ class Triase
     }
 
     /**
+     * Kriteria A/B yang sepadan dengan tanda bahaya klinis pada observasi terakhir.
+     *
+     * @return array [kode kriteria => [label tanda bahaya]]
+     */
+    public function saran_dari_tanda_bahaya($observasi)
+    {
+        if (!$observasi || empty($observasi['tanda_bahaya'])) {
+            return [];
+        }
+
+        $label = $this->ci->meows->rules()['tanda_bahaya'];
+        $saran = [];
+
+        foreach ($this->ci->meows->tanda_bahaya($observasi['tanda_bahaya']) as $tanda) {
+            foreach ($this->rules['padanan_tanda_bahaya'][$tanda] ?? [] as $kode) {
+                $saran[$kode][] = $label[$tanda];
+            }
+        }
+
+        return $saran;
+    }
+
+    /**
+     * Tanda bahaya MEOWS yang sepadan dengan temuan triase terakhir. Hanya berlaku sampai ada
+     * observasi sesudah triase; setelah itu temuan triase sudah dinilai ulang petugas.
+     *
+     * @return array [kode tanda bahaya => [label kriteria triase]]
+     */
+    public function saran_tanda_bahaya($triase, $observasi)
+    {
+        if (!$triase || ($observasi && $observasi['waktu_observasi'] >= $triase['waktu_triase'])) {
+            return [];
+        }
+
+        $temuan = [];
+        foreach (['a', 'b'] as $titik) {
+            foreach ($this->kriteria($titik, $triase['kriteria_' . $titik]) as $kode) {
+                $temuan[$kode] = $this->rules['titik'][$titik]['kriteria'][$kode];
+            }
+        }
+
+        $saran = [];
+        foreach ($this->rules['padanan_tanda_bahaya'] as $tanda => $padanan) {
+            $cocok = array_intersect_key($temuan, array_flip($padanan));
+
+            if ($cocok) {
+                $saran[$tanda] = array_values($cocok);
+            }
+        }
+
+        return $saran;
+    }
+
+    /**
      * Kode kriteria valid dari isian form (array) atau kolom tersimpan (teks dipisah koma).
      */
     public function kriteria($titik, $value)

@@ -171,12 +171,22 @@ $tampil_nilai = function ($field, $parameter, $row) {
 
         <h3 class="h6 text-secondary mb-2">Tanda bahaya klinis</h3>
         <p class="small text-secondary mb-2">Satu saja ditemukan → perlakukan sebagai <strong>red trigger</strong> tanpa menunggu total skor ≥ 5.</p>
+        <?php if ($tanda_bahaya_saran): ?>
+            <div class="alert alert-warning small py-2" role="note">
+                Butir berlabel "Ditemukan saat triase" <strong>belum dicentang</strong>. Nilai ulang, lalu centang bila masih ditemukan.
+            </div>
+        <?php endif; ?>
         <div class="row g-2 mb-4">
             <?php foreach ($meows_rules['tanda_bahaya'] as $kode => $label): ?>
                 <div class="col-md-6">
                     <div class="form-check border rounded-3 px-5 py-2 h-100">
                         <input class="form-check-input" type="checkbox" name="tanda_bahaya[]" id="tanda_<?= $kode ?>" value="<?= $kode ?>" data-tanda-bahaya <?= in_array($kode, $tanda_terpilih, true) ? 'checked' : '' ?>>
-                        <label class="form-check-label small" for="tanda_<?= $kode ?>"><?= html_escape($label) ?></label>
+                        <label class="form-check-label small" for="tanda_<?= $kode ?>">
+                            <?= html_escape($label) ?>
+                            <?php if (isset($tanda_bahaya_saran[$kode])): ?>
+                                <span class="d-block mt-1 text-warning-emphasis">Ditemukan saat triase: <?= html_escape(implode('; ', $tanda_bahaya_saran[$kode])) ?></span>
+                            <?php endif; ?>
+                        </label>
                     </div>
                 </div>
             <?php endforeach; ?>

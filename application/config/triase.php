@@ -109,5 +109,17 @@ $config['triase'] = [
         'hipertensi_berat' => 'TD ≥ 160/110',
         'gawat_janin' => 'DJJ < 110 atau > 160',
         'bingung_letargi' => 'AVPU V'
+    ],
+
+    // Padanan tanda bahaya MEOWS (kunci sama dengan config/meows.php) dengan kriteria titik A/B.
+    // Dipakai sebagai saran dua arah berupa label; tidak pernah dicentang otomatis karena cakupannya
+    // tidak persis sama (contoh: syok sepsis bukan syok hipovolemik).
+    // [ASUMSI] Perlu validasi klinis, terutama untuk syok dan sesak berat.
+    'padanan_tanda_bahaya' => [
+        'kejang_kesadaran' => ['eklamsia_kejang', 'tidak_sadar'],
+        'perdarahan_aktif' => ['perdarahan_syok'],
+        'sesak_berat' => ['gagal_napas'],
+        'syok' => ['perdarahan_syok'],
+        'impending_eklampsia' => ['nyeri_kepala', 'gangguan_penglihatan', 'nyeri_epigastrium']
     ]
 ];

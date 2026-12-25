@@ -88,6 +88,13 @@ $warna_titik = [
             </div>
         <?php endif; ?>
 
+        <?php if ($triase_saran_tanda): ?>
+            <div class="alert alert-warning small" role="note">
+                Observasi MEOWS terakhir (<?= html_escape($format_waktu($observasi_terakhir['waktu_observasi'])) ?>) mencatat tanda bahaya.
+                Kriteria yang sepadan diberi label dan <strong>tidak dicentang otomatis</strong>; centang bila masih ditemukan.
+            </div>
+        <?php endif; ?>
+
         <div class="row g-4">
             <div class="col-lg-8">
                 <?php foreach ($triase_rules['titik'] as $titik => $definisi): ?>
@@ -112,6 +119,9 @@ $warna_titik = [
                                             <?= html_escape($label) ?>
                                             <?php if (isset($triase_saran[$kode])): ?>
                                                 <span class="badge text-bg-info">observasi: <?= html_escape($triase_saran[$kode]) ?></span>
+                                            <?php endif; ?>
+                                            <?php if (isset($triase_saran_tanda[$kode])): ?>
+                                                <span class="d-block mt-1 text-warning-emphasis">Tanda bahaya MEOWS: <?= html_escape(implode('; ', $triase_saran_tanda[$kode])) ?></span>
                                             <?php endif; ?>
                                         </label>
                                     </div>

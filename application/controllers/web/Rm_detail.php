@@ -323,6 +323,8 @@ class Rm_detail extends Web_Controller
             'triase_terakhir' => $triase_terakhir,
             'triase_rules' => $this->triase->rules(),
             'triase_saran' => $this->triase->saran($observasi_terakhir),
+            'triase_saran_tanda' => $this->triase->saran_dari_tanda_bahaya($observasi_terakhir),
+            'tanda_bahaya_saran' => $this->triase->saran_tanda_bahaya($triase_terakhir, $observasi_terakhir),
             'triase_zona_bahaya' => $this->triase->zona_bahaya($observasi_terakhir),
             'pemeriksaan_rules' => $this->config->item('pemeriksaan_obstetri'),
             'lab' => $lab,
