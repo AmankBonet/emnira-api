@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS `t_kunjungan_pemeriksaan_obstetri` (
     `leopold4_perlimaan` tinyint unsigned DEFAULT NULL COMMENT 'Bagian kepala teraba di atas simfisis, 0-5 per lima',
 
     -- VT: indikasi, vulva & vagina, portio & serviks.
-    `vt_indikasi` enum('kemajuan_persalinan','ketuban_pecah','masuk_vk') DEFAULT NULL,
+    `vt_indikasi` enum('kemajuan_persalinan','ketuban_pecah','masuk_vk','penegakan_diagnosa') DEFAULT NULL,
     `vt_vulva` enum('tenang','edema','varises','jaringan_parut') DEFAULT NULL,
     `vt_pengeluaran` enum('lendir_darah','ketuban','perdarahan','tidak_ada') DEFAULT NULL,
     `vt_dinding_vagina` enum('licin','kelainan') DEFAULT NULL,
@@ -56,7 +56,7 @@ CREATE TABLE IF NOT EXISTS `t_kunjungan_pemeriksaan_obstetri` (
     -- VT: evaluasi panggul dalam (pelvimetri klinis).
     `pel_promontorium` enum('tidak_teraba','teraba') DEFAULT NULL,
     `pel_konjugata_diagonalis_cm` decimal(3,1) DEFAULT NULL COMMENT 'Diisi bila promontorium teraba',
-    `pel_linea_inominata` enum('kurang_setengah','lebih_setengah') DEFAULT NULL,
+    `pel_linea_inominata` enum('kurang_setengah','lebih_setengah','kurang_dua_pertiga','lebih_dua_pertiga') DEFAULT NULL,
     `pel_spina_ischiadica` enum('tumpul','menonjol') DEFAULT NULL,
     `pel_sakrum` enum('cekung','datar') DEFAULT NULL,
     `pel_arcus_pubis` enum('lebih_90','kurang_90') DEFAULT NULL,

@@ -277,12 +277,19 @@ $tampil = function ($parameter, $nilai) use ($format_angka, $format_waktu) {
             </div>
             <div class="w-100 m-0"></div>
 
+            <?php $kelompok_lab = null; ?>
             <?php foreach ($lab_rules as $field => $parameter): ?>
+                <?php if (isset($parameter['kelompok']) && $parameter['kelompok'] !== $kelompok_lab): ?>
+                    <?php $kelompok_lab = $parameter['kelompok']; ?>
+                    <div class="col-12">
+                        <h3 class="h6 border-top pt-3 mb-0"><?= html_escape($kelompok_lab) ?></h3>
+                    </div>
+                <?php endif; ?>
                 <div class="col-sm-6 col-lg-3">
                     <label class="form-label" for="<?= $field ?>"><?= html_escape($parameter['label']) ?></label>
                     <?php if ($parameter['tipe'] === 'pilihan'): ?>
                         <select class="form-select" id="<?= $field ?>" name="<?= $field ?>">
-                            <option value="">— Tidak diperiksa —</option>
+                            <option value=""><?= html_escape(isset($parameter['pilihan_kosong']) ? $parameter['pilihan_kosong'] : '— Tidak diperiksa —') ?></option>
                             <?php foreach ($parameter['pilihan'] as $key => $label_pilihan): ?>
                                 <option value="<?= html_escape($key) ?>" <?= $lab_value($field) === (string) $key ? 'selected' : '' ?>><?= html_escape($label_pilihan) ?></option>
                             <?php endforeach; ?>

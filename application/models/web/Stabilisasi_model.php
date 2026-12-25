@@ -513,13 +513,96 @@ class Stabilisasi_model extends CI_Model
     }
 
     /**
+     * Red flag protokol sebagai peringatan. Aktif bila terdeteksi dari data klinis atau dicentang
+     * "Ditemukan" oleh petugas untuk temuan yang tidak terbaca dari data. Data klinis tetap diperiksa
+     * walau dulu dicatat "tidak terpenuhi" karena kondisi pasien dapat memburuk.
+     *
+     * @param array $aturan_otomatis [id_item => hasil evaluasi_aturan() atau null]
+     * @return array [id_item => ['aktif' => bool, 'terdeteksi' => bool, 'keterangan' => string]]
+     */
+    public function red_flag(array $items, array $pelaksanaan, array $aturan_otomatis)
+    {
+        $hasil = [];
+
+        foreach ($items as $id_item => $item) {
+            if ($item['komponen'] !== 'red_flag') {
+                continue;
+            }
+
+            $auto = isset($aturan_otomatis[$id_item]) ? $aturan_otomatis[$id_item] : null;
+            $row = isset($pelaksanaan[$id_item]) ? $pelaksanaan[$id_item] : null;
+
+            // Butir nonaktif hanya riwayat, jadi tidak dinilai ulang dari data terbaru.
+            $terdeteksi = $item['id_active'] && $auto && $auto['terpenuhi'];
+            $dicatat = $row && $row['status'] === 'terpenuhi';
+            $keterangan = [];
+
+            if ($terdeteksi) {
+                $keterangan[] = 'terdeteksi dari data: ' . $auto['teks'];
+            }
+
+            if ($dicatat) {
+                $keterangan[] = 'dicatat petugas'
+                    . ($row['detail_tindakan'] ? ': ' . $this->satuan_oksigen($row['detail_tindakan']) : '');
+            }
+
+            $hasil[$id_item] = [
+                'aktif' => $terdeteksi || $dicatat,
+                'terdeteksi' => (bool) $terdeteksi,
+                'keterangan' => implode('; ', $keterangan)
+            ];
+        }
+
+        return $hasil;
+    }
+
+    /**
+     * Perubahan catatan red flag dari centang "Ditemukan". Butir yang tidak dikirim (sudah terdeteksi
+     * otomatis) dan yang tidak berubah dilewati agar catatan lama beserta petugasnya tidak tertimpa.
+     *
+     * @param array $dikirim [id_item => bool dicentang]
+     * @return array baris untuk save_pelaksanaan()
+     */
+    public function perubahan_red_flag(array $items, array $pelaksanaan, array $dikirim, $id_user)
+    {
+        $rows = [];
+
+        foreach ($dikirim as $id_item => $dicentang) {
+            if (
+                !isset($items[$id_item])
+                || $items[$id_item]['komponen'] !== 'red_flag'
+                || !$items[$id_item]['id_active']
+            ) {
+                continue;
+            }
+
+            $tercatat = isset($pelaksanaan[$id_item]) && $pelaksanaan[$id_item]['status'] === 'terpenuhi';
+
+            if ($dicentang === $tercatat) {
+                continue;
+            }
+
+            $rows[$id_item] = !$dicentang ? null : [
+                'status' => 'terpenuhi',
+                'detail_tindakan' => null,
+                'alasan' => null,
+                'waktu_pelaksanaan' => null,
+                'id_user' => $id_user
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
      * Memisahkan butir stabilisasi menjadi kriteria terpenuhi, tindakan terlaksana (kronologis),
      * dan tindakan wajib/alternatif yang belum terlaksana. Dipakai ringkasan rujukan ibu dan bayi.
      * Kriteria disposisi ESI tidak masuk daftar kriteria karena dilaporkan sebagai disposisi.
      *
      * @param array $komponen label komponen (config stabilisasi_komponen atau _neonatal)
+     * @param array $red_flag hasil red_flag()
      */
-    public function pisah_sbar(array $items, array $pelaksanaan, array $komponen)
+    public function pisah_sbar(array $items, array $pelaksanaan, array $komponen, array $red_flag)
     {
         $dilakukan = [];
         $belum = [];
@@ -538,14 +621,18 @@ class Stabilisasi_model extends CI_Model
             $row = isset($pelaksanaan[$id_item]) ? $pelaksanaan[$id_item] : null;
             $status = $row ? $row['status'] : 'belum';
 
-            if ($item['jenis'] === 'kriteria') {
+            if (isset($red_flag[$id_item])) {
                 // Kriteria umum "skor MEOWS >= 5 / trigger merah" sudah dilaporkan di bagian Assessment,
                 // jadi tidak diulang; kriteria spesifik (contoh TD >= 160) tetap dicantumkan.
-                if (
-                    $status === 'terpenuhi'
-                    && $item['komponen'] !== 'disposisi_esi'
-                    && $item['kode_aturan'] !== 'meows_5_merah'
-                ) {
+                if ($red_flag[$id_item]['aktif'] && $item['kode_aturan'] !== 'meows_5_merah') {
+                    $kriteria[] = $item['teks_standar'] . ' (' . $red_flag[$id_item]['keterangan'] . ')';
+                }
+
+                continue;
+            }
+
+            if ($item['jenis'] === 'kriteria') {
+                if ($status === 'terpenuhi' && $item['komponen'] !== 'disposisi_esi') {
                     $kriteria[] = $item['teks_standar']
                         . ($row['detail_tindakan'] ? ' (' . $this->satuan_oksigen($row['detail_tindakan']) . ')' : '');
                 }

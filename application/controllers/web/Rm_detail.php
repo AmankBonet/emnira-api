@@ -352,6 +352,7 @@ class Rm_detail extends Web_Controller
             'trigger_merah' => $trigger_merah,
             'stabilisasi_ringkasan' => $stabilisasi_ringkasan,
             'aturan_otomatis' => $aturan_otomatis,
+            'red_flag' => $this->stabilisasi->red_flag($stabilisasi_items, $pelaksanaan, $aturan_otomatis),
             'stabilisasi_komponen' => $this->config->item($is_bayi ? 'stabilisasi_komponen_neonatal' : 'stabilisasi_komponen'),
             'stabilisasi_status' => $this->config->item('stabilisasi_status'),
             'stabilisasi_status_beralasan' => $this->config->item('stabilisasi_status_beralasan'),
@@ -1320,6 +1321,31 @@ class Rm_detail extends Web_Controller
 
         $input = $this->input->post('item');
         $input = is_array($input) ? $input : [];
+
+        // Red flag hanya memiliki centang "Ditemukan", jadi diproses terpisah dari tindakan.
+        $state_red_flag = [];
+        $centang_red_flag = [];
+        foreach ($items as $id_item => $item) {
+            if ($item['komponen'] === 'red_flag' && isset($input[$id_item]['status'])) {
+                $centang = $input[$id_item]['status'] === 'terpenuhi';
+                $centang_red_flag[$id_item] = $centang;
+                $state_red_flag[$id_item] = [
+                    'status' => $centang ? 'terpenuhi' : 'belum'
+                ];
+            }
+        }
+
+        $rows_red_flag = $this->stabilisasi->perubahan_red_flag(
+            $items,
+            $this->stabilisasi->pelaksanaan($id),
+            $centang_red_flag,
+            (int) $this->web_user['id_user']
+        );
+
+        $items = array_filter($items, function ($item) {
+            return $item['komponen'] !== 'red_flag';
+        });
+
         $status_labels = $this->config->item('stabilisasi_status');
         $beralasan = $this->config->item('stabilisasi_status_beralasan');
 
@@ -1443,13 +1469,13 @@ class Rm_detail extends Web_Controller
         }
 
         if ($errors) {
-            $this->form_error($id, 'stabilisasi', ['item' => $state], array_values(array_unique($errors)));
+            $this->form_error($id, 'stabilisasi', ['item' => $state + $state_red_flag], array_values(array_unique($errors)));
 
             return;
         }
 
-        if (!$this->stabilisasi->save_pelaksanaan($id, $rows)) {
-            $this->form_error($id, 'stabilisasi', ['item' => $state], ['Checklist stabilisasi gagal disimpan. Coba lagi.']);
+        if (!$this->stabilisasi->save_pelaksanaan($id, $rows + $rows_red_flag)) {
+            $this->form_error($id, 'stabilisasi', ['item' => $state + $state_red_flag], ['Checklist stabilisasi gagal disimpan. Coba lagi.']);
 
             return;
         }

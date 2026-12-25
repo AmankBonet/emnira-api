@@ -849,6 +849,12 @@ a.data-page:focus-visible { outline: 2px solid var(--app-primary); outline-offse
 .btn-check:checked + .btn-outline-primary,
 .btn-check:active + .btn-outline-primary { background-color: var(--app-primary); border-color: var(--app-primary); color: #fff; }
 .nav-pills { --bs-nav-pills-link-active-bg: var(--app-primary); }
+/* Biru klinis (ESI 1): tidak memakai "primary" karena warna itu mengikuti tema pink EMNIRA. */
+.text-biru { color: #1f5fa8 !important; }
+.text-bg-biru { background-color: #1f5fa8 !important; color: #fff !important; }
+.btn-outline-biru { --bs-btn-color: #1f5fa8; --bs-btn-border-color: #1f5fa8; --bs-btn-hover-bg: #1f5fa8; --bs-btn-hover-border-color: #1f5fa8; --bs-btn-hover-color: #fff; --bs-btn-active-bg: #1f5fa8; --bs-btn-active-border-color: #1f5fa8; --bs-btn-active-color: #fff; --bs-btn-focus-shadow-rgb: 31, 95, 168; }
+[data-bs-theme="dark"] .text-biru { color: #7db5f0 !important; }
+[data-bs-theme="dark"] .btn-outline-biru { --bs-btn-color: #7db5f0; --bs-btn-border-color: #4a86c5; }
 .nav-link { --bs-nav-link-color: var(--bs-link-color); --bs-nav-link-hover-color: var(--bs-link-hover-color); }
 .dropdown-menu { --bs-dropdown-link-active-bg: var(--app-primary); }
 .page-link { --bs-pagination-active-bg: var(--app-primary); --bs-pagination-active-border-color: var(--app-primary); }

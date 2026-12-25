@@ -50,5 +50,36 @@ $config['pemeriksaan_lab'] = [
             'plus_3' => '+3',
             'plus_4' => '+4'
         ]
+    ],
+    // "Tidak ada data" disimpan NULL agar tidak dihitung sebagai hasil yang sudah diperiksa.
+    'hiv' => [
+        'label' => 'HIV',
+        'kelompok' => 'Triple eliminasi',
+        'tipe' => 'pilihan',
+        'pilihan_kosong' => 'Tidak ada data',
+        'pilihan' => [
+            'non_reaktif' => 'Non Reaktif',
+            'reaktif' => 'Reaktif'
+        ]
+    ],
+    'sifilis' => [
+        'label' => 'Sifilis',
+        'kelompok' => 'Triple eliminasi',
+        'tipe' => 'pilihan',
+        'pilihan_kosong' => 'Tidak ada data',
+        'pilihan' => [
+            'non_reaktif' => 'Non Reaktif',
+            'reaktif' => 'Reaktif'
+        ]
+    ],
+    'hbsag' => [
+        'label' => 'Hepatitis B (HBsAg)',
+        'kelompok' => 'Triple eliminasi',
+        'tipe' => 'pilihan',
+        'pilihan_kosong' => 'Tidak ada data',
+        'pilihan' => [
+            'non_reaktif' => 'Non Reaktif',
+            'reaktif' => 'Reaktif'
+        ]
     ]
 ];

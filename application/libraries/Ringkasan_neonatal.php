@@ -79,6 +79,7 @@ class Ringkasan_neonatal
             $aturan_otomatis[$id_item] = $ci->stabilisasi->evaluasi_aturan($item['kode_aturan'], $konteks, 'neonatal');
         }
 
+        $red_flag = $ci->stabilisasi->red_flag($items, $pelaksanaan, $aturan_otomatis);
         $esi_saran = $ci->stabilisasi->saran_esi($items, $pelaksanaan, $aturan_otomatis);
         $disposisi_esi = $ci->stabilisasi->disposisi_esi($id);
         $komponen = $ci->config->item('stabilisasi_komponen_neonatal');
@@ -117,7 +118,8 @@ class Ringkasan_neonatal
             'stabilisasi_ringkasan' => $stabilisasi_ringkasan,
             'stabilisasi_komponen' => $komponen,
             'stabilisasi_status' => $ci->config->item('stabilisasi_status'),
-            'stabilisasi_sbar' => $ci->stabilisasi->pisah_sbar($items, $pelaksanaan, $komponen),
+            'stabilisasi_sbar' => $ci->stabilisasi->pisah_sbar($items, $pelaksanaan, $komponen, $red_flag),
+            'red_flag' => $red_flag,
             'esi_saran' => $esi_saran,
             'disposisi_esi' => $disposisi_esi,
             'esi_neonatal' => $ci->config->item('stabilisasi_esi_neonatal'),
@@ -403,12 +405,10 @@ class Ringkasan_neonatal
             // Disusun dari butir langsung (bukan pisah_sbar) agar titik akhir teks protokol dibuang
             // sebelum temuan petugas ditambahkan.
             $red_flag = [];
-            foreach ($d['stabilisasi_items'] as $id_item => $item) {
-                $row = isset($d['pelaksanaan'][$id_item]) ? $d['pelaksanaan'][$id_item] : null;
-
-                if ($item['komponen'] === 'red_flag' && $row && $row['status'] === 'terpenuhi') {
-                    $red_flag[] = $this->tanpa_titik($item['teks_standar'])
-                        . ($row['detail_tindakan'] ? ' (' . $this->ci->stabilisasi->satuan_oksigen($row['detail_tindakan']) . ')' : '');
+            foreach ($d['red_flag'] as $id_item => $peringatan) {
+                if ($peringatan['aktif']) {
+                    $red_flag[] = $this->tanpa_titik($d['stabilisasi_items'][$id_item]['teks_standar'])
+                        . ' (' . $peringatan['keterangan'] . ')';
                 }
             }
 

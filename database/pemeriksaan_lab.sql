@@ -18,6 +18,11 @@ CREATE TABLE IF NOT EXISTS `t_kunjungan_lab` (
     `protein_urin` enum('negatif','trace','plus_1','plus_2','plus_3','plus_4') DEFAULT NULL
         COMMENT 'LOINC 5804-0; dipstick',
 
+    -- Triple eliminasi; NULL = tidak ada data.
+    `hiv` enum('non_reaktif','reaktif') DEFAULT NULL,
+    `sifilis` enum('non_reaktif','reaktif') DEFAULT NULL,
+    `hbsag` enum('non_reaktif','reaktif') DEFAULT NULL COMMENT 'Hepatitis B',
+
     `created_at` datetime NOT NULL DEFAULT current_timestamp(),
     `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
     PRIMARY KEY (`id_lab`),
@@ -36,5 +41,8 @@ CREATE TABLE IF NOT EXISTS `t_kunjungan_lab` (
         OR `trombosit_ribu` IS NOT NULL
         OR `leukosit_ribu` IS NOT NULL
         OR `protein_urin` IS NOT NULL
+        OR `hiv` IS NOT NULL
+        OR `sifilis` IS NOT NULL
+        OR `hbsag` IS NOT NULL
     )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

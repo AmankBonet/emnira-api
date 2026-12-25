@@ -181,7 +181,8 @@ $config['pemeriksaan_obstetri'] = [
                     'pilihan' => [
                         'kemajuan_persalinan' => 'Evaluasi kemajuan persalinan',
                         'ketuban_pecah' => 'Ketuban pecah',
-                        'masuk_vk' => 'Masuk kamar bersalin'
+                        'masuk_vk' => 'Masuk kamar bersalin',
+                        'penegakan_diagnosa' => 'Penegakan diagnosa'
                     ]
                 ]
             ],
@@ -359,7 +360,9 @@ $config['pemeriksaan_obstetri'] = [
                     'tipe' => 'pilihan',
                     'pilihan' => [
                         'kurang_setengah' => 'Teraba < 1/2 bagian',
-                        'lebih_setengah' => 'Teraba > 1/2 bagian'
+                        'lebih_setengah' => 'Teraba > 1/2 bagian',
+                        'kurang_dua_pertiga' => 'Teraba < 2/3 bagian',
+                        'lebih_dua_pertiga' => 'Teraba > 2/3 bagian'
                     ]
                 ],
                 'pel_spina_ischiadica' => [

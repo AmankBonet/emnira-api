@@ -80,6 +80,13 @@ label di titik A/B. Keduanya tidak dicentang otomatis dan tidak mengubah skor at
 ada di `padanan_tanda_bahaya` pada `application/config/triase.php` dan perlu validasi klinis.
 Tidak ada perubahan database. Uji dengan `php tests/triase_tanda_bahaya.php`.
 
+## Red flag stabilisasi sebagai peringatan
+
+Red flag di tab Stabilisasi (ibu dan bayi) yang punya `kode_aturan` disorot otomatis bila data
+observasi memenuhinya. Butir yang tidak terdeteksi memiliki centang "Ditemukan" tanpa waktu dan
+catatan. Keduanya ikut ke detail rujukan dan PDF; centang tampil sebagai "dicatat petugas". Tindakan dan kriteria disposisi
+ESI tetap diisi. Tidak ada perubahan database. Uji dengan `php tests/red_flag_stabilisasi.php`.
+
 ## Dokter pemberi arahan
 
 Jalankan `database/dokter.sql` sebelum kode dipasang. Menu Dokter berisi daftar dokter per rumah

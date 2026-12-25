@@ -63,6 +63,7 @@ class Ringkasan_rujukan
             $aturan_otomatis[$id_item] = $ci->stabilisasi->evaluasi_aturan($item['kode_aturan'], $konteks, 'maternal');
         }
 
+        $red_flag = $ci->stabilisasi->red_flag($items, $pelaksanaan, $aturan_otomatis);
         $esi_saran = $ci->stabilisasi->saran_esi($items, $pelaksanaan, $aturan_otomatis);
         $disposisi_esi = $ci->stabilisasi->disposisi_esi($id);
         $ada_disposisi = $ci->stabilisasi->ada_kriteria_esi($items);
@@ -110,7 +111,12 @@ class Ringkasan_rujukan
             'pelaksanaan' => $pelaksanaan,
             'stabilisasi_ringkasan' => $ringkasan,
             'stabilisasi_komponen' => $ci->config->item('stabilisasi_komponen'),
-            'sbar' => $ci->stabilisasi->pisah_sbar($items, $pelaksanaan, $ci->config->item('stabilisasi_komponen')),
+            'sbar' => $ci->stabilisasi->pisah_sbar(
+                $items,
+                $pelaksanaan,
+                $ci->config->item('stabilisasi_komponen'),
+                $red_flag
+            ),
             'esi_saran' => $esi_saran,
             'disposisi_esi' => $disposisi_esi,
             'ada_disposisi' => $ada_disposisi,

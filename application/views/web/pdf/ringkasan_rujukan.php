@@ -43,6 +43,7 @@ $warna_level = [
     'warning' => '#b38600',
     'success' => '#198754',
     'primary' => '#1f5fa8',
+    'biru' => '#1f5fa8',
     'info' => '#0b7285',
     'secondary' => '#6c7a86'
 ];

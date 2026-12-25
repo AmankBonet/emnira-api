@@ -81,7 +81,7 @@ $config['stabilisasi_protokol_icd10'] = [
 $config['stabilisasi_esi_neonatal'] = [
     1 => [
         'label' => 'ESI 1 — BIRU',
-        'warna' => 'primary',
+        'warna' => 'biru',
         'target' => 'Segera (0 menit)'
     ],
     2 => [
@@ -104,7 +104,7 @@ $config['stabilisasi_esi_neonatal'] = [
 $config['stabilisasi_esi_maternal'] = [
     1 => [
         'label' => 'ESI 1 — BIRU',
-        'warna' => 'primary',
+        'warna' => 'biru',
         'target' => 'Segera (0 menit) ke Resusitasi'
     ],
     2 => [

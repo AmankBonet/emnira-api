@@ -159,6 +159,45 @@ $persen_class = $persen === null ? 'secondary' : ($persen >= 100 ? 'success' : (
                 <?php endif; ?>
 
                 <?php foreach ($komponen_list as $komponen => $komponen_items): ?>
+                    <?php if ($komponen === 'red_flag'): ?>
+                        <?php
+                        $peringatan_list = array_intersect_key($red_flag, $komponen_items);
+                        $jumlah_aktif = count(array_filter(array_column($peringatan_list, 'aktif')));
+                        ?>
+                        <div class="alert <?= $jumlah_aktif ? 'alert-danger' : 'alert-light border' ?> mt-3 mb-0" role="note">
+                            <h3 class="h6 mb-1">
+                                <?= html_escape($stabilisasi_komponen[$komponen]) ?>
+                                <?php if ($jumlah_aktif): ?>
+                                    <span class="badge text-bg-danger ms-1"><?= $jumlah_aktif ?> ditemukan</span>
+                                <?php endif; ?>
+                            </h3>
+                            <ul class="small mb-2 ps-3">
+                                <?php foreach ($komponen_items as $id_item => $item): ?>
+                                    <?php $peringatan = $peringatan_list[$id_item]; ?>
+                                    <li class="mb-1 <?= $peringatan['aktif'] ? 'fw-semibold' : '' ?>">
+                                        <?= html_escape($item['teks_standar']) ?>
+                                        <?php if ($peringatan['aktif']): ?>
+                                            <div class="text-danger-emphasis">→ <?= html_escape(ucfirst($peringatan['keterangan'])) ?></div>
+                                        <?php endif; ?>
+                                        <?php if (!$peringatan['terdeteksi'] && $item['id_active']): ?>
+                                            <?php // Nilai tersembunyi menandai butir ini ditampilkan, sehingga centang yang dilepas ikut terkirim. ?>
+                                            <input type="hidden" name="item[<?= $id_item ?>][status]" value="belum">
+                                            <div class="form-check fw-normal">
+                                                <input class="form-check-input" type="checkbox" id="red_flag_<?= $id_item ?>" name="item[<?= $id_item ?>][status]" value="terpenuhi" <?= $values[$id_item]['status'] === 'terpenuhi' ? 'checked' : '' ?> aria-label="Ditemukan: <?= html_escape($item['teks_standar']) ?>">
+                                                <label class="form-check-label" for="red_flag_<?= $id_item ?>">Ditemukan</label>
+                                            </div>
+                                        <?php endif; ?>
+                                    </li>
+                                <?php endforeach; ?>
+                            </ul>
+                            <div class="small">
+                                Butir yang terbaca dari data ditandai otomatis. Yang lain <strong>bukan berarti tidak ada</strong>: periksa pasien,
+                                centang "Ditemukan" bila ada, lalu klik Simpan tindakan.
+                            </div>
+                        </div>
+                        <?php continue; ?>
+                    <?php endif; ?>
+
                     <h3 class="h6 text-secondary mt-4 mb-2"><?= html_escape($stabilisasi_komponen[$komponen]) ?></h3>
                     <div class="d-flex flex-column gap-2">
                         <?php foreach ($komponen_items as $id_item => $item): ?>
@@ -331,6 +370,14 @@ $persen_class = $persen === null ? 'secondary' : ($persen >= 100 ? 'success' : (
     $sbar_assessment = [];
     $sbar_tindakan = [];
     foreach ($stabilisasi_items as $id_item => $item) {
+        if (isset($red_flag[$id_item])) {
+            if ($red_flag[$id_item]['aktif'] && (int) $item['masuk_sbar']) {
+                $sbar_assessment[] = '- ' . $item['teks_standar'] . ' (' . $red_flag[$id_item]['keterangan'] . ')';
+            }
+
+            continue;
+        }
+
         $row = isset($pelaksanaan[$id_item]) ? $pelaksanaan[$id_item] : null;
         if (!$row || !(int) $item['masuk_sbar']) {
             continue;
@@ -372,7 +419,7 @@ $persen_class = $persen === null ? 'secondary' : ($persen >= 100 ? 'success' : (
             <h2 class="h5 mb-0">Ringkasan untuk SBAR</h2>
             <button type="button" class="btn btn-sm btn-outline-secondary" data-copy-target="sbarText">Salin teks</button>
         </div>
-        <p class="small text-secondary">Dibentuk dari checklist yang sudah disimpan.</p>
+        <p class="small text-secondary">Dibentuk dari checklist yang sudah disimpan dan red flag yang terdeteksi.</p>
         <textarea class="form-control font-monospace small" id="sbarText" rows="8" readonly><?= html_escape($sbar) ?></textarea>
     </div>
 <?php endif; ?>

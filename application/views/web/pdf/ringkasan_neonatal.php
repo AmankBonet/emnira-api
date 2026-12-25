@@ -355,10 +355,17 @@ $baris_kosong = max(3, 6 - count($monitoring));
                         $row = isset($pelaksanaan[$id_item]) ? $pelaksanaan[$id_item] : null;
                         $status_item = $row ? $row['status'] : 'belum';
                         $catatan = $row ? implode(' — ', array_filter([$this->stabilisasi->satuan_oksigen($row['detail_tindakan']), $row['alasan']])) : '';
+                        $label_item = $status_label($item, $status_item);
+
+                        // Red flag adalah peringatan; yang tidak terdeteksi bukan berarti dinilai tidak ada.
+                        if (isset($red_flag[$id_item])) {
+                            $label_item = $red_flag[$id_item]['aktif'] ? 'Terpenuhi' : '—';
+                            $catatan = $red_flag[$id_item]['keterangan'];
+                        }
                         ?>
                         <tr>
                             <td><?= $e($item['teks_standar']) ?></td>
-                            <td class="tengah"><?= $e($status_label($item, $status_item)) ?></td>
+                            <td class="tengah"><?= $e($label_item) ?></td>
                             <td><?= $e($catatan) ?></td>
                             <td class="tengah"><?= $row && $row['waktu_pelaksanaan'] ? $e($jam($row['waktu_pelaksanaan'])) : '—' ?></td>
                         </tr>
